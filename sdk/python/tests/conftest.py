@@ -43,11 +43,11 @@ def make_token(**overrides) -> str:
     return jwt.encode(claims, PRIVATE_KEY, algorithm="RS256", headers={"kid": "test-key"})
 
 
-def make_portal(*, dev: bool = False) -> Portal:
+def make_portal(*, dev: bool = False, base_path: str = "") -> Portal:
     config = Config(
         env="test",
         slug="noten",
-        base_path="",
+        base_path=base_path,
         api_url="http://127.0.0.1:9",  # nicht erreichbar: layout() nimmt das Ersatz-Menü
         adapters_url=None,
         issuer=ISSUER,

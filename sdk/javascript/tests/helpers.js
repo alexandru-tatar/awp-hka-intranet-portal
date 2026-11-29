@@ -48,11 +48,11 @@ function makeToken(overrides = {}) {
   });
 }
 
-function makePortal({ dev = false, apiUrl = "http://127.0.0.1:9" } = {}) {
+function makePortal({ dev = false, apiUrl = "http://127.0.0.1:9", basePath = "" } = {}) {
   const config = new Config({
     env: "test",
     slug: "noten",
-    basePath: "",
+    basePath,
     apiUrl, // Standard nicht erreichbar: layout() nimmt das Ersatz-Menü
     adaptersUrl: null,
     issuer: ISSUER,
