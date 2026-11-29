@@ -2,6 +2,11 @@
 
 Implementation-level specification. Overview: `../09-component-design.md` §5. The adapters are the **only** path from an app to Mail/Exchange, Noten and E-Akte (skill `schnittstellen`; scoping of this rule: `../03-proposal-review.md` finding 12). Names and ports: `README.md`. ⚑ = confirm at implementation.
 
+> **Hinweis (HKA-78):** Für Fehler, Fehlertypen und das Anbinden eines Systems gilt heute `sdk/README.md`
+> (Abschnitte „Fehler: Standard“ und „Neues System anschließen“), für den Adapter selbst dessen README im Repo
+> `awp-hka-adapter` (Abschnitt „Neues Fachsystem anbinden“). Dieses Dokument ist der ursprüngliche Entwurf. Wo es
+> abweicht, zum Beispiel bei den Problemtypen in §3, gilt `sdk/README.md`.
+
 ## 1. Purpose and boundaries
 
 - Translate a small, stable, documented HTTP API into the legacy systems' protocols.
@@ -38,6 +43,8 @@ request
 Invariants: the adapter never reads a user identifier from the request body, path or query; there is no parameter that selects another user (so there is nothing to forge). Assertions are never logged or forwarded to backends.
 
 ## 3. Problem types
+
+> Überholt: Es gilt `sdk/README.md`, Abschnitt „Fehler: Standard“ (siehe Hinweis oben).
 
 All errors: `Content-Type: application/problem+json`, body `{type, title, status, detail, request_id}`; `detail` is German, short, safe to show.
 
