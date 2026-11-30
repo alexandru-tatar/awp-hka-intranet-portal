@@ -67,7 +67,7 @@
     if (!hint) return;
     var message = buildState.message || (incomplete ? "data-incomplete" : null);
     hint.hidden = !message;
-    if (message) hint.textContent = hint.getAttribute(message);
+    if (message) hint.textContent = hint.getAttribute(message) + (buildState.code ? " (HTTP " + buildState.code + ")" : "");
   }
 
   function loadBuildInfo() {
@@ -77,10 +77,10 @@
       credentials: "same-origin", redirect: "manual", headers: { "Accept": "application/json" }
     }).then(function (response) {
       if (response.status === 404) return { message: "data-missing" };
-      if (!response.ok) throw new Error("status " + response.status);
+      if (!response.ok) return { message: "data-error", code: response.status || null };
       return response.json().then(function (data) { return { data: data }; });
     }).catch(function () {
-      return { message: "data-error" };
+      return { message: "data-error", code: null };
     }).then(function (state) {
       buildState = state;
       renderBuildInfo();

@@ -41,19 +41,25 @@ def create_registry_router(registry, token_file: Path, app_service=None, verifie
             scheme, _, supplied = values[0].partition(" ") if len(values) == 1 else ("", "", "")
             if scheme.lower() != "bearer" or not secrets.compare_digest(supplied.encode("utf-8"), expected):
                 return JSONResponse({"error": "service_authentication"}, status_code=401, headers={"Cache-Control": "no-store"})
+            # Zweck "status": Statusseite /apps/<slug>/status, nur platform-admin, ohne Adapter-Rechte (HKA-85)
+            purpose = request.query_params.get("purpose")
+            if purpose not in (None, "status"):
+                return JSONResponse({"error": "invalid_purpose"}, status_code=400, headers={"Cache-Control": "no-store"})
             assertions = request.headers.getlist("x-portal-assertion")
             try:
                 user = verifier.verify(assertions[0] if len(assertions) == 1 else None)
             except (ValueError, TypeError, KeyError, jwt.PyJWTError, httpx.HTTPError):
                 return JSONResponse({"error": "invalid_assertion"}, status_code=401, headers={"Cache-Control": "no-store"})
             try:
-                app = app_service.find_authorized(slug, user)
+                app = (app_service.find_status_authorized if purpose == "status" else app_service.find_authorized)(
+                    slug, user)
             except (ForbiddenError, NotFoundError, UnavailableError) as exc:
                 status, reason = (403, "forbidden") if isinstance(exc, ForbiddenError) else (
                     (404, "not_found") if isinstance(exc, NotFoundError) else (503, "unavailable"))
                 return JSONResponse({"slug": slug, "allowed": False, "reason": reason}, status_code=status,
                                     headers={"Cache-Control": "no-store"})
-            return JSONResponse({"slug": app.slug, "allowed": True, "adapters": list(app.adapters)},
+            adapters = [] if purpose == "status" else list(app.adapters)
+            return JSONResponse({"slug": app.slug, "allowed": True, "adapters": adapters},
                                 headers={"Cache-Control": "no-store"})
 
     return router

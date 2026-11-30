@@ -28,6 +28,9 @@ def _sort_key(label: str) -> str:
     return unicodedata.normalize("NFKD", label).encode("ascii", "ignore").decode().casefold()
 
 
+#: Rolle, die die Statusseite einer App sehen darf (HKA-85).
+STATUS_PAGE_ROLE: Final = "platform-admin"
+
 class AppService:
     """Service-Klasse mit Geschäftslogik für Apps."""
 
@@ -103,4 +106,28 @@ class AppService:
             raise ForbiddenError(slug)
         if app.status != "healthy":
             raise UnavailableError(slug)
+        return AppDTO(app)
+
+    def find_status_authorized(self, slug: str, session: SessionDTO | None) -> AppDTO:
+        """App zum Slug, falls die Session ihre Statusseite ``/apps/<slug>/status`` sehen darf (HKA-71, HKA-85).
+
+        Die Statusseite (Tag, Bauzeit, Commit) ist für den Betrieb: Es zählt nur die Rolle ``platform-admin``, nicht
+        die Rollen der App, und auch eine gestörte App darf geprüft werden. Adapter-Rechte gibt es dafür keine.
+
+        :param slug: Slug der App
+        :param session: Angemeldete Session oder None
+        :return: Die App
+        :rtype: AppDTO
+        :raises NotFoundError: Falls die App unbekannt oder nicht geroutet ist
+        :raises LoginRequiredError: Falls keine Session vorhanden ist
+        :raises ForbiddenError: Falls die Rolle ``platform-admin`` fehlt
+        """
+        logger.debug("slug={}", slug)
+        app: Final = self.repo.snapshot().get(slug)
+        if app is None or app.status in NOT_ROUTED:
+            raise NotFoundError(slug)
+        if session is None:
+            raise LoginRequiredError
+        if STATUS_PAGE_ROLE not in session.roles:
+            raise ForbiddenError(slug)
         return AppDTO(app)
