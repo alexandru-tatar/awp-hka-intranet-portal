@@ -118,6 +118,62 @@ status.retired: stillgelegt
 status.none: Es sind noch keine Anwendungen registriert.
 status.unknown: –
 
+# Monitor (Statusseite, HKA-85)
+monitor.intro: Verfügbarkeit, Antwortzeiten und Datensicherung aller Anwendungen.
+monitor.auto.on: "Automatisch aktualisieren: an"
+monitor.auto.off: "Automatisch aktualisieren: aus"
+monitor.generated: Stand
+monitor.notice.backup_requested: Die Sicherung ist angefordert. Sie beginnt in wenigen Sekunden; der Stand erscheint hier.
+monitor.notice.backup_already_requested: Diese Sicherung ist schon angefordert.
+monitor.error.backup_unavailable: Das Portal kann gerade keine Sicherung anfordern. Bitte auf der VM „sudo hka-app-backup now“ ausführen.
+monitor.backup.run_failed: "Die letzte Sicherung ({time}) ist nicht vollständig gelungen. Betroffene Anwendungen sind unten markiert."
+monitor.backup.problems: "Bei {n} Anwendung(en) fehlt eine aktuelle Sicherung."
+monitor.kpi.label: Kennzahlen
+monitor.kpi.apps: Anwendungen
+monitor.kpi.healthy: in Betrieb
+monitor.kpi.problems: gestört
+monitor.kpi.registering: "{n} wird geprüft"
+monitor.kpi.availability: Verfügbarkeit (24 Std.)
+monitor.kpi.backup: "Letzte Sicherung · {ok} von {total} aktuell"
+monitor.filter.label: Filter
+monitor.filter.all: Alle
+monitor.filter.problems: Mit Problemen
+monitor.filter.backup: Sicherung fehlt
+monitor.filter.reset: Alle anzeigen
+monitor.search.label: Anwendung suchen
+monitor.search.placeholder: Name oder Kurzname
+monitor.search.button: Suchen
+monitor.col.availability: Verfügbarkeit (24 Std.)
+monitor.col.response: Antwortzeit
+monitor.col.backup: Sicherung
+monitor.details: Details
+monitor.availability_7d: "7 Tage: {value}"
+monitor.response.stats: "Ø {avg} · p95 {p95} ms"
+monitor.deployed: bereitgestellt
+monitor.backup.all: Alle sichern
+monitor.backup.now: Jetzt sichern
+monitor.backup.integrity: "{n} DB geprüft"
+monitor.backup.state.ok: aktuell
+monitor.backup.state.failed: fehlgeschlagen
+monitor.backup.state.stale: veraltet
+monitor.backup.state.missing: keine Sicherung
+monitor.backup.state.running: läuft
+monitor.backup.state.requested: angefordert
+monitor.backup.note: "Eine Sicherung gilt nach {hours} Stunden als veraltet. Aufbewahrung: {days} Tage. Wiederherstellen nur auf der VM mit „sudo hka-app-backup restore <kurzname>“."
+monitor.backup.no_requests: Anfordern aus dem Portal ist nicht eingerichtet.
+monitor.empty_filter: Keine Anwendung passt zu Filter und Suche.
+monitor.events.heading: Letzte Ereignisse
+monitor.events.none: Noch keine Statuswechsel aufgezeichnet.
+monitor.history.off: Der Verlauf der Prüfungen ist nicht eingerichtet (registry.history_db); Verfügbarkeit und Antwortzeit fehlen deshalb.
+monitor.uptime.none: Noch keine Prüfungen in den letzten 24 Stunden
+monitor.uptime.label: "Verfügbarkeit in 24 Stunden {percent}, Stunden mit Ausfällen: {hours}"
+monitor.bucket.none: "{span} Uhr: keine Prüfung"
+monitor.bucket.label: "{span} Uhr: {checks} Prüfungen, {failures} fehlgeschlagen"
+monitor.ago.seconds: "vor {n} Sek."
+monitor.ago.minutes: "vor {n} Min."
+monitor.ago.hours: "vor {n} Std."
+monitor.ago.days: "vor {n} Tagen"
+
 admin.title: Verwaltung
 admin.intro: Hier sehen Sie alle Anwendungen im Portal. Sie können Rollen einer Anwendung ändern, Anwendungen entfernen und Personen zusätzliche Rollen geben.
 admin.read_only: Die Verwaltung ist hier nur lesend eingerichtet. Änderungen sind nicht möglich.

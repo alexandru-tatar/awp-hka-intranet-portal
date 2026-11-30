@@ -1,0 +1,103 @@
+# Datensicherung der App-Volumes (HKA-85)
+
+`hka-app-backup` sichert auf der Test-VM die Daten aller Apps: die Docker-Volumes `app-<slug>-data` (aus
+`tools/deploy.sh`) und `app-<slug>_<name>` (Apps mit eigener `compose.yml`). Nicht gesichert werden Keycloak, Redis, die
+Portal-Registry und `hka-adapter-data` (Ticket: nicht im Umfang; gespeicherte bwSync-Zugänge verbindet die Person neu).
+
+| Was | Wo |
+|---|---|
+| Archive, je Lauf ein Ordner `JJJJMMTTTHHMMSSZ/` mit `<volume>.tar.gz` und `<volume>.json` | `/srv/backup/apps` (root, `0700`) |
+| Statusdatei für den Monitor im Portal | `/srv/portal/backup/status.json` (root, `0644`) |
+| Anforderungen aus dem Portal („Jetzt sichern“) | `/srv/portal/backup/requests/` (UID des Portals) |
+| Einstellungen | `/etc/portal/backup.env` (Vorlage `backup.env.example`) |
+| Zeitplan | `hka-app-backup.timer`: täglich 02:30 Uhr deutscher Zeit, verpasste Läufe werden nachgeholt |
+| Aufbewahrung | `KEEP_DAYS` (vorläufig 14). Die neueste Sicherung jedes Volumes bleibt immer, auch wenn sie älter ist |
+
+## So funktioniert es
+
+- Das Skript startet für die eigentliche Arbeit das **Portal-Image** (`python -m portal.backup`), wie `portal-deploy`.
+  Der Container läuft ohne Netz, mit schreibgeschütztem Dateisystem und nur mit den Capabilities `DAC_READ_SEARCH` und
+  `CHOWN` (beim Wiederherstellen zusätzlich `DAC_OVERRIDE` und `FOWNER`). Die VM braucht kein weiteres Image.
+- **SQLite konsistent (AK3):** Datenbanken werden mit der Online-Backup-API von SQLite kopiert, nicht als Datei. Die
+  Kopie ist auch vollständig, wenn die App gerade schreibt (WAL-Modus). Danach muss jede Kopie `PRAGMA integrity_check`
+  bestehen, sonst gilt die Sicherung des Volumes als fehlgeschlagen und es entsteht kein Archiv.
+- **Keine Secrets (AK4):** Eingehängt werden nur die App-Volumes, nie `/srv/portal/gateway/secrets`.
+  `hka-app-backup check-secrets` prüft das nach und gibt nur Trefferzahlen aus, nie Inhalte.
+- **Portal ohne Docker:** Das Portal liest nur `status.json` und legt für „Jetzt sichern“ eine leere Datei
+  `requests/<slug>` an (`_all` für alle Apps). `hka-app-backup-request.path` startet dann
+  `hka-app-backup requests`. Das Skript prüft den Namen noch einmal und liest den Inhalt der Datei nicht.
+- Besitzer und Rechte der Dateien bleiben im Archiv erhalten. Nach dem Wiederherstellen kann die App wieder schreiben.
+
+## Einrichten (einmalig, als sadmin)
+
+Die Dateien kommen mit dem Portal-Repository per scp auf die VM (`~/awp/awp-hka-intranet-portal/extras/compose/vm/backup/`).
+Das Portal-Image muss `portal.backup` enthalten (ab diesem Stand).
+
+```bash
+cd ~/awp/awp-hka-intranet-portal/extras/compose/vm/backup
+sudo install -m 0755 -o root -g root hka-app-backup /usr/local/sbin/hka-app-backup
+sudo install -m 0644 -o root -g root backup.env.example /etc/portal/backup.env
+sudo nano /etc/portal/backup.env        # PORTAL_IMAGE = Portal-Image aus vm/.env
+```
+
+Ordner anlegen. `requests/` muss der UID des Portal-Images gehören (gehärtetes Image: 65532):
+
+```bash
+PORTAL_UID=$(sudo docker image inspect --format '{{.Config.User}}' "$(sudo sed -n 's/^PORTAL_IMAGE=\([^ ]*\).*/\1/p' /etc/portal/backup.env)")
+echo "$PORTAL_UID"                      # nonroot -> 65532 eintragen
+sudo install -d -m 0700 -o root -g root /srv/backup/apps
+sudo install -d -m 0755 -o root -g root /srv/portal/backup
+sudo install -d -m 0770 -o 65532 -g root /srv/portal/backup/requests
+```
+
+systemd-Units:
+
+```bash
+sudo install -m 0644 hka-app-backup.service hka-app-backup.timer \
+  hka-app-backup-request.service hka-app-backup-request.path /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now hka-app-backup.timer hka-app-backup-request.path
+systemctl list-timers hka-app-backup.timer   # nächster Lauf 02:30
+```
+
+Im Portal: `/srv/portal/backup` ist über `PORTAL_BACKUP_SOURCE` (in `vm/.env` des Gateways) unter
+`/var/lib/portal/backup` eingehängt, `dev/gateway.vm.yml` hat den Abschnitt `backup`. Danach den Container `backend`
+neu erzeugen (`docker compose -f vm/compose.yml up -d --no-build --force-recreate backend`).
+
+## Befehle
+
+```bash
+sudo hka-app-backup now                  # alle Apps sofort sichern
+sudo hka-app-backup now noten            # nur eine App
+sudo hka-app-backup list                 # Läufe und Archive
+sudo hka-app-backup status               # Statusdatei (wie im Portal)
+sudo hka-app-backup verify               # neueste Archive: Prüfsumme + PRAGMA integrity_check (AK3)
+sudo hka-app-backup check-secrets        # Archive gegen die Secrets prüfen (AK4), nur Trefferzahlen
+sudo journalctl -u hka-app-backup -n 50  # Protokoll der nächtlichen Läufe (AK1)
+```
+
+## Eine App wiederherstellen (AK2)
+
+```bash
+sudo hka-app-backup list                               # Lauf aussuchen, z. B. 20261201T013000Z
+sudo hka-app-backup restore noten                      # neuester Lauf; fragt nach dem Namen der App
+sudo hka-app-backup restore noten --run 20261201T013000Z
+```
+
+Das Skript stoppt alle Container, die ein Volume der App benutzen (auch abgestürzte), löscht den Inhalt der
+Volumes, spielt das Archiv zurück, prüft jede Datenbank mit `PRAGMA integrity_check` und startet die Container wieder.
+Danach im Portal unter `/_portal/status` prüfen, ob die App wieder „in Betrieb“ ist, und die Daten in der App ansehen.
+
+Wiederherstellen gibt es bewusst **nicht** im Portal: Es überschreibt Daten und gehört auf die Kommandozeile mit
+Bestätigung.
+
+## Archive außerhalb der VM (offen)
+
+Die VM hat kein Internet, ist aber aus dem eduroam erreichbar. Vorschlag, bis das Team eine Ablage der HKA festlegt:
+Ein Rechner **holt** die Archive regelmäßig ab (Pull), die VM schickt nichts. Zum Beispiel mit einem eigenen SSH-Schlüssel,
+der nur lesend `rsync` auf `/srv/backup/apps` darf (`rrsync -ro`). Die Archive enthalten Personendaten der Apps: Ablage
+nur auf einem Speicher der HKA, nicht auf privaten Geräten.
+
+## Testlauf
+
+Protokoll des Wiederherstellungs-Testlaufs (AK2, AK3): [testlauf.md](testlauf.md).

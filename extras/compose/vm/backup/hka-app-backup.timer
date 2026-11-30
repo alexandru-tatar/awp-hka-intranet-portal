@@ -1,0 +1,10 @@
+# Jede Nacht um 02:30 Uhr deutscher Zeit; verpasste Läufe (VM aus) werden nach dem Start nachgeholt.
+[Unit]
+Description=Tägliche Sicherung der App-Volumes (HKA-85)
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 Europe/Berlin
+Persistent=true
+
+[Install]
+WantedBy=timers.target

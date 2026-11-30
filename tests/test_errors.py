@@ -69,7 +69,7 @@ def test_unhandled_exception_is_500_page_with_request_id(env, monkeypatch):
     def boom(*args, **kwargs):
         raise RuntimeError("kaputt")
 
-    monkeypatch.setattr(portal.app_service, "find_all", boom)
+    monkeypatch.setattr(portal.monitor_service, "overview", boom)
     client = TestClient(app, raise_server_exceptions=False, follow_redirects=False)
     from conftest import login
     login(client, "admin")

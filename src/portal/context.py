@@ -15,9 +15,12 @@ from .core.config import Config
 from .core.i18n import Messages
 from .core.kit import Kit
 from .docs import DocStore
-from .registry import ManifestDirectorySource, ManifestValidator, Prober, Registry, StatusWriter
+from loguru import logger
+
+from .registry import ManifestDirectorySource, ManifestValidator, Prober, ProbeHistory, Registry, StatusWriter
 from .registry.registration import Registrar
-from .service import AdminService, AppService, DocService, DocWriteService, SessionService, SessionWriteService
+from .service import AdminService, AppService, DocService, DocWriteService, MonitorService, SessionService, \
+    SessionWriteService
 from .web.docs_page import DocsPage
 from .web.views import Views
 
@@ -45,6 +48,8 @@ class Portal:
     :ivar doc_write_service: Schreibender Service der Dokumentation
     :ivar docs_page: Rendert die Docs-Seite
     :ivar prober: Prüft ``/healthz`` der Apps und setzt den Status, ``None`` ohne ``registry.probe``
+    :ivar monitor_service: Betriebsstatus mit Verlauf und Datensicherung (HKA-85)
+    :ivar history: Verlauf der Prüfungen in SQLite, ``None`` ohne ``registry.history_db``
     """
     cfg: Config
     kit: Kit
@@ -61,6 +66,8 @@ class Portal:
     doc_write_service: DocWriteService
     docs_page: DocsPage
     prober: Prober | None = None
+    monitor_service: MonitorService | None = None
+    history: ProbeHistory | None = None
 
 
 def build_portal(
@@ -96,6 +103,7 @@ def build_portal(
     admin_service = AdminService(registry, registrar, grants, cfg.role_vocabulary, writable=cfg.registry.admin_write)
     session_write_service = SessionWriteService(sessions, dev_users) if sessions is not None else None
     docs = DocStore(cfg.docs.dir)
+    history = _build_history(cfg)
     return Portal(
         cfg=cfg,
         kit=kit,
@@ -113,10 +121,29 @@ def build_portal(
         docs_page=DocsPage(),
         prober=(
             Prober(registry, cfg.apps, app_transport,
-                   status_writer=StatusWriter(cfg.registry.status_file) if cfg.registry.status_file else None)
+                   status_writer=StatusWriter(cfg.registry.status_file) if cfg.registry.status_file else None,
+                   history=history)
             if cfg.registry.probe and cfg.apps is not None else None
         ),
+        monitor_service=MonitorService(registry, t, history=history, backup=cfg.backup),
+        history=history,
     )
+
+
+def _build_history(cfg: Config) -> ProbeHistory | None:
+    """Verlauf der Prüfungen öffnen. Klappt das nicht (Ordner fehlt, keine Rechte), läuft das Portal ohne Verlauf.
+
+    :param cfg: Konfiguration
+    :return: Verlauf oder ``None``
+    :rtype: ProbeHistory | None
+    """
+    if cfg.registry.history_db is None:
+        return None
+    try:
+        return ProbeHistory(cfg.registry.history_db, keep_days=cfg.registry.history_days)
+    except Exception as exc:  # sqlite3.Error, OSError: das Portal muss trotzdem starten
+        logger.warning("monitor_db_unavailable path={} reason={}", cfg.registry.history_db, exc)
+        return None
 
 
 def _build_registry(cfg: Config) -> Registry:

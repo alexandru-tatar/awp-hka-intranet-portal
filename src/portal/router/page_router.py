@@ -1,4 +1,4 @@
-"""PageRouter: Startseite, Status, Verbindungen und Fehlerseiten (04 §2)."""
+"""PageRouter: Startseite, Verbindungen und Fehlerseiten (04 §2). Die Statusseite steht in monitor_router."""
 
 from typing import Final
 
@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 from loguru import logger
 
-from portal.web.deps import AdminSession, AppServiceDep, CurrentSession, PortalDep
+from portal.web.deps import AppServiceDep, CurrentSession, PortalDep
 from portal.web.errors import render_error
 
 router: Final = APIRouter(tags=["Seiten"])
@@ -33,29 +33,6 @@ def home(
     groups: Final = service.find_nav_groups(session.roles)
     return portal.views.page(
         request, "pages/home.html", title=portal.t("home.title"), session=session, groups=groups
-    )
-
-
-@router.get("/_portal/status", response_class=HTMLResponse)
-def status(
-    request: Request,
-    portal: PortalDep,
-    service: AppServiceDep,
-    session: AdminSession,
-) -> Response:
-    """Statusseite aller Apps, nur für platform-admin.
-
-    :param request: Injiziertes Request-Objekt von FastAPI bzw. Starlette
-    :param portal: Injizierter Portal-Kontext
-    :param service: Injizierter Service für Geschäftslogik
-    :param session: Session mit Rolle platform-admin
-    :return: Response mit der Statusseite
-    :rtype: Response
-    """
-    logger.debug("sub={}", session.sub)
-    apps: Final = service.find_all()
-    return portal.views.page(
-        request, "pages/status.html", title=portal.t("status.title"), session=session, apps=apps
     )
 
 
