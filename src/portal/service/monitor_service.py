@@ -11,9 +11,10 @@ Alle Zeiten erscheinen in deutscher Zeit (Europe/Berlin), dazu relativ („vor 5
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone, tzinfo
-from typing import Final
+from typing import Callable, Final
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from loguru import logger
@@ -22,7 +23,7 @@ from ..backup import ALL, BackupRequestError, BackupRequests, BackupStatus, Volu
 from ..core.config import BackupConfig
 from ..core.i18n import Messages, current_language
 from ..registry import AppView, Registry
-from ..registry.history import AppHistory, ProbeHistory
+from ..registry.history import AppHistory, Bucket, ProbeHistory
 from .exceptions import InvalidInputError, NotFoundError
 from .session_dto import SessionDTO
 
@@ -90,7 +91,8 @@ class MonitorRowDTO:
     :ivar name: Anzeigename
     :ivar status: Status aus der Registry
     :ivar version: Version
-    :ivar status_url: Statusseite der App (SDK ab 1.4, HKA-71)
+    :ivar detail_url: Detailseite der App im Monitor
+    :ivar status_url: Statusseite der App (SDK ab 1.4, HKA-71), nur für platform-admin
     :ivar last_probe: Letzte Prüfung
     :ivar last_deploy: Letzte Bereitstellung
     :ivar availability_24h: Verfügbarkeit in 24 Stunden, formatiert
@@ -108,6 +110,7 @@ class MonitorRowDTO:
     name: str
     status: str
     version: str
+    detail_url: str
     status_url: str
     last_probe: TimeDTO | None
     last_deploy: TimeDTO | None
@@ -121,6 +124,46 @@ class MonitorRowDTO:
     uptime_label: str
     backup: BackupCellDTO | None
     problem: bool
+
+
+@dataclass(frozen=True)
+class VolumeDTO:
+    """Sicherung eines Volumes auf der Detailseite.
+
+    :ivar name: Name des Volumes
+    :ivar ok: Ob der letzte Versuch geklappt hat
+    :ivar last_attempt: Letzter Versuch
+    :ivar last_ok: Letzte erfolgreiche Sicherung
+    :ivar size: Größe des Archivs
+    :ivar files: Dateien im Archiv
+    :ivar databases: Geprüfte Datenbanken
+    :ivar error: Fehlertext
+    """
+    name: str
+    ok: bool
+    last_attempt: TimeDTO | None
+    last_ok: TimeDTO | None
+    size: str | None
+    files: int
+    databases: int
+    error: str | None
+
+
+@dataclass(frozen=True)
+class DayDTO:
+    """Ein Tag der 7-Tage-Ansicht.
+
+    :ivar label: Wochentag und Datum, z. B. ``Mo 30.11.``
+    :ivar level: ``ok``, ``partial``, ``down`` oder ``none``
+    :ivar percent: Verfügbarkeit formatiert, ``None`` ohne Prüfung
+    :ivar height: Balkenhöhe in Prozent (0–100)
+    :ivar title: Beschreibung für Tooltip und Screenreader
+    """
+    label: str
+    level: str
+    percent: str | None
+    height: int
+    title: str
 
 
 @dataclass(frozen=True)
@@ -202,17 +245,46 @@ class MonitorDTO:
     counts: dict[str, int] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class AppDetailDTO:
+    """Detailseite einer App.
+
+    :ivar row: Kennzahlen wie in der Übersicht
+    :ivar owner: Repository des Besitzers (``owner/repo``), ``None`` falls unbekannt
+    :ivar repo_url: Link zum Repository
+    :ivar days: Verfügbarkeit je Tag, 7 Tage
+    :ivar hour_labels: Beschriftung der 24-Stunden-Leiste (alle 6 Stunden)
+    :ivar volumes: Gesicherte Volumes
+    :ivar events: Statuswechsel dieser App
+    :ivar backup: Datensicherung insgesamt, ``None`` ohne ``backup.dir``
+    :ivar history: Ob es einen Prüfverlauf gibt
+    :ivar generated: Stand der Seite
+    """
+    row: MonitorRowDTO
+    owner: str | None
+    repo_url: str | None
+    days: list[DayDTO]
+    hour_labels: list[str]
+    volumes: list[VolumeDTO]
+    events: list[EventDTO]
+    backup: BackupSummaryDTO | None
+    history: bool
+    generated: TimeDTO
+
+
 class MonitorService:
     """Liest den Betriebsstatus und fordert Sicherungen an."""
 
     def __init__(self, registry: Registry, t: Messages, *, history: ProbeHistory | None,
-                 backup: BackupConfig, clock=lambda: datetime.now(timezone.utc)) -> None:
+                 backup: BackupConfig, owners: Callable[[], dict[str, str]] = dict,
+                 clock=lambda: datetime.now(timezone.utc)) -> None:
         """Konstruktor.
 
         :param registry: Registry mit dem Snapshot der Apps
         :param t: UI-Texte (relative Zeiten, Beschriftungen der Zeitleiste)
         :param history: Prüfverlauf oder ``None``
         :param backup: Einstellungen der Datensicherung
+        :param owners: Liefert ``{slug: owner/repo}`` (Besitzerdatei der Registry)
         :param clock: Uhr, für Tests
         """
         self._registry = registry
@@ -220,6 +292,7 @@ class MonitorService:
         self._history = history
         self._backup = backup
         self._requests = BackupRequests(backup.requests_dir) if backup.requests_dir else None
+        self._owners = owners
         self._clock = clock
 
     # ── Lesen ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -267,6 +340,68 @@ class MonitorService:
             counts=counts,
         )
 
+    def detail(self, slug: str) -> AppDetailDTO:
+        """Alles über eine App: Kennzahlen, Verlauf über 24 Stunden und 7 Tage, Sicherung je Volume, Ereignisse.
+
+        :param slug: Kurzname
+        :return: Detailseite
+        :rtype: AppDetailDTO
+        :raises NotFoundError: Falls die App nicht registriert ist
+        """
+        app = self._registry.snapshot().apps.get(slug)
+        if app is None:
+            raise NotFoundError(slug)
+        now = self._clock()
+        lang = current_language.get()
+        name = app.display_name(lang)
+        history = self._history.summary([slug]).get(slug) if self._history else None
+        backup_status = read_backup_status(self._backup.status_file) if self._backup.dir else None
+        pending = self._requests.pending() if self._requests else frozenset()
+        row = self._row(app, name, history, backup_status, pending, now)
+        try:
+            owner = self._owners().get(slug)
+        except Exception as exc:  # kaputte Besitzerdatei: Seite trotzdem zeigen
+            logger.warning("monitor_owner_unavailable slug={} reason={}", slug, exc)
+            owner = None
+        days = []
+        if self._history is not None:
+            offset = lambda ts: int(datetime.fromtimestamp(ts, BERLIN).utcoffset().total_seconds())  # noqa: E731
+            days = [self._day(b) for b in self._history.daily(slug, 7, utc_offset=offset)]
+        first_hour = row.buckets and history and history.buckets[0].start
+        hour_labels = []
+        if first_hour:
+            hour_labels = [f"{datetime.fromtimestamp(first_hour + h * 3600, BERLIN):%H:%M}" for h in (0, 6, 12, 18)]
+            hour_labels.append(self._t("monitor.detail.now"))
+        volumes = []
+        if backup_status is not None:
+            for vol_name, v in sorted(backup_status.volumes.items()):
+                if v.slug != slug:
+                    continue
+                volumes.append(VolumeDTO(
+                    name=vol_name, ok=v.ok, last_attempt=self._time(v.last_attempt_at, now),
+                    last_ok=self._time(v.last_ok_at, now), size=_size(v.size_bytes) if v.size_bytes else None,
+                    files=v.files, databases=v.databases, error=v.error))
+        events = [e for e in self._events({slug: name}, now, slug=slug)]
+        return AppDetailDTO(
+            row=row, owner=owner,
+            repo_url=f"https://github.com/{owner}" if owner and _REPO_RE.match(owner) else None,
+            days=days, hour_labels=hour_labels, volumes=volumes, events=events,
+            backup=self._backup_summary(backup_status, [row], pending, now) if backup_status is not None else None,
+            history=self._history is not None, generated=self._time(now, now),
+        )
+
+    def _day(self, bucket: Bucket) -> DayDTO:
+        day = datetime.fromtimestamp(bucket.start, BERLIN)
+        weekday = self._t(f"monitor.weekday.{day.weekday()}")
+        label = f"{weekday} {day:%d.%m.}" if current_language.get() == "de" else f"{weekday} {day:%m/%d}"
+        if bucket.checks == 0:
+            return DayDTO(label, "none", None, 0, self._t("monitor.day.none", day=label))
+        ratio = 1 - bucket.failures / bucket.checks
+        percent = self._percent(ratio)
+        return DayDTO(label, bucket.level, percent, max(4, round(ratio * 100)),
+                      self._t("monitor.day.label", day=label, percent=percent, checks=bucket.checks,
+                              failures=bucket.failures))
+
     @staticmethod
     def _matches(row: MonitorRowDTO, filter_: str, q: str) -> bool:
         if q and q.casefold() not in row.name.casefold() and q.casefold() not in row.slug:
@@ -295,6 +430,7 @@ class MonitorService:
             name=name,
             status=app.status,
             version=app.version,
+            detail_url=f"/_portal/status/{app.slug}",
             status_url=f"{app.path.rstrip('/')}/status",
             last_probe=self._time(_parse_registry_time(app.last_probe_at), now),
             last_deploy=self._time(_parse_registry_time(app.last_deployed_at), now),
@@ -364,11 +500,11 @@ class MonitorService:
             stale_hours=self._backup.stale_hours,
         )
 
-    def _events(self, names: dict[str, str], now: datetime) -> list[EventDTO]:
+    def _events(self, names: dict[str, str], now: datetime, *, slug: str | None = None) -> list[EventDTO]:
         if self._history is None:
             return []
         result = []
-        for event in self._history.events():
+        for event in self._history.events(30 if slug else 15, slug=slug):
             kind = "up" if event.to_state == "healthy" else \
                 "down" if event.to_state in ("unhealthy", "failed") else "info"
             result.append(EventDTO(
@@ -441,6 +577,9 @@ class MonitorService:
             raise InvalidInputError("backup_unavailable") from exc
         logger.info("admin_action action=backup_request target={} new={} admin={}", target, created, admin.sub)
         return created
+
+
+_REPO_RE: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$")
 
 
 def _parse_registry_time(value: str | None) -> datetime | None:

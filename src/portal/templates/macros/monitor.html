@@ -1,0 +1,13 @@
+{#- Bausteine des Monitors (HKA-85): Zeitpunkt mit genauer Zeit im Tooltip, Schaltfläche „Sichern“. -#}
+{% macro when(tm) -%}
+{%- if tm %}<time datetime="{{ tm.iso }}" title="{{ tm.text }}">{{ tm.ago }}</time>{% else %}{{ t('status.unknown') }}{% endif -%}
+{%- endmacro %}
+
+{% macro backup_button(slug, label, disabled, quiet=False, back='') -%}
+<form method="post" action="/_portal/status/backup" class="inline-form">
+  <input type="hidden" name="csrf" value="{{ user.csrf }}">
+  <input type="hidden" name="slug" value="{{ slug }}">
+  {%- if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+  <button type="submit" class="btn btn--small{% if quiet %} btn--quiet{% endif %}"{% if disabled %} disabled{% endif %}>{{ label }}</button>
+</form>
+{%- endmacro %}

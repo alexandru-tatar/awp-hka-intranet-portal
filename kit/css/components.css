@@ -34,6 +34,7 @@
   color: var(--accent);
 }
 .nav__empty { color: var(--ink-muted); }
+.nav__group--platform { margin-top: var(--s-8); padding-top: var(--s-4); border-top: 1px solid var(--border-soft); }
 
 /* ── Buttons: square, bold mono (h-ka.de style) ─────────────── */
 .btn {
@@ -336,12 +337,22 @@ dialog h2 { font-size: var(--fs-2); }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-4);
+  gap: var(--s-3) var(--s-4);
   margin: 0 0 var(--s-6);
+  padding: var(--s-3);
+  background: var(--bg-subtle);
 }
 .monitor__toolbar .inline-form { display: flex; margin: 0 0 0 auto; }
-.monitor__search .input { min-height: 2.25rem; }
-.monitor__search { display: flex; gap: var(--s-2); }
+/* Alle Bedienelemente der Leiste gleich hoch, damit nichts versetzt steht. */
+.monitor__toolbar .btn,
+.monitor__toolbar .input,
+.monitor__toolbar .seg__item { box-sizing: border-box; height: 2.5rem; min-height: 0; }
+.monitor__search { display: flex; align-items: stretch; flex: 1 1 18rem; max-width: 28rem; }
+.search__field { position: relative; display: flex; flex: 1 1 auto; }
+.search__icon { position: absolute; top: 50%; left: var(--s-3); transform: translateY(-50%); color: var(--ink-muted); pointer-events: none; }
+.search__input { width: 100%; padding-left: 2.5rem; border-right: 0; }
+.search__input:focus { outline: 3px solid var(--focus); outline-offset: -1px; }
+.search__button { flex: none; }
 .seg { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
 .seg__item {
   display: inline-flex;
@@ -355,6 +366,7 @@ dialog h2 { font-size: var(--fs-2); }
   text-decoration: none;
 }
 .seg__item:hover { background: var(--bg-subtle); }
+.seg__item { background: var(--bg); }
 .seg__item[aria-current="page"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .seg__count { font-family: var(--font-mono); font-size: .8125rem; }
 
@@ -371,7 +383,9 @@ dialog h2 { font-size: var(--fs-2); }
 .monitor__table td > .small,
 .monitor__table th > .small { display: block; }
 .monitor__table tr.is-problem > th { box-shadow: inset 4px 0 0 var(--danger); }
-.monitor__name { display: block; }
+.monitor__name { display: block; color: var(--ink); font-weight: 700; text-decoration: none; }
+.monitor__name:hover { color: var(--accent); text-decoration: underline; }
+.monitor__table .mono.small { font-size: .8125rem; }
 .monitor__ms { display: block; font-variant-numeric: tabular-nums; }
 .monitor__error { display: block; max-width: 16rem; color: var(--danger); }
 
@@ -379,7 +393,7 @@ dialog h2 { font-size: var(--fs-2); }
 .uptime__bars { display: inline-flex; gap: 2px; }
 .uptime__bar { width: 5px; height: 1.5rem; background: var(--border-soft); }
 .uptime__bar--ok { background: var(--success); }
-.uptime__bar--partial { background: var(--warn-ink); height: 1.5rem; }
+.uptime__bar--partial { background: var(--warn-ink); }
 .uptime__bar--down { background: var(--danger); }
 .uptime__pct { min-width: 4.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .uptime__pct--good { color: var(--success); }
@@ -409,3 +423,68 @@ dialog h2 { font-size: var(--fs-2); }
 @media (prefers-reduced-motion: no-preference) {
   .monitor [data-monitor-body] { transition: opacity 150ms; }
 }
+
+/* ── Monitor: Detailseite einer App (HKA-85) ────────────────── */
+.breadcrumb { margin: 0 0 var(--s-4); font-size: .9375rem; color: var(--ink-muted); }
+.breadcrumb a { color: var(--accent); }
+.detail__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); margin-bottom: var(--s-1); }
+.detail__badge { font-family: var(--font-body); font-size: var(--fs-0); }
+.detail__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+.detail__actions .inline-form { margin: 0; }
+.detail__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--s-6);
+  margin: 0 0 var(--s-6);
+}
+.detail__grid .panel { margin: 0; }
+.panel {
+  margin: 0 0 var(--s-6);
+  padding: var(--s-6);
+  border: 1px solid var(--border-soft);
+  background: var(--bg);
+}
+.panel__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+  margin: 0 0 var(--s-4);
+  font-size: var(--fs-1);
+}
+.facts { display: grid; gap: 0; margin: 0 0 var(--s-3); }
+.facts > div {
+  display: grid;
+  grid-template-columns: minmax(7rem, 35%) 1fr;
+  gap: var(--s-4);
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+.facts > div:last-child { border-bottom: 0; }
+.facts dt { color: var(--ink-muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.volumes { margin: 0; padding: 0; list-style: none; }
+.volumes__item {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-3) var(--s-4);
+  border-left: 4px solid var(--success);
+  background: var(--bg-subtle);
+}
+.volumes__item + .volumes__item { margin-top: var(--s-2); }
+.volumes__item--failed { border-left-color: var(--danger); }
+
+.timeline { display: flex; gap: 3px; height: 3rem; }
+.timeline__bar { flex: 1 1 0; min-width: 4px; }
+.timeline__bar.uptime__bar--none { background: var(--border-soft); }
+.timeline__axis { display: flex; justify-content: space-between; margin-top: var(--s-2); color: var(--ink-muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s-3); margin: 0; padding: 0; list-style: none; }
+.days__item { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); text-align: center; }
+.days__track { display: block; width: 100%; max-width: 3rem; height: 6rem; background: var(--bg-subtle); }
+.days__bar { fill: var(--border-soft); }
+.days__bar--ok { fill: var(--success); }
+.days__bar--partial { fill: var(--warn-ink); }
+.days__bar--down { fill: var(--danger); }
+.days__pct { font-weight: 600; font-variant-numeric: tabular-nums; }

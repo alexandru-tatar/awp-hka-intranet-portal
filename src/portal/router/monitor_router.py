@@ -56,7 +56,7 @@ def status(request: Request, portal: PortalDep, service: MonitorServiceDep, sess
 
 @router.post("/backup")
 def request_backup(request: Request, portal: PortalDep, service: MonitorServiceDep, session: AdminSession,
-                   csrf: str = Form(""), slug: str = Form("")) -> Response:
+                   csrf: str = Form(""), slug: str = Form(""), back: str = Form("")) -> Response:
     """Eine Sicherung anfordern (eine App oder ``_all``); ``hka-app-backup`` auf der VM führt sie aus.
 
     :param request: Injiziertes Request-Objekt
@@ -65,6 +65,7 @@ def request_backup(request: Request, portal: PortalDep, service: MonitorServiceD
     :param session: Session mit Rolle platform-admin
     :param csrf: CSRF-Token aus dem Formular
     :param slug: Kurzname der App oder ``_all``
+    :param back: ``detail`` führt zurück auf die Detailseite der App
     :return: Redirect auf die Statusseite, ohne beschreibbaren Ordner die Seite mit Fehler (503)
     :rtype: Response
     :raises InvalidCsrfError: Falls das CSRF-Token nicht passt
@@ -76,7 +77,8 @@ def request_backup(request: Request, portal: PortalDep, service: MonitorServiceD
     except InvalidInputError as exc:
         return _page(request, portal, service, session, error=exc.key, status_code=503)
     notice = "backup_requested" if created else "backup_already_requested"
-    return RedirectResponse(f"/_portal/status?notice={notice}", status_code=303)
+    target = f"/_portal/status/{slug}" if back == "detail" and slug != ALL else "/_portal/status"
+    return RedirectResponse(f"{target}?notice={notice}", status_code=303)
 
 
 @router.get("/monitor.js")
@@ -88,3 +90,27 @@ def monitor_script(session: AdminSession) -> Response:
     :rtype: Response
     """
     return FileResponse(SCRIPT, media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@router.get("/{slug}", response_class=HTMLResponse)
+def app_detail(request: Request, slug: str, portal: PortalDep, service: MonitorServiceDep,
+               session: AdminSession, notice: str | None = None) -> Response:
+    """Detailseite einer App: laufender Stand (HKA-71), Verfügbarkeit über 24 Stunden und 7 Tage, Antwortzeiten,
+    Sicherung je Volume und Ereignisse.
+
+    :param request: Injiziertes Request-Objekt
+    :param slug: Kurzname der App
+    :param portal: Injizierter Portal-Kontext
+    :param service: Service des Monitors
+    :param session: Session mit Rolle platform-admin
+    :param notice: Schlüssel der Meldung nach einer Anforderung
+    :return: Die Seite
+    :rtype: Response
+    :raises NotFoundError: Falls die App nicht registriert ist
+    """
+    logger.debug("sub={} slug={}", session.sub, slug)
+    detail = service.detail(slug)
+    response = portal.views.page(request, "pages/status_app.html", title=detail.row.name, session=session, d=detail,
+                                 notice=notice if notice in NOTICES else None)
+    response.headers["Cache-Control"] = "no-store"
+    return response
