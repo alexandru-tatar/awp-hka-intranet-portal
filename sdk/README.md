@@ -205,6 +205,10 @@ Jede `adapters/<system>/README.md` hat dieselben Abschnitte:
 
 ## Neues System anschließen
 
+Zuerst der Adapter: Wie ein Fachsystem dort angebunden wird (Ordner, Fehlertypen, Eintrag in `SYSTEMS`, Fallliste
+für den Vertragstest), steht in der README des Adapter-Repos `awp-hka-adapter`, Abschnitt „Neues Fachsystem
+anbinden“; Vorlage ist dort `tests/contract/beispiel/`. Danach folgt hier die Seite des SDK.
+
 - [ ] Adapter-Dienst ist beschrieben (OpenAPI) und läuft im lokalen Stack.
 - [ ] Ordner `adapters/<system>/` in **beiden** Sprachen mit `client`, `models`, `errors`, `testing`, `README.md`;
       `connect` nur, wenn die Person ihr Konto selbst verbinden muss.
