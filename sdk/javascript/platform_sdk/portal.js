@@ -5,6 +5,7 @@
 const express = require("express");
 const path = require("node:path");
 const { Adapters } = require("./adapters");
+const { buildInfo } = require("./buildinfo");
 const bwsyncConnect = require("./adapters/bwsync/connect");
 const { Config } = require("./config");
 const devshim = require("./devshim");
@@ -30,11 +31,15 @@ class Portal {
     return new Portal(Config.fromEnv(manifestPath));
   }
 
-  /** Prüfung der Anmeldung vor allen Routen, /healthz und im Entwicklungsmodus die Test-Anmeldung. */
+  /** Prüfung der Anmeldung vor allen Routen, /healthz, Statusseite `<base>/status` und im Entwicklungsmodus die Test-Anmeldung. */
   install(app) {
     app.use(portalMiddleware(this));
     app.get("/healthz", (_req, res) => {
       res.json({ status: "ok" });
+    });
+    // Welcher Stand läuft (HKA-71): mit Anmeldung wie jede Seite (R-PORT-2), nur geprüfte Werte, nie die Umgebung
+    app.get(this.url("/status"), (_req, res) => {
+      res.set("Cache-Control", "no-store").json(buildInfo(this.config.slug));
     });
     // Browser-Skript des SDK (ohne Oberfläche); nur für angemeldete Personen, wie jede Seite der App
     app.get(this.url(bwsyncConnect.SCRIPT), (_req, res) => {

@@ -78,5 +78,13 @@
       1
     ],
     "released": "2026-11-27"
+  },
+  "1.4.0-dev": {
+    "python": "sha256:b90baba4a56aea0abcdfbcb208610ae7c009e06be22ba478e4973a0f3f44ad72",
+    "javascript": "sha256:92e13c49d1e63129d9c2e1db12b4cd1cbd81dfcae576b5e34559fc8d698d89e2",
+    "assertion_versions": [
+      1
+    ],
+    "released": "2026-11-29"
   }
 }

@@ -88,6 +88,29 @@ Knopf, Texte und Dialog selbst; das Skript meldet nur Zustände (wartet, verbund
 7. **Unverändert in der App.** Apps bekommen eine Kopie in `platform_sdk/` und ändern sie nicht; `verify_tree`
    prüft die Prüfsumme gegen `sdk-releases.json`.
 
+## Statusseite: welcher Stand läuft
+
+`portal.install(app)` bringt neben `/healthz` die Statusseite `<base>/status` mit (HKA-71), z. B.
+`/apps/noten-uebersicht/status`. Sie zeigt dem Betrieb, welcher Stand der App läuft:
+
+```json
+{"app": "noten-uebersicht", "tag": "test-20261125-1430", "gebaut": "2026-11-25T14:30:00+01:00", "commit": "a1b2c3d"}
+```
+
+| Feld | Quelle (Umgebungsvariable im Image) | Format |
+|---|---|---|
+| `app` | Slug der App | – |
+| `tag` | `PORTAL_IMAGE_TAG` | `test-`/`prod-JJJJMMTT-HHMM`, bei zweitem Build in derselben Minute `-2` |
+| `gebaut` | `PORTAL_IMAGE_CREATED` | ISO 8601 mit Abstand zu UTC, Europe/Berlin |
+| `commit` | `PORTAL_IMAGE_REVISION` | 7–40 Hex-Zeichen, `-dirty` bei nicht committeten Änderungen |
+
+* Die Werte setzt `make docker` beim Bauen (Golden Master, HKA-65). Fehlt ein Wert oder passt er nicht genau zum
+  Format, steht dort `unbekannt`, z. B. bei `make dev`. Andere Inhalte der Umgebung kommen so nie in die Antwort.
+* Wie jede Seite der App verlangt die Statusseite eine Anmeldung (Regel R-PORT-2; offen ist nur `/healthz`). Über
+  das Security-Gateway sieht sie jede Person, die die App öffnen darf. Direkt am Container stehen dieselben Werte als
+  Labels im Image (`docker inspect`, HKA-65).
+* Der Pfad `<base>/status` ist damit belegt; eine App legt dort keine eigene Route an.
+
 ## Sprache: Deutsch und Englisch
 
 Die Texte, die das SDK selbst ausgibt (Seitenrahmen mit Abmelde-Dialog, Ersatz-Menü, Fehlerseiten und Test-Anmeldung), gibt es auf
@@ -236,4 +259,4 @@ In einer App holt `make sdk-update SDK_DIST=<Portal-Repository>/sdk/dist/<sprach
 
 Eine Version für beide Sprachen, in `python/platform_sdk/VERSION`, `javascript/platform_sdk/VERSION` und
 `javascript/package.json`. Jede Änderung unter `platform_sdk/` braucht eine neue Version und `make sdk-release`.
-Aktuell: `1.3.0-dev`.
+Aktuell: `1.4.0-dev` (neu: Statusseite `<base>/status`, HKA-71).
