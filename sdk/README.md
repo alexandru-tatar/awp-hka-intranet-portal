@@ -25,7 +25,7 @@ platform_sdk/
 ├── adapters/
 │   ├── __init__            portal.adapters.<system>
 │   ├── transport           HTTP zum Adapter-Dienst; im Entwicklungsmodus feste Testdaten
-│   └── <system>/           ein Ordner je System, z. B. bwsync/, noten/
+│   └── <system>/           ein Ordner je System, z. B. bwsync/, noten/, raumzeit/
 │       ├── client          alle Aufrufe des Systems
 │       ├── models          Datenmodelle der Antworten (streng: unbekannte Felder sind ein Fehler)
 │       ├── errors          Fehlertypen als Konstanten (Bedeutung höchstens als Kommentar)
@@ -259,4 +259,4 @@ In einer App holt `make sdk-update SDK_DIST=<Portal-Repository>/sdk/dist/<sprach
 
 Eine Version für beide Sprachen, in `python/platform_sdk/VERSION`, `javascript/platform_sdk/VERSION` und
 `javascript/package.json`. Jede Änderung unter `platform_sdk/` braucht eine neue Version und `make sdk-release`.
-Aktuell: `1.4.0-dev` (neu: Statusseite `<base>/status`, HKA-71).
+Aktuell: `1.5.0-dev` (neu: Raumzeit `portal.adapters.raumzeit`, HKA-121).
