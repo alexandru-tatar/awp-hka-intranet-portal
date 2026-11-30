@@ -119,9 +119,15 @@ Beide bauen mit uv aus `uv.lock`, erzeugen das Design-Kit im Builder (`kit/dist/
 als `nonroot` mit `python -m uvicorn portal.dev:app` auf Port 8000. Konfiguration im Image: `PORTAL_CONFIG`
 (Standard `/opt/app/dev/gateway.dev.yml`).
 
+Gebaut wird mit `make docker` (`tools/build-image.sh`, wie in den Golden Mastern). Das Tag enthält Stufe und Bauzeit,
+z. B. `hka/portal:test-20261130-1430`; ein vorhandenes Tag wird nie überschrieben, `latest` gibt es nicht. Einzelheiten:
+[image-tag.md](image-tag.md).
+
 ```sh
-docker build --file Dockerfile.trixie --tag hka/portal:0.1.0-trixie .
-docker run --rm --publish 8000:8000 hka/portal:0.1.0-trixie
+make docker                                           # Dockerfile, linux/amd64 → hka/portal:test-…
+make docker STUFE=prod                                # hka/portal:prod-…
+make docker DOCKERFILE=Dockerfile.trixie PLATFORM=linux/arm64   # ohne dhi.io-Login, für den eigenen Mac
+docker run --rm --publish 8000:8000 hka/portal:test-20261130-1430
 ```
 
 ## Neue App anlegen

@@ -1,16 +1,16 @@
 # syntax=docker.io/docker/dockerfile-upstream:1.22.0
 # check=error=true
 
-# Aufruf:   docker build --tag hka/portal:0.1.0-hardened .
-#               ggf. --no-cache
+# Aufruf:   make docker   (tools/build-image.sh, Tag z. B. hka/portal:test-20261130-1430, siehe docs/image-tag.md)
+#               ggf. bash tools/build-image.sh --no-cache
 #
 #           Windows:   Get-Content Dockerfile | docker run --rm --interactive hadolint/hadolint:v2.14.0-debian
 #           macOS:     cat Dockerfile | docker run --rm --interactive hadolint/hadolint:v2.14.0-debian
 #
-#           docker run --rm --publish 8000:8000 hka/portal:0.1.0-hardened
-#           docker debug hka/portal:0.1.0-hardened
-#           docker scout sbom hka/portal:0.1.0-hardened
-#           docker scout cves hka/portal:0.1.0-hardened
+#           docker run --rm --publish 8000:8000 hka/portal:test-20261130-1430
+#           docker debug hka/portal:test-20261130-1430
+#           docker scout sbom hka/portal:test-20261130-1430
+#           docker scout cves hka/portal:test-20261130-1430
 
 # https://docs.docker.com/engine/reference/builder/#syntax
 # https://docs.docker.com/build/building/multi-stage

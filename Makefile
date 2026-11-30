@@ -1,6 +1,11 @@
 PORT ?= 8000
 
-.PHONY: setup kit contrast dev test docs sdk-test sdk-release keycloak-theme-release
+.PHONY: setup kit contrast dev test docs docker sdk-test sdk-release keycloak-theme-release
+
+# Portal-Image (tools/build-image.sh, docs/image-tag.md): hka/portal:test-JJJJMMTT-HHMM, Produktiv-Build: STUFE=prod
+# Standard: gehärtetes Dockerfile (docker login dhi.io) für die VM (linux/amd64).
+DOCKERFILE ?= Dockerfile
+PLATFORM ?= linux/amd64
 
 setup:
 	uv sync
@@ -13,6 +18,9 @@ contrast:
 
 dev: kit
 	uv run uvicorn portal.dev:app --reload --reload-dir src --reload-dir dev --port $(PORT)
+
+docker:
+	bash tools/build-image.sh --file $(DOCKERFILE) --platform $(PLATFORM)
 
 test: contrast sdk-test
 	uv run pytest -q tests
