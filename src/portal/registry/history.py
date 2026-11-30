@@ -247,12 +247,38 @@ class ProbeHistory:
             )
         return result
 
-    def events(self, limit: int = 15) -> list[Event]:
+    def events(self, limit: int = 15, slug: str | None = None) -> list[Event]:
         """Letzte Statuswechsel, neueste zuerst.
 
         :param limit: Höchstzahl
+        :param slug: Nur diese App, ``None`` für alle
         :return: Ereignisse
         :rtype: list[Event]
         """
-        return [Event(*row) for row in self._read(
-            "SELECT slug, at, from_state, to_state FROM event ORDER BY at DESC, id DESC LIMIT ?", [limit])]
+        if slug is None:
+            rows = self._read("SELECT slug, at, from_state, to_state FROM event ORDER BY at DESC, id DESC LIMIT ?",
+                              [limit])
+        else:
+            rows = self._read("SELECT slug, at, from_state, to_state FROM event WHERE slug = ? "
+                              "ORDER BY at DESC, id DESC LIMIT ?", [slug, limit])
+        return [Event(*row) for row in rows]
+
+    def daily(self, slug: str, days: int = 7, *, utc_offset: Callable[[int], int] = lambda _ts: 0) -> list[Bucket]:
+        """Prüfungen je Kalendertag (Ortszeit), älteste zuerst; der letzte Tag ist heute.
+
+        :param slug: App
+        :param days: Anzahl Tage
+        :param utc_offset: Abstand der Ortszeit zu UTC in Sekunden für einen Zeitpunkt (Sommer-/Winterzeit)
+        :return: Ein Eintrag je Tag; ``start`` ist Mitternacht Ortszeit als Unix-Zeit
+        :rtype: list[Bucket]
+        """
+        now = self.now()
+        offset = utc_offset(now)
+        today = (now + offset) // DAY * DAY - offset
+        starts = [today - i * DAY for i in range(days - 1, -1, -1)]
+        counts: dict[int, tuple[int, int]] = {}
+        for at, ok in self._read("SELECT at, ok FROM probe WHERE slug = ? AND at >= ?", [slug, starts[0]]):
+            index = min((at - starts[0]) // DAY, days - 1)
+            checks, failures = counts.get(index, (0, 0))
+            counts[index] = (checks + 1, failures + (1 - ok))
+        return [Bucket(start, *counts.get(i, (0, 0))) for i, start in enumerate(starts)]

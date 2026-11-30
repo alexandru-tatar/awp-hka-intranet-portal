@@ -14,6 +14,14 @@
   {%- else %}
   <p class="nav__empty">{{ t('nav.empty') }}</p>
   {%- endfor %}
+  {%- if platform_admin %}
+  {#- Nur für platform-admin (HKA-85): Betrieb und Verwaltung der Plattform, eigene Gruppe am Ende des Menüs. #}
+  <h2 class="nav__group nav__group--platform">{{ t('nav.platform') }}</h2>
+  <ul class="nav__list">
+    <li><a href="/_portal/status"{% if current_path.startswith('/_portal/status') %} aria-current="page"{% endif %}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>{{ t('nav.status') }}</a></li>
+    <li><a href="/_portal/admin"{% if current_path.startswith('/_portal/admin') %} aria-current="page"{% endif %}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>{{ t('nav.admin') }}</a></li>
+  </ul>
+  {%- endif %}
 </nav>
 {%- endmacro -%}
 <div class="portal-nav">

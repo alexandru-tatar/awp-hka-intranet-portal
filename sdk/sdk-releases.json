@@ -80,16 +80,16 @@
     "released": "2026-11-27"
   },
   "1.4.0-dev": {
-    "python": "sha256:b90baba4a56aea0abcdfbcb208610ae7c009e06be22ba478e4973a0f3f44ad72",
-    "javascript": "sha256:92e13c49d1e63129d9c2e1db12b4cd1cbd81dfcae576b5e34559fc8d698d89e2",
+    "python": "sha256:ef4117cecfb365413fde3054fa4932815c6ec8f1e1f205efe30a9b708c879943",
+    "javascript": "sha256:32b64a7ddcddbcb2a39da28745f3c454943ff4d189bf0c7db5e66143669a771b",
     "assertion_versions": [
       1
     ],
-    "released": "2026-11-29"
+    "released": "2026-11-30"
   },
   "1.5.0-dev": {
-    "python": "sha256:1dd8f14d979223c6d46ec07857d1c2f9c1a97dd97347c1e1dc113d0513dbd57e",
-    "javascript": "sha256:a61224d9ace9c633e4ff3291eb2274dde4fe205882a4a4b657ba2c9c22533617",
+    "python": "sha256:f44786bdca7e5a9f953530f31555f763e5aea65f5cec98e27e78566c3f62ac09",
+    "javascript": "sha256:4958579fae66c4ea4728a047b1ceeaf630504b7aa08a50e03782fa0ffb559e11",
     "assertion_versions": [
       1
     ],

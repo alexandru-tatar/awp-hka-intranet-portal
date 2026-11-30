@@ -153,3 +153,21 @@ def test_dev_banner_only_with_simulated_login(integrated, client):
     # auth_mode: dev (make dev): Testpersonen, das Banner bleibt
     from conftest import login
     assert 'Anmeldung ist simuliert' in login(client, 'alexandru').get('/').text
+
+
+def test_hka85_status_purpose_only_platform_admin_independent_of_app_roles(integrated):
+    """Statusseite /apps/<slug>/status (HKA-71): Zweck "status" erlaubt nur platform-admin, ohne Adapter-Rechte."""
+    client, _app, token, _calls = integrated
+    url = '/internal/apps/noten/authorize?purpose=status'
+    admin = client.post(url, headers=headers(token(roles=['platform-admin'])))          # ohne Rolle der App
+    assert admin.status_code == 200
+    assert admin.json() == {'slug': 'noten', 'allowed': True, 'adapters': []}
+    student = client.post(url, headers=headers(token()))                                # darf die App, nicht den Status
+    assert student.status_code == 403 and student.json() == {'slug': 'noten', 'allowed': False, 'reason': 'forbidden'}
+    assert client.post('/internal/apps/unbekannt/authorize?purpose=status',
+                       headers=headers(token(roles=['platform-admin']))).status_code == 404
+    # Die App selbst bleibt für platform-admin ohne Rolle der App zu
+    assert client.post('/internal/apps/noten/authorize',
+                       headers=headers(token(roles=['platform-admin']))).status_code == 403
+    assert client.post('/internal/apps/noten/authorize?purpose=alles',
+                       headers=headers(token(roles=['platform-admin']))).status_code == 400

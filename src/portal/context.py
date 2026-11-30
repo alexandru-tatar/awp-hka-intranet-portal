@@ -125,7 +125,9 @@ def build_portal(
                    history=history)
             if cfg.registry.probe and cfg.apps is not None else None
         ),
-        monitor_service=MonitorService(registry, t, history=history, backup=cfg.backup),
+        monitor_service=MonitorService(
+            registry, t, history=history, backup=cfg.backup,
+            owners=(lambda: {e.slug: e.owner for e in registrar.entries() if e.owner}) if registrar else dict),
         history=history,
     )
 

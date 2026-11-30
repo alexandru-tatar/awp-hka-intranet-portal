@@ -176,7 +176,7 @@ def csrf(client) -> str:
 
 def row(html: str, slug: str) -> str:
     """Tabellenzeile einer App."""
-    start = html.index(f'<span class="muted small">{slug} ·')
+    start = html.index(f'<span class="muted small mono">{slug}</span>')
     return html[html.rindex("<tr", 0, start):html.index("</tr>", start)]
 
 
@@ -190,7 +190,7 @@ def test_page_shows_kpis_and_backup_state_per_app(admin, backup_env):
     assert "fehlgeschlagen" in row(html, "nachricht") and "integrity_check fehlgeschlagen" in row(html, "nachricht")
     assert "keine Sicherung" in row(html, "antraege")
     assert "Bei 5 Anwendung(en) fehlt eine aktuelle Sicherung." in html
-    assert 'href="/apps/noten/status"' in html
+    assert 'href="/_portal/status/noten"' in html
     assert 'src="/_portal/status/monitor.js"' in html
 
 
@@ -198,14 +198,14 @@ def test_problems_come_first_and_filters_work(admin, backup_env):
     write_status(backup_env, **{"app-noten-data": (1, True), "app-stundenplan-data": (1, True),
                                 "app-antraege-data": (1, True), "app-nachricht-data": (1, True)})
     html = admin.get("/_portal/status").text
-    order = re.findall(r'<span class="muted small">([a-z-]+) ·', html)
+    order = re.findall(r'<span class="muted small mono">([a-z-]+)</span>', html)
     assert order[:2] == ["raumbuchung", "abschlussarbeiten"]   # gestört, wird geprüft (dev/state.yml)
     problems = admin.get("/_portal/status?filter=problems").text
-    assert re.findall(r'<span class="muted small">([a-z-]+) ·', problems) == ["raumbuchung", "abschlussarbeiten"]
+    assert re.findall(r'<span class="muted small mono">([a-z-]+)</span>', problems) == ["raumbuchung", "abschlussarbeiten"]
     backup = admin.get("/_portal/status?filter=backup").text
-    assert re.findall(r'<span class="muted small">([a-z-]+) ·', backup) == ["raumbuchung", "abschlussarbeiten"]
+    assert re.findall(r'<span class="muted small mono">([a-z-]+)</span>', backup) == ["raumbuchung", "abschlussarbeiten"]
     found = admin.get("/_portal/status?q=Noten").text
-    assert re.findall(r'<span class="muted small">([a-z-]+) ·', found) == ["noten"]
+    assert re.findall(r'<span class="muted small mono">([a-z-]+)</span>', found) == ["noten"]
     assert "Keine Anwendung passt" in admin.get("/_portal/status?q=gibtsnicht").text
     assert admin.get("/_portal/status?filter=<script>").status_code == 200
 
@@ -285,3 +285,63 @@ def test_config_backup_paths(backup_env):
     cfg = load_config(backup_env / "gateway.dev.yml")
     assert cfg.backup.status_file == (backup_env / "backup" / "status.json").resolve()
     assert cfg.backup.requests_dir == (backup_env / "backup" / "requests").resolve()
+
+
+# ── Detailseite und Navigation ────────────────────────────────────────────────
+
+def test_detail_page_shows_build_backup_and_history(admin, backup_env):
+    write_status(backup_env, **{"app-noten-data": (2, True)})
+    html = admin.get("/_portal/status/noten").text
+    assert "Meine Noten" in html and 'aria-current="page">Meine Noten' in html          # Brotkrumen
+    assert 'data-src="/apps/noten/status"' in html and "Laufender Stand" in html          # HKA-71
+    assert "app-noten-data" in html and "1,2 MB" in html and "hka-app-backup restore noten" in html
+    assert 'href="/apps/noten/"' in html and "Jetzt sichern" in html
+    assert "style=" not in html                                                            # CSP: keine Inline-Styles
+
+
+def test_detail_page_links_commit_to_the_owner_repository(env, backup_env):
+    (env / "owners.json").write_text('{"noten": "alexandru-tatar/app-noten"}')
+    client = login(TestClient(create_app(backup_env / "gateway.dev.yml"), follow_redirects=False), "admin")
+    html = client.get("/_portal/status/noten").text
+    assert 'data-repo="https://github.com/alexandru-tatar/app-noten"' in html
+
+
+def test_detail_page_is_admin_only_and_unknown_app_is_404(admin):
+    assert admin.get("/_portal/status/gibtsnicht").status_code == 404
+    admin.cookies.clear()
+    login(admin, "alexandru")
+    r = admin.get("/_portal/status/noten")
+    assert r.status_code == 403 and "<html" in r.text                                   # 403-Seite des Portals
+
+
+def test_backup_from_detail_page_returns_there(admin):
+    r = admin.post("/_portal/status/backup", data={"csrf": csrf(admin), "slug": "noten", "back": "detail"})
+    assert r.headers["location"] == "/_portal/status/noten?notice=backup_requested"
+    assert "Die Sicherung ist angefordert" in admin.get(r.headers["location"]).text
+
+
+def test_detail_page_with_history_has_seven_days(probe_cfg, env, tmp_path):
+    text = probe_cfg.read_text().replace("registry:\n  probe: true\n", "registry:\n  probe: true\n  history_db: monitor.db\n")
+    probe_cfg.write_text(text)
+    write_manifest(env, manifest())
+    client = login(TestClient(create_app(probe_cfg), follow_redirects=False), "admin")
+    portal = client.app.state.portal
+    portal.registry.refresh()
+    portal.history.record_probe("pruefung", True, 20)
+    html = client.get("/_portal/status/pruefung").text
+    assert html.count('class="days__item"') == 7 and html.count('class="timeline__bar') == 24
+    assert "Verfügbarkeit (7 Tage)" in html
+
+
+def test_platform_menu_only_for_admins(client):
+    login(client, "admin")
+    home = client.get("/").text
+    assert 'href="/_portal/status"' in home and 'href="/_portal/admin"' in home and "Plattform" in home
+    assert 'class="site-header__user"' in home
+    header = home[home.index('class="site-header'):home.index("</header>")]
+    assert "/_portal/admin" not in header                                                 # nicht mehr im Kopf
+    status = client.get("/_portal/status").text
+    assert 'href="/_portal/status" aria-current="page"' in status
+    client.cookies.clear()
+    login(client, "alexandru")
+    assert "/_portal/status" not in client.get("/").text and "Plattform" not in client.get("/").text
