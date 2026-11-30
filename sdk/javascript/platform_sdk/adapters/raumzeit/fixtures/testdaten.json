@@ -1,0 +1,27 @@
+{
+  "raeume": [
+    {"name": "E-101", "bezeichnung": "Hörsaal E-101", "kapazitaet": 120, "art": "Hörsaal"},
+    {"name": "E-102", "bezeichnung": "Hörsaal E-102", "kapazitaet": 90, "art": "Hörsaal"},
+    {"name": "E-103", "bezeichnung": "Seminarraum E-103", "kapazitaet": 40, "art": "Seminarraum"},
+    {"name": "E-201", "bezeichnung": "PC-Labor E-201", "kapazitaet": 24, "art": "PC-Labor"},
+    {"name": "LI-U16", "bezeichnung": "Labor LI-U16", "kapazitaet": 16, "art": "Labor"},
+    {"name": "M-306", "bezeichnung": "Seminarraum M-306", "kapazitaet": 30, "art": "Seminarraum"},
+    {"name": "M-U11", "bezeichnung": "Übungsraum M-U11", "kapazitaet": 35, "art": "Seminarraum"}
+  ],
+  "nicht_freigegeben": ["M-U11"],
+  "belegung": [
+    {"wochentag": 0, "raum": "E-101", "beginn": "08:00", "ende": "09:30", "veranstaltung": "Grundlagen der Programmierung"},
+    {"wochentag": 0, "raum": "E-101", "beginn": "11:30", "ende": "13:00", "veranstaltung": "Mathematik für Testzwecke"},
+    {"wochentag": 0, "raum": "E-103", "beginn": "10:00", "ende": "11:30", "veranstaltung": "Seminar Datenbanken (Beispiel)"},
+    {"wochentag": 0, "raum": "E-201", "beginn": "09:45", "ende": "11:15", "veranstaltung": "Programmierlabor (Beispiel)"},
+    {"wochentag": 1, "raum": "E-102", "beginn": "08:00", "ende": "09:30", "veranstaltung": "Betriebswirtschaft (Beispiel)"},
+    {"wochentag": 1, "raum": "E-102", "beginn": "13:00", "ende": "14:00", "veranstaltung": "Sprechstunde"},
+    {"wochentag": 1, "raum": "E-103", "beginn": "09:45", "ende": "11:15", "veranstaltung": "Projektarbeit (Beispiel)"},
+    {"wochentag": 2, "raum": "E-101", "beginn": "10:00", "ende": "11:30", "veranstaltung": "Algorithmen (Beispiel)"},
+    {"wochentag": 2, "raum": "E-201", "beginn": "14:00", "ende": "16:00", "veranstaltung": "Reserviert"},
+    {"wochentag": 2, "raum": "M-306", "beginn": "08:00", "ende": "09:30", "veranstaltung": "Mechanik (Beispiel)"},
+    {"wochentag": 3, "raum": "E-101", "beginn": "08:00", "ende": "09:30", "veranstaltung": "Grundlagen der Programmierung"},
+    {"wochentag": 3, "raum": "LI-U16", "beginn": "10:00", "ende": "12:00", "veranstaltung": "Elektronik-Labor (Beispiel)"},
+    {"wochentag": 4, "raum": "E-103", "beginn": "08:00", "ende": "09:30", "veranstaltung": "Statistik (Beispiel)"}
+  ]
+}
