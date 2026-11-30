@@ -15,6 +15,7 @@ Portal-UI, Registry und Anmeldung des HKA Portals (Gateway-Teil). Die fachliche 
 | [06 Oberfläche](06-oberflaeche.md) | Templates, Makros, Texte, Fehlerseiten, Design-Kit |
 | [07 Registry und Apps](07-registry-und-apps.md) | Manifeste, Prüfung, Status, Menü, Quelle austauschen |
 | [08 C4 Container](08-c4-container.md) | C4-Modell Level 2 (Mermaid): Backend, Redis, Dateien, IdP |
+| [Image-Tag](image-tag.md) | `make docker`: Tag mit Stufe und Bauzeit, Labels, auf die VM bringen (HKA-65) |
 
 ## Schnellstart
 

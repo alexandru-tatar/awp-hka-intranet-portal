@@ -27,7 +27,7 @@ Portal: http://localhost:18080 (über das Gateway; das Portal hat keinen Hostpor
 
 | Wert | Lokal (Standard) | VM (`vm/.env` im Gateway-Repo) |
 |---|---|---|
-| Image | `hka/portal:local`, gebaut mit `Dockerfile.local` (öffentliche Basisimages) | `hka/portal:<PORTAL_IMAGE_TAG>`, gebaut mit `Dockerfile` (gehärtet), auf der VM nur geladen |
+| Image | `hka/portal:local`, gebaut mit `Dockerfile.local` (öffentliche Basisimages) | `hka/portal:<PORTAL_IMAGE_TAG>`, gebaut mit `make docker` (`Dockerfile`, gehärtet; Tag z. B. `test-20261130-1430`, [image-tag.md](image-tag.md)), auf der VM nur geladen |
 | Konfiguration (`PORTAL_CONFIG`) | `/opt/app/dev/gateway.compose.yml` | `/opt/app/dev/gateway.vm.yml` |
 | Daten (Manifeste, Status, Registry) | `.local/portal/*` in diesem Repo | `/srv/portal/*` |
 | Dokumentation (Seiten, Versionen, Bilder) | `.local/portal/registry/docs` | `/srv/portal/registry/docs` (im Registry-Volume, kein eigenes Volume nötig) |
