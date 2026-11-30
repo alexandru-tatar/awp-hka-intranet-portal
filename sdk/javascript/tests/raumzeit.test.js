@@ -12,8 +12,10 @@ const { FakeRaumzeit } = require("../platform_sdk/adapters/raumzeit/testing");
 const transport = require("../platform_sdk/adapters/transport");
 
 const MONTAG = "2026-11-30";
-const DIENSTAG = "2026-12-01";
-const RAUM = { name: "E-103", bezeichnung: "Seminarraum E-103", kapazitaet: 40, art: "Seminarraum" };
+const MITTWOCH = "2026-12-02";
+const TERMIN = { beginn: "08:00", ende: "09:30", veranstaltung: "Grundlagen", kuerzel: "T1", raeume: ["E-101"] };
+const PLAN = { art: "fachsemester", name: "INFB.1.A", montag: MONTAG, tage: ["11-30", "12-01", "12-02", "12-03", "12-04"]
+  .map((d, i) => ({ datum: `2026-${d}`, termine: i === 0 ? [TERMIN] : [] })) };
 const req = { portal: { assertion: "tok", requestId: "rid-1", user: { sub: "test-person" } } };
 
 let server;
@@ -52,45 +54,44 @@ async function rejectsWith(promise, status, type) {
   });
 }
 
+const termine = (plan) => plan.tage.flatMap((tag) => tag.termine.map((t) => [tag.datum, t.beginn, t.veranstaltung]));
+
 // --- AK1 ----------------------------------------------------------------------------------------------------
 
-test("Räume, Belegung und freie Räume über HTTP", async () => {
+test("Aufrufe über HTTP", async () => {
   const raumzeit = client((url, response, request) => {
     assert.equal(request.headers.authorization, "Bearer tok");
-    if (url.pathname === "/raumzeit/gebaeude/E/raeume") return json(response, 200, { gebaeude: "E", raeume: [RAUM] });
-    if (url.pathname === "/raumzeit/raeume/E-103/belegung") {
-      return json(response, 200, { raum: "E-103", datum: MONTAG, belegungen: [
-        { beginn: "10:00", ende: "11:30", veranstaltung: "Seminar Datenbanken (Beispiel)" }] });
+    if (url.pathname === "/raumzeit/studiengaenge") {
+      return json(response, 200, { studiengaenge: [{ kuerzel: "INFB", name: "Informatik (B)", fakultaet: "IWI" }] });
     }
-    if (url.pathname === "/raumzeit/raeume/frei") {
-      return json(response, 200, { gebaeude: "E", datum: MONTAG, von: "10:00", bis: "12:00",
-        raeume: [{ ...RAUM, bezeichnung: null, kapazitaet: null, art: null }] });
+    if (url.pathname === "/raumzeit/studiengaenge/INFB/fachsemester") {
+      return json(response, 200, { studiengang: "INFB", fachsemester: ["INFB.1.A"] });
     }
-    return json(response, 500, {});
+    if (url.pathname === "/raumzeit/plaene/raum/E-101") return json(response, 200, { ...PLAN, art: "raum", name: "E-101" });
+    return json(response, 200, PLAN);
   });
-  const raeume = await raumzeit.rooms(req, "E");
-  assert.equal(raeume.raeume[0].kapazitaet, 40);
-  const plan = await raumzeit.bookings(req, "E-103", MONTAG);
-  assert.deepEqual(plan.belegungen.map((b) => [b.beginn, b.ende]), [["10:00", "11:30"]]);
-  const frei = await raumzeit.freeRooms(req, "E", MONTAG, "10:00", "12:00");
-  assert.equal(frei.raeume[0].bezeichnung, null);
+  assert.equal((await raumzeit.courses(req)).studiengaenge[0].fakultaet, "IWI");
+  assert.deepEqual((await raumzeit.courseSemesters(req, "INFB")).fachsemester, ["INFB.1.A"]);
+  const plan = await raumzeit.semesterPlan(req, "INFB.1.A", MITTWOCH);
+  assert.deepEqual(plan.tage[0].termine[0].raeume, ["E-101"]);
+  assert.equal((await raumzeit.roomPlan(req, "E-101")).art, "raum");
   assert.deepEqual(seen, [
-    ["/raumzeit/gebaeude/E/raeume", {}],
-    ["/raumzeit/raeume/E-103/belegung", { datum: MONTAG }],
-    ["/raumzeit/raeume/frei", { gebaeude: "E", datum: MONTAG, von: "10:00", bis: "12:00" }],
+    ["/raumzeit/studiengaenge", {}],
+    ["/raumzeit/studiengaenge/INFB/fachsemester", {}],
+    ["/raumzeit/plaene/fachsemester/INFB.1.A", { datum: MITTWOCH }],
+    ["/raumzeit/plaene/raum/E-101", {}],
   ]);
 });
 
 test("Antwort außerhalb der Beschreibung ist contract-violation", async () => {
-  const { art, ...ohneArt } = RAUM;
-  void art;
+  const { kuerzel, ...ohneKuerzel } = TERMIN;
+  void kuerzel;
+  const mitTermin = (t) => ({ ...PLAN, tage: [{ datum: MONTAG, termine: [t] }, ...PLAN.tage.slice(1)] });
   for (const body of [
-    { gebaeude: "E", raeume: [{ ...RAUM, lehrende: "x" }] },
-    { gebaeude: "E", raeume: [ohneArt] },
-    { gebaeude: "E", raeume: [{ ...RAUM, kapazitaet: -1 }] },
-    { gebaeude: "E", raeume: "E-103" },
+    { ...PLAN, lehrende: ["x"] }, { ...PLAN, tage: PLAN.tage.slice(0, 4) }, { ...PLAN, art: "lehrende" },
+    mitTermin({ ...TERMIN, lehrende: ["x"] }), mitTermin(ohneKuerzel),
   ]) {
-    await rejectsWith(client((url, response) => json(response, 200, body)).rooms(req, "E"), 502,
+    await rejectsWith(client((url, response) => json(response, 200, body)).semesterPlan(req, "INFB.1.A"), 502,
       transport.CONTRACT_VIOLATION);
   }
 });
@@ -98,25 +99,23 @@ test("Antwort außerhalb der Beschreibung ist contract-violation", async () => {
 // --- AK2, AK4, AK5 ------------------------------------------------------------------------------------------
 
 test("Fehler des Adapters kommen mit type", async () => {
-  for (const [status, kind] of [[404, errors.NOT_FOUND], [422, errors.INVALID], [423, errors.NOT_RELEASED],
-    [403, transport.SCOPE_NOT_GRANTED]]) {
+  for (const [status, kind] of [[404, errors.NOT_FOUND], [423, errors.NOT_RELEASED], [403, transport.SCOPE_NOT_GRANTED]]) {
     const raumzeit = client((url, response) => json(response, status, { type: `urn:hka:problem:${kind}`, detail: "x" }));
-    await rejectsWith(raumzeit.bookings(req, "X-999", MONTAG), status, kind);
+    await rejectsWith(raumzeit.roomPlan(req, "X-999", MONTAG), status, kind);
   }
 });
 
 test("Fehlertypen als Konstanten, fachlich", () => {
-  assert.deepEqual([errors.NOT_FOUND, errors.INVALID, errors.NOT_RELEASED],
-    ["raumzeit-not-found", "raumzeit-invalid", "raumzeit-not-released"]);
+  assert.deepEqual([errors.NOT_FOUND, errors.NOT_RELEASED], ["raumzeit-not-found", "raumzeit-not-released"]);
   for (const kind of Object.values(errors)) assert.equal(transport.category(new AdapterError(400, kind, "")), "domain");
 });
 
 test("falsche Eingaben werden nicht gesendet", async () => {
   const raumzeit = client(() => assert.fail("unerwarteter Aufruf"));
   for (const [call, args] of [
-    ["rooms", ["E/../x"]], ["rooms", [""]], ["bookings", ["E103", MONTAG]], ["bookings", ["E-103/..", MONTAG]],
-    ["bookings", ["E-103", "2026-02-30"]], ["bookings", ["E-103", new Date()]],
-    ["freeRooms", ["E", MONTAG, "8:00", "10:00"]], ["freeRooms", ["E", MONTAG, "10:00", "24:00"]],
+    ["courseSemesters", ["IN/../x"]], ["courseSemesters", [""]], ["semesterPlan", ["INFB"]],
+    ["semesterPlan", ["INFB.1.A/.."]], ["roomPlan", ["E103"]], ["roomPlan", ["E-103", "2026-02-30"]],
+    ["roomPlan", ["E-103", new Date()]],
   ]) {
     await assert.rejects(raumzeit[call](req, ...args), TypeError, `${call} ${args}`);
   }
@@ -126,48 +125,52 @@ test("falsche Eingaben werden nicht gesendet", async () => {
 
 test("Fake mit Testdaten", async () => {
   const raumzeit = new FakeRaumzeit().client();
-  assert.deepEqual((await raumzeit.rooms(req, "e")).raeume.map((r) => r.name), ["E-101", "E-102", "E-103", "E-201"]);
-  assert.deepEqual((await raumzeit.bookings(req, "E-102", DIENSTAG)).belegungen.map((b) => b.veranstaltung),
-    ["Betriebswirtschaft (Beispiel)", "Sprechstunde"]);
-  assert.deepEqual((await raumzeit.bookings(req, "E-102", MONTAG)).belegungen, []);
-  assert.deepEqual((await raumzeit.freeRooms(req, "E", MONTAG, "10:00", "12:00")).raeume.map((r) => r.name), ["E-102"]);
-  assert.deepEqual((await raumzeit.freeRooms(req, "E", MONTAG, "09:30", "10:00")).raeume.map((r) => r.name),
-    ["E-101", "E-102", "E-103"]);
+  assert.deepEqual((await raumzeit.courses(req)).studiengaenge.map((c) => [c.fakultaet, c.kuerzel]),
+    [["IWI", "INFB"], ["IWI", "WIIB"], ["MMT", "MABB"]]);
+  assert.deepEqual((await raumzeit.courseSemesters(req, "INFB")).fachsemester, ["INFB.1.A", "INFB.1.B", "INFB.3"]);
+  const plan = await raumzeit.semesterPlan(req, "INFB.1.A", MITTWOCH);
+  assert.equal(plan.montag, MONTAG);
+  assert.deepEqual(termine(plan), [[MONTAG, "08:00", "Grundlagen der Programmierung"],
+    [MONTAG, "11:30", "Mathematik für Testzwecke"], [MITTWOCH, "10:00", "Algorithmen (Beispiel)"]]);
+  const raum = await raumzeit.roomPlan(req, "E-102", MONTAG);
+  assert.deepEqual(raum.tage[1].termine.map((t) => [t.veranstaltung, t.kuerzel]),
+    [["Betriebswirtschaft (Beispiel)", "TEST106"], ["Sprechstunde", null]]);
+  assert.equal((await new FakeRaumzeit(null, { heute: MITTWOCH }).client().roomPlan(req, "E-101")).montag, MONTAG);
 });
 
 test("Fake meldet dieselben Typen wie der Adapter", async () => {
   const raumzeit = new FakeRaumzeit().client();
-  await rejectsWith(raumzeit.bookings(req, "X-999", MONTAG), 404, errors.NOT_FOUND);
-  await rejectsWith(raumzeit.rooms(req, "Q"), 404, errors.NOT_FOUND);
-  await rejectsWith(raumzeit.bookings(req, "M-U11", MONTAG), 423, errors.NOT_RELEASED);
-  await rejectsWith(raumzeit.freeRooms(req, "M", MONTAG, "08:00", "10:00"), 423, errors.NOT_RELEASED);
-  await rejectsWith(raumzeit.freeRooms(req, "E", MONTAG, "12:00", "10:00"), 422, errors.INVALID);
+  await rejectsWith(raumzeit.roomPlan(req, "X-999"), 404, errors.NOT_FOUND);
+  await rejectsWith(raumzeit.semesterPlan(req, "INFB.9"), 404, errors.NOT_FOUND);
+  await rejectsWith(raumzeit.courseSemesters(req, "XXXB"), 404, errors.NOT_FOUND);
+  await rejectsWith(raumzeit.roomPlan(req, "M-U11"), 423, errors.NOT_RELEASED);
+  await rejectsWith(raumzeit.semesterPlan(req, "MABB.1"), 423, errors.NOT_RELEASED);
 });
 
 test("Fake: fail, install und ohne Anmeldung", async () => {
   const portal = { adapters: { raumzeit: "original" } };
-  const fake = new FakeRaumzeit([RAUM], []).install(portal);
-  assert.deepEqual((await portal.adapters.raumzeit.rooms(req, "E")).raeume.map((r) => r.name), ["E-103"]);
+  const fake = new FakeRaumzeit().install(portal);
+  assert.ok((await portal.adapters.raumzeit.courses(req)).studiengaenge.length > 0);
   fake.fail = [403, transport.SCOPE_NOT_GRANTED];
-  await rejectsWith(portal.adapters.raumzeit.rooms(req, "E"), 403, transport.SCOPE_NOT_GRANTED);
-  assert.deepEqual(fake.calls[0], ["GET", "/raumzeit/gebaeude/E/raeume", null]);
+  await rejectsWith(portal.adapters.raumzeit.courses(req), 403, transport.SCOPE_NOT_GRANTED);
+  assert.deepEqual(fake.calls[0], ["GET", "/raumzeit/studiengaenge", null]);
   fake.uninstall();
   assert.equal(portal.adapters.raumzeit, "original");
-  await rejectsWith(new FakeRaumzeit().client().rooms({}, "E"), 500, transport.NO_USER_CONTEXT);
+  await rejectsWith(new FakeRaumzeit().client().courses({}), 500, transport.NO_USER_CONTEXT);
 });
 
 // --- make dev -----------------------------------------------------------------------------------------------
 
 test("make dev liefert Testdaten", async () => {
   const raumzeit = new RaumzeitClient(new transport.FixtureTransport());
-  assert.equal((await raumzeit.rooms(req, "E")).raeume.length, 4);
-  await rejectsWith(raumzeit.bookings(req, "M-U11", MONTAG), 423, errors.NOT_RELEASED);
+  assert.equal((await raumzeit.courses(req)).studiengaenge.length, 3);
+  await rejectsWith(raumzeit.roomPlan(req, "M-U11", MONTAG), 423, errors.NOT_RELEASED);
 });
 
 test("Testdaten ohne Personen", () => {
   const data = JSON.parse(fs.readFileSync(`${__dirname}/../platform_sdk/adapters/raumzeit/fixtures/testdaten.json`, "utf-8"));
-  assert.deepEqual(Object.keys(data).sort(), ["belegung", "nicht_freigegeben", "raeume"]);
-  const namen = new Set(data.raeume.map((r) => r.name));
-  assert.ok(data.belegung.every((b) => namen.has(b.raum)));
-  assert.ok(!data.belegung.some((b) => b.veranstaltung.toLowerCase().includes("person")));
+  assert.deepEqual(Object.keys(data).sort(), ["fachsemester", "nicht_freigegeben", "raeume", "studiengaenge", "termine"]);
+  const semester = new Set(Object.values(data.fachsemester).flat());
+  assert.ok(data.termine.every((t) => t.raeume.every((r) => data.raeume.includes(r)) && t.fachsemester.every((s) => semester.has(s))));
+  assert.ok(!data.termine.some((t) => t.veranstaltung.toLowerCase().includes("person")));
 });

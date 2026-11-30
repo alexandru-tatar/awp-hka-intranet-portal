@@ -88,8 +88,8 @@
     "released": "2026-11-29"
   },
   "1.5.0-dev": {
-    "python": "sha256:7212eeebea330e6f01648f434eacc91a55067a7937a00023e9fa5e3b4d988597",
-    "javascript": "sha256:580f5748698ad7a66047209be242fe6dab1470e42c2f38a8c24d729827fa69b9",
+    "python": "sha256:dc2746d2b9cddd1e4d19728da81f7cdd75c8f5edd3331bd4198d8a5a8bcce1cf",
+    "javascript": "sha256:b75eaaae9a71df5d94c8a11b4c15734fbb4ba06a57a0ebfa8a2e0085af4d84a0",
     "assertion_versions": [
       1
     ],

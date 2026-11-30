@@ -2,53 +2,58 @@
 
 ## Wozu
 
-Räume, Belegung und freie Räume aus dem Stundenplansystem Raumzeit der HKA, **nur lesend**. Die Daten gehören keiner
-Person: Jede angemeldete Person sieht dieselben Räume und Termine. Personen (Lehrende, Kontakte) kommen nie an die
-App; Sprechstunden heißen nur „Sprechstunde“, Buchungen von Studierenden „Reserviert“. Räume buchen geht nicht.
+Stundenpläne aus Raumzeit, dem Stundenplansystem der HKA, **nur lesend**. Die Aufrufe folgen der Seite
+„Stundenpläne“ von Raumzeit: Fakultät → Studiengang → Fachsemester → Wochenplan (Montag bis Freitag), dazu der
+Wochenplan eines Raums. Die Daten gehören keiner Person: Jede angemeldete Person sieht dieselben Pläne.
+
+Personen kommen nie an die App: keine Lehrenden, Kontakte oder Konten. Sprechstunden heißen nur „Sprechstunde“,
+Buchungen von Studierenden „Reserviert“. Pläne von Lehrenden gibt es deshalb nicht, Buchen auch nicht.
 
 ## Voraussetzungen
 
 - Recht in `manifest.json` → `adapters`: `raumzeit:read`.
 - Im Entwicklungsmodus (`make dev`, ohne Adapter) kommen feste Testdaten aus `fixtures/testdaten.json` (für alle
-  Personen gleich, Belegung jede Woche gleich). Im Gateway-Testbetrieb liest der Adapter die Raumzeit-Simulation
+  Personen gleich, jede Woche dieselben Termine). Im Gateway-Testbetrieb liest der Adapter die Raumzeit-Simulation
   (Adapter-Repository, `sim/raumzeit`) oder Raumzeit selbst; die App merkt davon nichts.
 
 ## Aufrufe
 
 Python `await portal.adapters.raumzeit.<aufruf>(…)`, JavaScript `await portal.adapters.raumzeit.<aufruf>(req, …)`.
 
-| Python | JavaScript | Recht | Rückgabe, Grenzen |
+| Python | JavaScript | Recht | Rückgabe |
 |---|---|---|---|
-| `rooms(gebaeude)` | `rooms(req, gebaeude)` | read | `RoomList`: alle Räume des Gebäudes, nach Namen |
-| `bookings(raum, datum)` | `bookings(req, raum, datum)` | read | `BookingList`: Termine des Raums an diesem Tag, nach Beginn |
-| `free_rooms(gebaeude, datum, von, bis)` | `freeRooms(req, gebaeude, datum, von, bis)` | read | `FreeRooms`: Räume des Gebäudes ohne Termin im Zeitraum |
+| `courses()` | `courses(req)` | read | `CourseList`: alle Studiengänge mit Fakultät |
+| `course_semesters(studiengang)` | `courseSemesters(req, studiengang)` | read | `SemesterList`: Fachsemester des Studiengangs |
+| `semester_plan(fachsemester, datum=None)` | `semesterPlan(req, fachsemester, datum)` | read | `WeekPlan` des Fachsemesters |
+| `room_plan(raum, datum=None)` | `roomPlan(req, raum, datum)` | read | `WeekPlan` des Raums |
 
 Formate der Eingaben:
 
-- `gebaeude`: 1–4 Buchstaben, z. B. `"E"`, `"LI"` (groß oder klein).
+- `studiengang`: Kürzel wie in Raumzeit, z. B. `"WIIB"`, `"INFB"`.
+- `fachsemester`: `<Studiengang>.<Semester>.<optionaler Zusatz>`, z. B. `"WIIB.1.A"`, `"INFM.1"`.
 - `raum`: Gebäude, Bindestrich, Raum, z. B. `"E-103"`, `"LI-U16"`.
-- `datum`: Python `datetime.date`, JavaScript `"JJJJ-MM-TT"`.
-- `von`, `bis`: `"HH:MM"` (24 Stunden). Ein Termin, der genau bei `von` endet oder bei `bis` beginnt, stört nicht.
+- `datum`: ein Tag der gewünschten Woche; Python `datetime.date`, JavaScript `"JJJJ-MM-TT"`. Ohne `datum` gilt
+  diese Woche.
 
-Falsch geformte Eingaben lehnt der Client vor dem Senden ab (Python `ValueError`, JavaScript `TypeError`). Eingaben
-der Person prüft die App vorher selbst. `von` nicht vor `bis` ist richtig geformt und kommt als `raumzeit-invalid`
-vom Adapter.
+Falsch geformte Eingaben lehnt der Client vor dem Senden ab (Python `ValueError`, JavaScript `TypeError`).
 
 ## Daten
 
-`RoomList`: `gebaeude` (str, groß), `raeume` (Liste `Room`, höchstens 2000).
+`CourseList`: `studiengaenge` (Liste `Course`, nach Fakultät und Kürzel sortiert).
 
-`Room`: `name` (str, z. B. `"E-103"`), `bezeichnung` (str bis 200 Zeichen oder `None`/`null`, z. B.
-`"Seminarraum E-103"`), `kapazitaet` (int ≥ 0 oder `None`/`null`: Plätze), `art` (str bis 200 Zeichen oder
-`None`/`null`, z. B. `"Hörsaal"`).
+`Course`: `kuerzel` (str, z. B. `"WIIB"`), `name` (str, z. B. `"Wirtschaftsinformatik (B)"`), `fakultaet` (str, z. B.
+`"IWI"`).
 
-`BookingList`: `raum` (str), `datum` (str `"JJJJ-MM-TT"`), `belegungen` (Liste `Booking`, höchstens 500). Abgesagte
-und in andere Räume verlegte Termine fehlen.
+`SemesterList`: `studiengang` (str), `fachsemester` (Liste str, z. B. `["WIIB.1.A", "WIIB.1.B"]`, sortiert).
 
-`Booking`: `beginn`, `ende` (str `"HH:MM"`), `veranstaltung` (str, 1–200 Zeichen, nie ein Personenname).
+`WeekPlan`: `art` (`"fachsemester"` oder `"raum"`), `name` (z. B. `"WIIB.1.A"` oder `"E-103"`), `montag` (str
+`"JJJJ-MM-TT"`), `tage` (genau 5 `Day`, Montag bis Freitag).
 
-`FreeRooms`: `gebaeude` (str, groß), `datum` (str `"JJJJ-MM-TT"`), `von`, `bis` (str `"HH:MM"`), `raeume` (Liste
-`Room`).
+`Day`: `datum` (str `"JJJJ-MM-TT"`), `termine` (Liste `Entry`, nach Beginn sortiert). Abgesagte Termine fehlen,
+Verlegungen sind eingerechnet.
+
+`Entry`: `beginn`, `ende` (str `"HH:MM"`), `veranstaltung` (str, 1–200 Zeichen, nie ein Personenname), `kuerzel`
+(str oder `None`/`null` bei Sprechstunde und Reservierung), `raeume` (Liste str, z. B. `["E-103"]`).
 
 ## Fehler
 
@@ -59,9 +64,8 @@ Fachlich (Raumzeit):
 
 | `type` (Konstante) | `status` | Bedeutung | empfohlene Reaktion |
 |---|---|---|---|
-| `raumzeit-not-found` (`NOT_FOUND`) | 404 | Raum unbekannt oder Gebäude ohne Räume | sagen, dass es den Raum bzw. das Gebäude nicht gibt; anderes wählen lassen |
-| `raumzeit-invalid` (`INVALID`) | 422 | Zeitraum ungültig: Beginn nicht vor dem Ende | Zeitraum korrigieren lassen |
-| `raumzeit-not-released` (`NOT_RELEASED`) | 423 | Belegungsplan in Raumzeit noch nicht freigegeben. Bei freien Räumen: für mindestens einen Raum des Gebäudes | sagen, dass der Plan noch nicht freigegeben ist; später erneut oder anderes Gebäude |
+| `raumzeit-not-found` (`NOT_FOUND`) | 404 | Studiengang, Fachsemester oder Raum unbekannt | sagen, dass es das nicht gibt; anderes wählen lassen |
+| `raumzeit-not-released` (`NOT_RELEASED`) | 423 | Stundenplan in Raumzeit noch nicht freigegeben | sagen, dass der Plan noch nicht freigegeben ist; später erneut |
 
 Allgemein (Konstanten in `transport`):
 
@@ -75,12 +79,11 @@ Allgemein (Konstanten in `transport`):
 
 ## Tests
 
-`testing.FakeRaumzeit(raeume=None, belegung=None, nicht_freigegeben=None)` (JavaScript:
-`new FakeRaumzeit(raeume, belegung, nichtFreigegeben)`). Ohne Angaben gelten die Testdaten aus
-`fixtures/testdaten.json`. `belegung` ist eine Liste von Terminen mit `wochentag` (0 = Montag), `raum`, `beginn`,
-`ende`, `veranstaltung`; sie gelten jede Woche. Räume in `nicht_freigegeben` scheitern mit 423. Dazu `install(portal)`,
-`uninstall()`, `calls`, `fail = (status, type)` wie bei `FakeBwSync`. Der Fake meldet dieselben Typen wie der
-Adapter.
+`testing.FakeRaumzeit(daten=None, heute=None)` (JavaScript: `new FakeRaumzeit(daten, { heute })`). Ohne `daten`
+gelten die Testdaten aus `fixtures/testdaten.json`; eigene `daten` haben denselben Aufbau (`studiengaenge`,
+`fachsemester`, `raeume`, `nicht_freigegeben`, `termine` mit `wochentag`, 0 = Montag). `heute` gilt, wenn kein Datum
+übergeben wird. Dazu `install(portal)`, `uninstall()`, `calls`, `fail = (status, type)` wie bei `FakeBwSync`. Der Fake
+meldet dieselben Typen wie der Adapter.
 
 ```python
 from platform_sdk.adapters.raumzeit import errors
@@ -99,7 +102,7 @@ fake.fail = [423, errors.NOT_RELEASED];
 
 ## Beispiele
 
-Freie Räume in Gebäude E heute von 10 bis 12 Uhr:
+Wochenplan eines Fachsemesters in der Woche vom 30.11.2026:
 
 ```python
 from datetime import date
@@ -108,11 +111,11 @@ from platform_sdk import AdapterError
 from platform_sdk.adapters.raumzeit import errors
 
 try:
-    frei = await portal.adapters.raumzeit.free_rooms("E", date.today(), "10:00", "12:00")
+    plan = await portal.adapters.raumzeit.semester_plan("WIIB.1.A", date(2026, 11, 30))
 except AdapterError as err:
-    if err.type == errors.NOT_RELEASED:
-        return render("suche.html", {"fehler": "Der Belegungsplan ist noch nicht freigegeben."})
-    raise
+    if err.type != errors.NOT_RELEASED:
+        raise
+    plan = None  # Vorlage: „Der Stundenplan ist noch nicht freigegeben.“
 ```
 
 ```js
@@ -120,21 +123,18 @@ const { AdapterError } = require("../platform_sdk");
 const { errors } = require("../platform_sdk/adapters/raumzeit");
 
 try {
-  const frei = await portal.adapters.raumzeit.freeRooms(req, "E", "2026-12-01", "10:00", "12:00");
-  res.render("suche.html", { raeume: frei.raeume });
+  const plan = await portal.adapters.raumzeit.semesterPlan(req, "WIIB.1.A", "2026-11-30");
+  res.render("plan.html", { plan });
 } catch (err) {
   if (!(err instanceof AdapterError) || err.type !== errors.NOT_RELEASED) throw err;
-  res.status(423).render("suche.html", { fehler: "Der Belegungsplan ist noch nicht freigegeben." });
+  res.status(423).render("plan.html", { fehler: "Der Stundenplan ist noch nicht freigegeben." });
 }
 ```
 
-Belegung eines Raums (unbekannter Raum: eigener Text):
+Auswahl Fakultät → Studiengang → Fachsemester:
 
 ```python
-try:
-    plan = await portal.adapters.raumzeit.bookings("E-103", date(2026, 12, 1))
-except AdapterError as err:
-    if err.type != errors.NOT_FOUND:
-        raise
-    plan = None  # Vorlage: „Diesen Raum gibt es nicht.“
+studiengaenge = (await portal.adapters.raumzeit.courses()).studiengaenge
+fakultaeten = sorted({c.fakultaet for c in studiengaenge})
+semester = (await portal.adapters.raumzeit.course_semesters("WIIB")).fachsemester
 ```

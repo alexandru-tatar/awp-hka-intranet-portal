@@ -4,19 +4,19 @@
 
 const { AdapterError } = require("../../errors");
 const { CONTRACT_VIOLATION } = require("../transport");
-const { ContractError, bookingList, freeRooms, roomList } = require("./models");
+const { ContractError, courseList, semesterList, weekPlan } = require("./models");
 
+const COURSE = /^[A-Za-z]{2,8}$/;
+const SEMESTER = /^[A-Za-z]{2,8}\.[0-9]{1,2}(\.[A-Za-z0-9]{1,8})?$/;
 const ROOM = /^[A-Za-z]{1,4}-[A-Za-z0-9.]{1,10}$/;
-const BUILDING = /^[A-Za-z]{1,4}$/;
-const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const DATE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 
 /**
- * Räume, Belegung und freie Räume aus Raumzeit (über den Raumzeit-Adapter), nur lesend, Recht `raumzeit:read`.
+ * Stundenpläne aus Raumzeit (über den Raumzeit-Adapter), nur lesend, Recht `raumzeit:read`.
  *
- * Gebäude wie "E", Räume wie "E-103", Zeiten wie "10:00", Datum als "JJJJ-MM-TT". Falsch geformte Eingaben sind ein
- * TypeError, bevor etwas gesendet wird (die App prüft Eingaben der Person vorher selbst). Fehler des Adapters kommen
- * als AdapterError, z. B. `raumzeit-not-found` oder `raumzeit-not-released`.
+ * Wie die Seite „Stundenpläne“ von Raumzeit: Studiengänge (mit Fakultät) → Fachsemester → Wochenplan, dazu der
+ * Wochenplan eines Raums. Datum als "JJJJ-MM-TT". Falsch geformte Namen sind ein TypeError, bevor etwas gesendet
+ * wird. Fehler des Adapters kommen als AdapterError, z. B. `raumzeit-not-found` oder `raumzeit-not-released`.
  */
 class RaumzeitClient {
   constructor(transport) {
@@ -28,13 +28,14 @@ class RaumzeitClient {
     return value;
   }
 
-  static _day(value) {
-    RaumzeitClient._check(DATE, value, "Datum");
-    const parsed = new Date(`${value}T00:00:00Z`);
-    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+  static _week(datum) {
+    if (datum === undefined || datum === null) return null;
+    RaumzeitClient._check(DATE, datum, "Datum");
+    const parsed = new Date(`${datum}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== datum) {
       throw new TypeError("Datum hat nicht das erwartete Format.");
     }
-    return value;
+    return { datum };
   }
 
   async _read(req, model, pathName, params = null) {
@@ -47,27 +48,27 @@ class RaumzeitClient {
     }
   }
 
-  /** Alle Räume eines Gebäudes mit Bezeichnung und Kapazität. Gebäude ohne Räume: 404 `raumzeit-not-found`. */
-  async rooms(req, gebaeude) {
-    const building = RaumzeitClient._check(BUILDING, gebaeude, "Gebäude");
-    return this._read(req, roomList, `/raumzeit/gebaeude/${building}/raeume`);
+  /** Alle Studiengänge mit Fakultät (für die Auswahl Fakultät → Studiengang). */
+  async courses(req) {
+    return this._read(req, courseList, "/raumzeit/studiengaenge");
   }
 
-  /** Belegung eines Raums an einem Tag ("JJJJ-MM-TT"). Unbekannter Raum: 404, Plan nicht freigegeben: 423. */
-  async bookings(req, raum, datum) {
+  /** Fachsemester eines Studiengangs, z. B. "WIIB" → WIIB.1.A … Unbekannt: 404 `raumzeit-not-found`. */
+  async courseSemesters(req, studiengang) {
+    const course = RaumzeitClient._check(COURSE, studiengang, "Studiengang");
+    return this._read(req, semesterList, `/raumzeit/studiengaenge/${course}/fachsemester`);
+  }
+
+  /** Wochenplan eines Fachsemesters (Woche von `datum`, sonst diese Woche). Nicht freigegeben: 423. */
+  async semesterPlan(req, fachsemester, datum = null) {
+    const semester = RaumzeitClient._check(SEMESTER, fachsemester, "Fachsemester");
+    return this._read(req, weekPlan, `/raumzeit/plaene/fachsemester/${semester}`, RaumzeitClient._week(datum));
+  }
+
+  /** Wochenplan eines Raums (Woche von `datum`, sonst diese Woche). Unbekannt: 404, nicht freigegeben: 423. */
+  async roomPlan(req, raum, datum = null) {
     const room = RaumzeitClient._check(ROOM, raum, "Raum");
-    return this._read(req, bookingList, `/raumzeit/raeume/${room}/belegung`, { datum: RaumzeitClient._day(datum) });
-  }
-
-  /** Räume des Gebäudes ohne Termin zwischen `von` und `bis`. `von` nicht vor `bis`: 422 `raumzeit-invalid`. */
-  async freeRooms(req, gebaeude, datum, von, bis) {
-    const params = {
-      gebaeude: RaumzeitClient._check(BUILDING, gebaeude, "Gebäude"),
-      datum: RaumzeitClient._day(datum),
-      von: RaumzeitClient._check(TIME, von, "Beginn"),
-      bis: RaumzeitClient._check(TIME, bis, "Ende"),
-    };
-    return this._read(req, freeRooms, "/raumzeit/raeume/frei", params);
+    return this._read(req, weekPlan, `/raumzeit/plaene/raum/${room}`, RaumzeitClient._week(datum));
   }
 }
 

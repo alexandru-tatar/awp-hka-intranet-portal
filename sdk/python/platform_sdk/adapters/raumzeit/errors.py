@@ -6,6 +6,5 @@ Nur Konstanten. Bedeutung und typische Reaktion stehen in ``README.md`` (Abschni
 
 from __future__ import annotations
 
-NOT_FOUND = "raumzeit-not-found"  # 404: Raum unbekannt oder Gebäude ohne Räume
-INVALID = "raumzeit-invalid"  # 422: Zeitraum ungültig (Beginn nicht vor dem Ende)
-NOT_RELEASED = "raumzeit-not-released"  # 423: Belegungsplan in Raumzeit noch nicht freigegeben
+NOT_FOUND = "raumzeit-not-found"  # 404: Studiengang, Fachsemester oder Raum unbekannt
+NOT_RELEASED = "raumzeit-not-released"  # 423: Stundenplan in Raumzeit noch nicht freigegeben

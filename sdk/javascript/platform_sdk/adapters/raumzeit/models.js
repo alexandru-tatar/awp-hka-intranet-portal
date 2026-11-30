@@ -3,13 +3,12 @@
 /**
  * Raumzeit: Datenmodelle der Adapter-Antworten. Streng: unbekannte Felder und falsche Werte sind ein Fehler.
  *
- * Die Feldnamen sind die des Adapters (`bezeichnung`, `kapazitaet` …). Zeiten sind "HH:MM", Daten "JJJJ-MM-TT".
+ * Die Feldnamen sind die des Adapters (`kuerzel`, `fachsemester` …). Zeiten sind "HH:MM", Daten "JJJJ-MM-TT".
  */
 
 const { ContractError } = require("../transport");
 
-const ROOM = /^[A-Za-z]{1,4}-[A-Za-z0-9.]{1,10}$/;
-const BUILDING = /^[A-Z]{1,4}$/;
+const COURSE = /^[A-Za-z]{2,8}$/;
 const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const DATE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 
@@ -21,66 +20,79 @@ function plain(value, what, keys) {
   if (keys.some((k) => !(k in value))) throw new ContractError("fehlendes Feld");
 }
 
-function text(value, re, what) {
+function pattern(value, re, what) {
   if (typeof value !== "string" || !re.test(value)) throw new ContractError(what);
   return value;
 }
 
-function list(value, max, what) {
-  if (!Array.isArray(value) || value.length > max) throw new ContractError(what);
+function text(value, min, max, what) {
+  if (typeof value !== "string" || value.length < min || value.length > max) throw new ContractError(what);
   return value;
 }
 
-/** Ein Raum: `{name, bezeichnung, kapazitaet, art}`; Bezeichnung, Plätze und Art sind null, wenn unbekannt. */
-function room(item) {
-  plain(item, "Raum", ["name", "bezeichnung", "kapazitaet", "art"]);
-  const { bezeichnung, kapazitaet, art } = item;
-  for (const [value, what] of [[bezeichnung, "bezeichnung"], [art, "art"]]) {
-    if (value !== null && !(typeof value === "string" && value.length <= 200)) throw new ContractError(what);
-  }
-  if (kapazitaet !== null && !(Number.isInteger(kapazitaet) && kapazitaet >= 0)) throw new ContractError("kapazitaet");
-  return Object.freeze({ name: text(item.name, ROOM, "name"), bezeichnung, kapazitaet, art });
+function list(value, min, max, what) {
+  if (!Array.isArray(value) || value.length < min || value.length > max) throw new ContractError(what);
+  return value;
 }
 
-/** Räume eines Gebäudes, nach Namen sortiert. */
-function roomList(data) {
-  plain(data, "Raumliste", ["gebaeude", "raeume"]);
+/** Ein Studiengang: `{kuerzel, name, fakultaet}`. */
+function course(item) {
+  plain(item, "Studiengang", ["kuerzel", "name", "fakultaet"]);
   return Object.freeze({
-    gebaeude: text(data.gebaeude, BUILDING, "gebaeude"),
-    raeume: Object.freeze(list(data.raeume, 2000, "raeume").map(room)),
+    kuerzel: pattern(item.kuerzel, COURSE, "kuerzel"),
+    name: text(item.name, 1, 200, "name"),
+    fakultaet: text(item.fakultaet, 1, 20, "fakultaet"),
   });
 }
 
-/** Ein Termin: Beginn und Ende ("HH:MM") und Veranstaltung (nie eine Person). */
-function booking(item) {
-  plain(item, "Termin", ["beginn", "ende", "veranstaltung"]);
-  const { veranstaltung } = item;
-  if (typeof veranstaltung !== "string" || veranstaltung.length < 1 || veranstaltung.length > 200) {
-    throw new ContractError("veranstaltung");
-  }
-  return Object.freeze({ beginn: text(item.beginn, TIME, "beginn"), ende: text(item.ende, TIME, "ende"), veranstaltung });
+/** Alle Studiengänge, nach Fakultät und Kürzel sortiert. */
+function courseList(data) {
+  plain(data, "Studiengänge", ["studiengaenge"]);
+  return Object.freeze({ studiengaenge: Object.freeze(list(data.studiengaenge, 0, 500, "studiengaenge").map(course)) });
 }
 
-/** Belegung eines Raums an einem Tag, nach Beginn sortiert. */
-function bookingList(data) {
-  plain(data, "Belegung", ["raum", "datum", "belegungen"]);
+/** Fachsemester eines Studiengangs, z. B. ["WIIB.1.A", "WIIB.1.B"], sortiert. */
+function semesterList(data) {
+  plain(data, "Fachsemester", ["studiengang", "fachsemester"]);
+  const names = list(data.fachsemester, 0, 200, "fachsemester");
+  if (names.some((n) => typeof n !== "string")) throw new ContractError("fachsemester");
+  return Object.freeze({ studiengang: pattern(data.studiengang, COURSE, "studiengang"), fachsemester: Object.freeze([...names]) });
+}
+
+/** Ein Termin: Beginn, Ende, Veranstaltung, Kürzel (null bei Sprechstunde und Reservierung) und Räume. */
+function entry(item) {
+  plain(item, "Termin", ["beginn", "ende", "veranstaltung", "kuerzel", "raeume"]);
+  const kuerzel = item.kuerzel === null ? null : text(item.kuerzel, 0, 200, "kuerzel");
+  const raeume = list(item.raeume, 0, 20, "raeume");
+  if (raeume.some((r) => typeof r !== "string")) throw new ContractError("raeume");
   return Object.freeze({
-    raum: text(data.raum, ROOM, "raum"),
-    datum: text(data.datum, DATE, "datum"),
-    belegungen: Object.freeze(list(data.belegungen, 500, "belegungen").map(booking)),
+    beginn: pattern(item.beginn, TIME, "beginn"),
+    ende: pattern(item.ende, TIME, "ende"),
+    veranstaltung: text(item.veranstaltung, 1, 200, "veranstaltung"),
+    kuerzel,
+    raeume: Object.freeze([...raeume]),
   });
 }
 
-/** Räume eines Gebäudes ohne Termin im Zeitraum `von`–`bis` am `datum`, nach Namen sortiert. */
-function freeRooms(data) {
-  plain(data, "freie Räume", ["gebaeude", "datum", "von", "bis", "raeume"]);
+/** Ein Tag des Wochenplans mit seinen Terminen, nach Beginn sortiert. */
+function day(item) {
+  plain(item, "Tag", ["datum", "termine"]);
   return Object.freeze({
-    gebaeude: text(data.gebaeude, BUILDING, "gebaeude"),
-    datum: text(data.datum, DATE, "datum"),
-    von: text(data.von, TIME, "von"),
-    bis: text(data.bis, TIME, "bis"),
-    raeume: Object.freeze(list(data.raeume, 2000, "raeume").map(room)),
+    datum: pattern(item.datum, DATE, "datum"),
+    termine: Object.freeze(list(item.termine, 0, 200, "termine").map(entry)),
   });
 }
 
-module.exports = { ContractError, bookingList, freeRooms, roomList };
+/** Wochenplan Montag bis Freitag eines Fachsemesters (`art: "fachsemester"`) oder Raums (`art: "raum"`). */
+function weekPlan(data) {
+  plain(data, "Wochenplan", ["art", "name", "montag", "tage"]);
+  if (data.art !== "fachsemester" && data.art !== "raum") throw new ContractError("art");
+  return Object.freeze({
+    art: data.art,
+    name: text(data.name, 1, 40, "name"),
+    montag: pattern(data.montag, DATE, "montag"),
+    tage: Object.freeze(list(data.tage, 5, 5, "tage").map(day)),
+  });
+}
+
+module.exports = { ContractError, courseList, semesterList, weekPlan };

@@ -1,6 +1,6 @@
 "use strict";
 
-/** Raumzeit (Räume, Belegung, freie Räume), nur lesend. Beschreibung: README.md in diesem Ordner. */
+/** Raumzeit (Stundenpläne je Fachsemester und Raum), nur lesend. Beschreibung: README.md in diesem Ordner. */
 
 const errors = require("./errors");
 const { RaumzeitClient } = require("./client");

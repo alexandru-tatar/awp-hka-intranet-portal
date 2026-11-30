@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * Raumzeit für Tests der App: Räume und wöchentliche Belegung im Speicher, ohne Adapter.
+ * Raumzeit für Tests der App: Studiengänge, Fachsemester und wöchentliche Termine im Speicher, ohne Adapter.
  *
  * Verhält sich wie der Raumzeit-Adapter (gleiche Antworten, gleiche Fehlertypen). Ohne Angaben gelten die Testdaten
  * aus `fixtures/testdaten.json`; dieselben nutzt `make dev` ohne Adapter.
@@ -17,29 +17,28 @@ const path = require("node:path");
 const { AdapterError } = require("../../errors");
 const { BACKEND_UNAVAILABLE, NO_USER_CONTEXT } = require("../transport");
 const { RaumzeitClient } = require("./client");
-const { INVALID, NOT_FOUND, NOT_RELEASED } = require("./errors");
+const { NOT_FOUND, NOT_RELEASED } = require("./errors");
 
 const TESTDATEN = path.join(__dirname, "fixtures", "testdaten.json");
-const ROOMS = /^\/raumzeit\/gebaeude\/([^/]+)\/raeume$/;
-const BOOKINGS = /^\/raumzeit\/raeume\/([^/]+)\/belegung$/;
+const SEMESTERS = /^\/raumzeit\/studiengaenge\/([^/]+)\/fachsemester$/;
+const PLAN = /^\/raumzeit\/plaene\/(fachsemester|raum)\/([^/]+)$/;
 
-const buildingOf = (room) => room.split("-", 1)[0].toUpperCase();
-const byKey = (...keys) => (a, b) => {
+const iso = (d) => d.toISOString().slice(0, 10);
+const byKeys = (...keys) => (a, b) => {
   for (const key of keys) if (a[key] !== b[key]) return a[key] < b[key] ? -1 : 1;
   return 0;
 };
 
 /**
- * `raeume`: Liste von Räumen (wie `room`). `belegung`: Liste von Terminen mit `wochentag` (0 = Montag), `raum`,
- * `beginn`, `ende`, `veranstaltung`; sie gelten jede Woche. `nichtFreigegeben`: Räume, deren Plan mit 423 scheitert.
+ * `daten` wie `fixtures/testdaten.json`: `studiengaenge`, `fachsemester` (Studiengang → Namen), `raeume`,
+ * `nicht_freigegeben` (Fachsemester und Räume, deren Plan mit 423 scheitert) und `termine` (mit `wochentag`,
+ * 0 = Montag; sie gelten jede Woche). `heute` ("JJJJ-MM-TT") gilt, wenn kein Datum übergeben wird.
  * `fail = [status, type]` wie bei FakeBwSync: dann scheitert jeder Aufruf so.
  */
 class FakeRaumzeit {
-  constructor(raeume = null, belegung = null, nichtFreigegeben = null) {
-    const data = raeume === null ? JSON.parse(fs.readFileSync(TESTDATEN, "utf-8")) : {};
-    this.raeume = raeume ?? data.raeume;
-    this.belegung = belegung ?? data.belegung ?? [];
-    this.nichtFreigegeben = new Set(nichtFreigegeben ?? data.nicht_freigegeben ?? []);
+  constructor(daten = null, { heute = null } = {}) {
+    this.daten = daten ?? JSON.parse(fs.readFileSync(TESTDATEN, "utf-8"));
+    this.heute = heute;
     this.calls = [];
     this.fail = null;
     this._installed = null;
@@ -68,39 +67,37 @@ class FakeRaumzeit {
     }
     this.calls.push(["GET", pathName, params]);
     if (this.fail) throw new AdapterError(this.fail[0], this.fail[1] || BACKEND_UNAVAILABLE, "Fake");
-    const p = params ?? {};
-    let match = ROOMS.exec(pathName);
+    if (pathName === "/raumzeit/studiengaenge") {
+      return { studiengaenge: [...this.daten.studiengaenge].sort(byKeys("fakultaet", "kuerzel")) };
+    }
+    let match = SEMESTERS.exec(pathName);
     if (match) {
-      const building = match[1].toUpperCase();
-      return { gebaeude: building, raeume: this._roomsOf(building) };
+      const names = this.daten.fachsemester[match[1]];
+      if (!names || names.length === 0) throw new AdapterError(404, NOT_FOUND, "Fake");
+      return { studiengang: match[1], fachsemester: [...names].sort() };
     }
-    match = BOOKINGS.exec(pathName);
-    if (match) return { raum: match[1], datum: p.datum, belegungen: this._bookings(match[1], p.datum) };
-    if (pathName === "/raumzeit/raeume/frei") {
-      const { von, bis } = p;
-      if (von >= bis) throw new AdapterError(422, INVALID, "Fake");
-      const building = p.gebaeude.toUpperCase();
-      const free = this._roomsOf(building).filter((room) =>
-        this._bookings(room.name, p.datum).every((b) => b.ende <= von || b.beginn >= bis));
-      return { gebaeude: building, datum: p.datum, von, bis, raeume: free };
-    }
+    match = PLAN.exec(pathName);
+    if (match) return this._plan(match[1], match[2], params?.datum);
     throw new Error(`unerwarteter Aufruf GET ${pathName}`);
   }
 
-  _roomsOf(building) {
-    const rooms = this.raeume.filter((r) => buildingOf(r.name) === building).sort(byKey("name"));
-    if (rooms.length === 0) throw new AdapterError(404, NOT_FOUND, "Fake");
-    return rooms;
-  }
-
-  _bookings(room, day) {
-    if (!this.raeume.some((r) => r.name === room)) throw new AdapterError(404, NOT_FOUND, "Fake");
-    if (this.nichtFreigegeben.has(room)) throw new AdapterError(423, NOT_RELEASED, "Fake");
-    const weekday = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7; // 0 = Montag wie in Python
-    return this.belegung
-      .filter((b) => b.raum === room && b.wochentag === weekday)
-      .sort(byKey("beginn", "ende"))
-      .map(({ beginn, ende, veranstaltung }) => ({ beginn, ende, veranstaltung }));
+  _plan(kind, name, day) {
+    const known = kind === "raum"
+      ? this.daten.raeume.includes(name)
+      : Object.values(this.daten.fachsemester).some((names) => names.includes(name));
+    if (!known) throw new AdapterError(404, NOT_FOUND, "Fake");
+    if ((this.daten.nicht_freigegeben ?? []).includes(name)) throw new AdapterError(423, NOT_RELEASED, "Fake");
+    const start = new Date(`${day ?? this.heute ?? iso(new Date())}T00:00:00Z`);
+    const monday = new Date(start.getTime() - ((start.getUTCDay() + 6) % 7) * 86400000); // 0 = Montag wie in Python
+    const field = kind === "raum" ? "raeume" : "fachsemester";
+    const tage = [0, 1, 2, 3, 4].map((i) => ({
+      datum: iso(new Date(monday.getTime() + i * 86400000)),
+      termine: this.daten.termine
+        .filter((t) => t.wochentag === i && t[field].includes(name))
+        .sort(byKeys("beginn", "ende", "veranstaltung"))
+        .map(({ beginn, ende, veranstaltung, kuerzel, raeume }) => ({ beginn, ende, veranstaltung, kuerzel, raeume })),
+    }));
+    return { art: kind, name, montag: iso(monday), tage };
   }
 }
 
