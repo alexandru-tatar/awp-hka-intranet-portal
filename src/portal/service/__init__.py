@@ -6,6 +6,7 @@ from .app_service import AppService
 from .doc_dto import DocChangeDTO, DocPageDTO, DocVersionDTO, MaintainerDTO, PersonDTO
 from .doc_service import DocService
 from .doc_write_service import DocWriteService
+from .monitor_service import MonitorDTO, MonitorService
 from .exceptions import (
     AdminReadOnlyError,
     ConflictError,
@@ -27,7 +28,7 @@ from .session_write_service import SessionWriteService
 
 __all__ = [
     "AdminAppDTO", "AdminService", "GrantDTO", "AdminReadOnlyError", "InvalidInputError",
-    "AppDTO", "NavGroupDTO", "AppService",
+    "AppDTO", "NavGroupDTO", "AppService", "MonitorDTO", "MonitorService",
     "DocChangeDTO", "DocPageDTO", "DocVersionDTO", "MaintainerDTO", "PersonDTO", "DocService", "DocWriteService",
     "ConflictError", "DocsReadOnlyError", "PayloadTooLargeError", "UnsupportedMediaTypeError",
     "SessionDTO", "SessionService", "SessionWriteService",

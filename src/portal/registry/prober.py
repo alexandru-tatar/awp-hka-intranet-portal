@@ -24,6 +24,7 @@ from loguru import logger
 
 from ..core.config import AppsConfig
 from .models import AppView, format_time
+from .history import ProbeHistory
 from .status_file import StatusWriter
 from .store import Registry
 
@@ -67,6 +68,7 @@ class Prober:
         transport: httpx.AsyncBaseTransport | None = None,
         *,
         status_writer: StatusWriter | None = None,
+        history: ProbeHistory | None = None,
         monotonic: Callable[[], float] = time.monotonic,
         wall: Callable[[], datetime] = datetime.now,
     ) -> None:
@@ -76,12 +78,14 @@ class Prober:
         :param apps: Weiterleitung an die App-Container, liefert die Adresse jeder App
         :param transport: Transport statt des Netzwerks, für Tests
         :param status_writer: Schreibt nach jeder Runde den Status in die Statusdatei (HKA-56), ``None`` ohne Datei
+        :param history: Verlauf der Prüfungen für den Monitor (HKA-85), ``None`` ohne Verlauf
         :param monotonic: Uhr für die Abstände
         :param wall: Uhr für die Anzeige der letzten Prüfung
         """
         self._registry = registry
         self._apps = apps
         self._status_writer = status_writer
+        self._history = history
         self._monotonic = monotonic
         self._wall = wall
         self._tracks: dict[str, _Track] = {}
@@ -122,7 +126,11 @@ class Prober:
 
         async def probe_one(app: AppView, track: _Track) -> None:
             async with gate:
+                started = time.perf_counter()
                 ok = await self._probe(app)
+                elapsed_ms = round((time.perf_counter() - started) * 1000)
+            if self._history is not None:
+                self._history.record_probe(app.slug, ok, elapsed_ms if ok else None)
             self._apply(app, track, ok, self._monotonic())
 
         await asyncio.gather(*(probe_one(app, track) for app, track in due))
@@ -163,6 +171,8 @@ class Prober:
             if not self._registry.set_status(app, new_state, probed_at):
                 return  # Registrierung hat sich währenddessen geändert: der nächste Lauf beginnt neu
             logger.info("registry_change slug={} from={} to={}", app.slug, track.state, new_state)
+            if self._history is not None:
+                self._history.record_event(app.slug, track.state, new_state)
             self._enter(track, new_state, now, ok)
         else:
             self._registry.set_status(app, track.state, probed_at)

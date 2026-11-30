@@ -7,10 +7,11 @@ from portal.router.dev_router import router as dev_router
 from portal.router.docs_router import router as docs_router
 from portal.router.health_router import router as health_router
 from portal.router.language_router import router as language_router
+from portal.router.monitor_router import router as monitor_router
 from portal.router.nav_router import router as nav_router
 from portal.router.page_router import router as page_router
 
 __all__ = [
     "admin_router", "auth_router", "dev_login_router", "dev_router", "docs_router", "health_router",
-    "language_router", "nav_router", "page_router",
+    "language_router", "monitor_router", "nav_router", "page_router",
 ]

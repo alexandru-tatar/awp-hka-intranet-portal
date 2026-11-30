@@ -116,6 +116,62 @@ status.retired: retired
 status.none: No apps are registered yet.
 status.unknown: –
 
+# Monitor (status page, HKA-85)
+monitor.intro: Availability, response times and backups of all apps.
+monitor.auto.on: "Auto refresh: on"
+monitor.auto.off: "Auto refresh: off"
+monitor.generated: As of
+monitor.notice.backup_requested: The backup has been requested. It starts within a few seconds; its state appears here.
+monitor.notice.backup_already_requested: This backup has already been requested.
+monitor.error.backup_unavailable: The portal cannot request a backup right now. Please run “sudo hka-app-backup now” on the VM.
+monitor.backup.run_failed: "The last backup ({time}) did not complete. Affected apps are marked below."
+monitor.backup.problems: "{n} app(s) have no current backup."
+monitor.kpi.label: Key figures
+monitor.kpi.apps: Apps
+monitor.kpi.healthy: running
+monitor.kpi.problems: faulty
+monitor.kpi.registering: "{n} being checked"
+monitor.kpi.availability: Availability (24 h)
+monitor.kpi.backup: "Last backup · {ok} of {total} current"
+monitor.filter.label: Filter
+monitor.filter.all: All
+monitor.filter.problems: With problems
+monitor.filter.backup: Backup missing
+monitor.filter.reset: Show all
+monitor.search.label: Search apps
+monitor.search.placeholder: Name or short name
+monitor.search.button: Search
+monitor.col.availability: Availability (24 h)
+monitor.col.response: Response time
+monitor.col.backup: Backup
+monitor.details: Details
+monitor.availability_7d: "7 days: {value}"
+monitor.response.stats: "avg {avg} · p95 {p95} ms"
+monitor.deployed: deployed
+monitor.backup.all: Back up all
+monitor.backup.now: Back up now
+monitor.backup.integrity: "{n} DB checked"
+monitor.backup.state.ok: current
+monitor.backup.state.failed: failed
+monitor.backup.state.stale: outdated
+monitor.backup.state.missing: no backup
+monitor.backup.state.running: running
+monitor.backup.state.requested: requested
+monitor.backup.note: "A backup counts as outdated after {hours} hours. Retention: {days} days. Restore only on the VM with “sudo hka-app-backup restore <short-name>”."
+monitor.backup.no_requests: Requesting backups from the portal is not set up.
+monitor.empty_filter: No app matches the filter and search.
+monitor.events.heading: Recent events
+monitor.events.none: No status changes recorded yet.
+monitor.history.off: Check history is not set up (registry.history_db), so availability and response time are missing.
+monitor.uptime.none: No checks in the last 24 hours yet
+monitor.uptime.label: "Availability in 24 hours {percent}, hours with failures: {hours}"
+monitor.bucket.none: "{span}: no check"
+monitor.bucket.label: "{span}: {checks} checks, {failures} failed"
+monitor.ago.seconds: "{n} s ago"
+monitor.ago.minutes: "{n} min ago"
+monitor.ago.hours: "{n} h ago"
+monitor.ago.days: "{n} days ago"
+
 admin.title: Administration
 admin.intro: Here you see all apps in the portal. You can change the roles of an app, remove apps and give people extra roles.
 admin.read_only: Administration is read-only here. Changes are not possible.

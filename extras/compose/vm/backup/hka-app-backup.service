@@ -1,0 +1,11 @@
+# Tägliche Sicherung der App-Volumes (HKA-85). Gestartet von hka-app-backup.timer.
+[Unit]
+Description=Sicherung der App-Volumes (HKA-85)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/hka-app-backup run
+Nice=10
+IOSchedulingClass=idle

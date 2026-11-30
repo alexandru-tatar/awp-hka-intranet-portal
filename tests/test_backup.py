@@ -1,0 +1,260 @@
+"""Datensicherung der App-Volumes (HKA-85): Kern ``portal.backup`` ohne Docker."""
+
+import json
+import os
+import sqlite3
+import tarfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+from portal.backup import ALL, BackupRequests, read_backup_status, slug_of_volume
+from portal.backup.__main__ import main
+from portal.backup.engine import BackupError, latest_archive, prune, restore_volume, run_backup, run_dirs, \
+    verify_archive
+
+T0 = datetime(2026, 12, 1, 1, 30, tzinfo=timezone.utc)
+
+
+def make_db(path: Path, rows: int = 3, *, wal: bool = True) -> sqlite3.Connection:
+    """Datenbank wie eine App sie anlegt; die Verbindung bleibt offen (App läuft)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path)
+    if wal:
+        conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("CREATE TABLE IF NOT EXISTS note (id INTEGER PRIMARY KEY, text TEXT)")
+    conn.executemany("INSERT INTO note (text) VALUES (?)", [(f"Eintrag {i}",) for i in range(rows)])
+    conn.commit()
+    return conn
+
+
+@pytest.fixture
+def vm(tmp_path):
+    """Ordner wie im Backup-Container: /src/<volume>, /backups, /shared/status.json."""
+    class VM:
+        src = tmp_path / "src"
+        out = tmp_path / "backups"
+        status = tmp_path / "shared" / "status.json"
+
+        def volume(self, name: str) -> Path:
+            path = self.src / name
+            path.mkdir(parents=True, exist_ok=True)
+            return path
+
+        def run(self, *, at: datetime = T0, keep_days: int = 14, **kwargs):
+            return run_backup(self.src, self.out, self.status, keep_days=keep_days, clock=lambda: at, **kwargs)
+
+    return VM()
+
+
+@pytest.mark.parametrize("volume, slug", [
+    ("app-noten-data", "noten"), ("app-raum-buchung-data", "raum-buchung"), ("app-noten_db", "noten"),
+    ("app-my-data-data", "my-data"), ("hka-adapter-data", None), ("app-x-data", None), ("app-noten", None),
+    ("gateway-redis", None), ("app-../etc-data", None), ("app-Noten-data", None),
+])
+def test_only_app_volumes_count(volume, slug):
+    assert slug_of_volume(volume) == slug
+
+
+def test_ak3_sqlite_is_copied_consistently_while_the_app_writes(vm):
+    """Online-Backup-API: die offene WAL-Datenbank (Daten noch in -wal) landet vollständig im Archiv."""
+    conn = make_db(vm.volume("app-noten-data") / "app.db", rows=50)
+    (vm.src / "app-noten-data" / "uploads").mkdir()
+    (vm.src / "app-noten-data" / "uploads" / "a.txt").write_text("Hallo")
+    assert (vm.src / "app-noten-data" / "app.db-wal").exists()
+
+    result = vm.run()
+    conn.close()
+
+    assert result.ok and result.errors == {}
+    archive = latest_archive(vm.out, "app-noten-data")
+    with tarfile.open(archive) as tar:
+        names = tar.getnames()
+    assert "app.db" in names and "uploads/a.txt" in names
+    assert not any(n.endswith(("-wal", "-shm")) for n in names)
+    assert verify_archive(archive) == {"app.db": "ok"}
+
+
+def test_ak2_ak3_restore_brings_back_the_data_and_passes_integrity_check(vm, tmp_path):
+    make_db(vm.volume("app-noten-data") / "app.db", rows=7).close()
+    vm.run()
+    dest = tmp_path / "restored"
+    dest.mkdir()
+    (dest / "alt.txt").write_text("muss weg")
+
+    results = restore_volume(latest_archive(vm.out, "app-noten-data"), dest)
+
+    assert results == {"app.db": "ok"}
+    assert not (dest / "alt.txt").exists()
+    with sqlite3.connect(dest / "app.db") as conn:
+        assert conn.execute("SELECT count(*) FROM note").fetchone()[0] == 7
+
+
+def test_corrupt_database_fails_the_run_and_leaves_no_archive(vm):
+    vol = vm.volume("app-kaputt-data")
+    make_db(vol / "app.db", rows=200, wal=False).close()
+    data = bytearray((vol / "app.db").read_bytes())
+    data[4096:8192] = b"\xff" * 4096    # Seite 2 überschreiben, Kopf bleibt (wird als SQLite erkannt)
+    (vol / "app.db").write_bytes(bytes(data))
+    make_db(vm.volume("app-gut-data") / "app.db").close()
+
+    result = vm.run()
+
+    assert not result.ok and "app-kaputt-data" in result.errors and "app-gut-data" in result.archives
+    assert latest_archive(vm.out, "app-kaputt-data") is None
+    status = read_backup_status(vm.status)
+    assert status.volumes["app-kaputt-data"].ok is False and status.volumes["app-kaputt-data"].last_ok_at is None
+    assert status.volumes["app-gut-data"].ok is True
+    assert status.last_run.ok is False and status.last_run.volumes_failed == 1
+
+
+def test_tampered_archive_is_refused_on_restore(vm, tmp_path):
+    (vm.volume("app-noten-data") / "a.txt").write_text("x")
+    vm.run()
+    archive = latest_archive(vm.out, "app-noten-data")
+    archive.write_bytes(archive.read_bytes() + b"x")
+    with pytest.raises(BackupError, match="Prüfsumme"):
+        restore_volume(archive, tmp_path)
+
+
+def test_ak1_retention_deletes_old_runs_but_keeps_the_last_backup_of_each_volume(vm):
+    (vm.volume("app-noten-data") / "a.txt").write_text("x")
+    (vm.volume("app-alt-data") / "a.txt").write_text("x")
+    vm.run(at=T0 - timedelta(days=20))
+    vm.run(at=T0 - timedelta(days=16))
+    os.rename(vm.src / "app-alt-data", vm.src.parent / "weg")      # App stillgelegt, Volume gelöscht
+    vm.run(at=T0 - timedelta(days=15))
+    result = vm.run(at=T0)
+
+    runs = [d.name for d in run_dirs(vm.out)]
+    assert runs == ["20261115T013000Z", "20261201T013000Z"]          # 20 Tage alt: weg; 16 Tage: alt-data bleibt
+    assert latest_archive(vm.out, "app-alt-data").parent.name == "20261115T013000Z"
+    assert "20261111T013000Z/app-noten-data.tar.gz" in result.removed
+    status = read_backup_status(vm.status)
+    assert status.keep_days == 14 and status.running is None
+    assert status.last_run.ok and status.last_run.volumes_ok == 1
+
+
+def test_prune_never_deletes_the_only_backup(tmp_path):
+    run = tmp_path / "20250101T000000Z"
+    run.mkdir()
+    (run / "app-noten-data.tar.gz").write_bytes(b"x")
+    assert prune(tmp_path, 1, T0) == []
+    assert (run / "app-noten-data.tar.gz").exists()
+
+
+def test_status_file_is_readable_for_the_portal_and_has_no_contents(vm):
+    (vm.volume("app-noten-data") / "geheim.txt").write_text("Inhalt der App")
+    vm.run(trigger="timer")
+    text = vm.status.read_text()
+    assert "Inhalt der App" not in text and "geheim.txt" not in text
+    assert oct(vm.status.stat().st_mode & 0o777) == "0o644"
+    status = read_backup_status(vm.status)
+    entry = status.volumes["app-noten-data"]
+    assert entry.slug == "noten" and entry.ok and entry.last_ok_at == T0 and entry.files == 1
+    assert entry.integrity == "none" and status.last_run.trigger == "timer"
+
+
+def test_archives_are_only_readable_by_root(vm):
+    (vm.volume("app-noten-data") / "a.txt").write_text("x")
+    vm.run()
+    archive = latest_archive(vm.out, "app-noten-data")
+    assert archive.stat().st_mode & 0o077 == 0
+    assert vm.out.stat().st_mode & 0o077 == 0
+
+
+def test_partial_run_keeps_other_entries(vm):
+    (vm.volume("app-noten-data") / "a.txt").write_text("x")
+    (vm.volume("app-raum-data") / "a.txt").write_text("x")
+    vm.run()
+    os.rename(vm.src / "app-raum-data", vm.src.parent / "raum")
+    vm.run(at=T0 + timedelta(hours=1), partial=True, trigger="request")
+    status = read_backup_status(vm.status)
+    assert set(status.volumes) == {"app-noten-data", "app-raum-data"}
+    assert status.volumes["app-raum-data"].last_ok_at == T0
+    assert status.volumes["app-noten-data"].last_ok_at == T0 + timedelta(hours=1)
+
+
+def test_foreign_folders_under_src_are_ignored(vm):
+    (vm.volume("hka-adapter-data") / "credentials.db").write_text("x")
+    (vm.volume("app-noten-data") / "a.txt").write_text("x")
+    result = vm.run()
+    assert set(result.archives) == {"app-noten-data"}
+
+
+def test_symlinks_are_stored_not_followed(vm, tmp_path):
+    outside = tmp_path / "outside.txt"
+    outside.write_text("nicht sichern")
+    vol = vm.volume("app-noten-data")
+    (vol / "link").symlink_to(outside)
+    vm.run()
+    with tarfile.open(latest_archive(vm.out, "app-noten-data")) as tar:
+        member = tar.getmember("link")
+        assert member.issym() and member.linkname == str(outside)
+        assert all(b"nicht sichern" not in (tar.extractfile(m).read() if m.isfile() else b"") for m in tar)
+
+
+def test_ak4_check_secrets_counts_hits_without_printing_them(vm, tmp_path, capsys):
+    secrets = tmp_path / "secrets"
+    secrets.mkdir()
+    (secrets / "registry-service-token").write_text("tok_1234567890abcdefXYZ\n")
+    (secrets / "signing-key.pem").write_text(
+        "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\n-----END PRIVATE KEY-----\n")
+    (vm.volume("app-noten-data") / "a.txt").write_text("harmlos")
+    vm.run()
+    assert main(["check-secrets", "--out", str(vm.out), "--secrets", str(secrets)]) == 0
+    out = capsys.readouterr().out
+    assert "0 Treffer" in out and "tok_1234567890" not in out
+
+    (vm.volume("app-leck-data") / "config.txt").write_text("key=MIIEvQIBADANBgkqhkiG9w0BAQEFAASC")
+    vm.run(at=T0 + timedelta(minutes=1))
+    assert main(["check-secrets", "--out", str(vm.out), "--secrets", str(secrets)]) == 1
+    out = capsys.readouterr().out
+    assert "app-leck-data.tar.gz: 1 Treffer" in out and "MIIEvQ" not in out
+
+
+def test_cli_run_verify_restore_list(vm, tmp_path, capsys):
+    make_db(vm.volume("app-noten-data") / "app.db").close()
+    assert main(["run", "--src", str(vm.src), "--out", str(vm.out), "--status", str(vm.status),
+                 "--keep-days", "7", "--trigger", "timer"]) == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["ok"] and summary["volumes"]["app-noten-data"]["databases"] == 1
+
+    assert main(["verify", "--out", str(vm.out)]) == 0
+    assert "app.db: ok" in capsys.readouterr().out
+
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    assert main(["restore", "--out", str(vm.out), "--volume", "app-noten-data", "--dest", str(dest)]) == 0
+    assert "PRAGMA integrity_check app.db: ok" in capsys.readouterr().out
+    assert main(["restore", "--out", str(vm.out), "--volume", "../etc", "--dest", str(dest)]) == 2
+    assert main(["restore", "--out", str(vm.out), "--volume", "app-gibtsnicht-data", "--dest", str(dest)]) == 1
+
+    assert main(["list", "--out", str(vm.out)]) == 0
+    assert "app-noten-data.tar.gz" in capsys.readouterr().out
+
+
+def test_broken_status_file_reads_as_empty(tmp_path):
+    path = tmp_path / "status.json"
+    for content in ("kaputt", "[]", '{"version": 99}', '{"version": 1, "volumes": {"../x": {"slug": "x"}}}'):
+        path.write_text(content)
+        assert read_backup_status(path).volumes == {}
+    assert read_backup_status(None).written_at is None
+    assert read_backup_status(tmp_path / "fehlt.json").last_run is None
+
+
+def test_requests_are_files_named_after_the_slug(tmp_path):
+    requests = BackupRequests(tmp_path / "requests")
+    assert not requests.available and requests.pending() == frozenset()
+    requests.directory.mkdir()
+    assert requests.available
+    assert requests.request("noten") is True
+    assert requests.request("noten") is False
+    assert requests.request(ALL) is True
+    (requests.directory / "../böse").parent.joinpath("unsinn.txt").write_text("")
+    (requests.directory / "Unsinn!").write_text("")
+    assert requests.pending() == {"noten", ALL}
+    for bad in ("../noten", "Noten", "", "a", "noten/x"):
+        with pytest.raises(ValueError):
+            requests.request(bad)

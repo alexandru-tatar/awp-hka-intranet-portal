@@ -1,0 +1,10 @@
+# Sicherung auf Anforderung aus dem Portal (Statusseite, "Jetzt sichern"): das Portal legt eine Datei in requests/ an.
+[Unit]
+Description=Anforderungen zur Sicherung aus dem Portal (HKA-85)
+
+[Path]
+DirectoryNotEmpty=/srv/portal/backup/requests
+Unit=hka-app-backup-request.service
+
+[Install]
+WantedBy=paths.target

@@ -1,0 +1,214 @@
+#!/bin/bash
+# Datensicherung der App-Volumes auf der Test-VM (HKA-85).
+#
+#   sudo hka-app-backup run                       # alle Apps sichern (systemd-Timer, täglich)
+#   sudo hka-app-backup now [<slug> …]            # sofort sichern: alle oder nur diese Apps
+#   sudo hka-app-backup requests                  # Anforderungen aus dem Portal abarbeiten (systemd-Path-Unit)
+#   sudo hka-app-backup restore <slug> [--run <lauf>] [--yes]   # App stoppen, Daten zurückspielen, App starten
+#   sudo hka-app-backup verify [--run <lauf>]     # Archive prüfen: Prüfsumme und PRAGMA integrity_check (AK3)
+#   sudo hka-app-backup check-secrets [--run <lauf>]   # Archive enthalten keine Secrets (AK4), nur Trefferzahl
+#   sudo hka-app-backup list | status
+#
+# Gesichert werden nur Docker-Volumes app-<slug>-data und app-<slug>_<name>. Keycloak, Redis, Registry und
+# hka-adapter-data nicht (Ticket: nicht im Umfang). Die Arbeit macht "python -m portal.backup" im Portal-Image: ohne
+# Netz, schreibgeschützt, nur mit den nötigen Capabilities. Die VM braucht dafür kein weiteres Image.
+#
+# Installation und Einstellungen: README.md in diesem Ordner (/etc/portal/backup.env).
+set -euo pipefail
+
+if [ "$(id -u)" -eq 0 ]; then
+  PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+  ENV_FILE=/etc/portal/backup.env
+  LOCK_FILE=/run/lock/hka-app-backup.lock
+else
+  # Nur für Tests ohne root: Ersatz-docker im PATH und eigene Einstellungen.
+  ENV_FILE=${HKA_BACKUP_ENV:-/etc/portal/backup.env}
+  LOCK_FILE=${HKA_BACKUP_LOCK:-/tmp/hka-app-backup.lock}
+fi
+
+usage="Aufruf: sudo hka-app-backup run | now [<slug> …] | requests | list | status
+        sudo hka-app-backup restore <slug> [--run <lauf>] [--yes]
+        sudo hka-app-backup verify [--run <lauf>] | check-secrets [--run <lauf>]"
+SLUG_RE='^[a-z][a-z0-9-]{2,30}$'
+VOLUME_RE='^app-[a-z][a-z0-9-]{2,30}(-data|_[A-Za-z0-9][A-Za-z0-9_.-]{0,63})$'
+RUN_RE='^[0-9]{8}T[0-9]{6}Z$'
+
+log() { command -v logger >/dev/null 2>&1 && logger -t hka-app-backup -- "$*" || true; }
+say() { echo "hka-app-backup: $*" >&2; }
+refuse() { log "abgelehnt: $1"; say "$1"; echo "$usage" >&2; exit 2; }
+
+# shellcheck source=/dev/null
+[ -r "$ENV_FILE" ] || refuse "Einstellungen fehlen: $ENV_FILE"
+. "$ENV_FILE"
+: "${PORTAL_IMAGE:?PORTAL_IMAGE fehlt in $ENV_FILE}"
+: "${BACKUP_DIR:?BACKUP_DIR fehlt in $ENV_FILE}"
+: "${SHARED_DIR:?SHARED_DIR fehlt in $ENV_FILE}"
+KEEP_DAYS=${KEEP_DAYS:-14}
+[[ "$KEEP_DAYS" =~ ^[1-9][0-9]{0,3}$ ]] || refuse "KEEP_DAYS ungültig: $KEEP_DAYS"
+SECRETS_DIR=${SECRETS_DIR:-/srv/portal/gateway/secrets}
+REQUESTS_DIR="$SHARED_DIR/requests"
+
+# Gemeinsame, feste Argumente: kein Netz, Dateisystem schreibgeschützt, root im Container nur mit diesen Capabilities.
+# DAC_READ_SEARCH: Dateien jeder App lesen; CHOWN: -wal/-shm zurück an die App geben bzw. Besitzer beim Zurückspielen.
+DOCKER_BASE=(run --rm --network none --read-only --tmpfs /tmp:size=512m --user 0:0
+  --cap-drop ALL --cap-add DAC_READ_SEARCH --cap-add CHOWN --security-opt no-new-privileges
+  --memory 768m --pids-limit 64 --entrypoint python)
+
+app_volumes() {   # alle App-Volumes, oder die einer App
+  local slug=${1-}
+  docker volume ls --format '{{.Name}}' | while IFS= read -r v; do
+    [[ "$v" =~ $VOLUME_RE ]] || continue
+    if [ -z "$slug" ] || [ "$v" = "app-$slug-data" ] || [[ "$v" == "app-${slug}_"* ]]; then echo "$v"; fi
+  done
+}
+
+prepare_dirs() {
+  install -d -m 0700 "$BACKUP_DIR"
+  install -d -m 0755 "$SHARED_DIR"
+}
+
+backup() {   # backup <trigger> <partial:0|1> <volume>…
+  local trigger=$1 partial=$2; shift 2
+  if [ "$#" -eq 0 ]; then say "keine App-Volumes gefunden"; log "run trigger=$trigger: keine Volumes"; return 0; fi
+  prepare_dirs
+  local mounts=() v
+  for v in "$@"; do mounts+=(-v "$v:/src/$v"); done
+  local extra=()
+  [ "$partial" = 1 ] && extra=(--partial)
+  log "run trigger=$trigger volumes=$* user=${SUDO_USER:-$(id -un)}"
+  local rc=0
+  docker "${DOCKER_BASE[@]}" "${mounts[@]}" \
+    -v "$BACKUP_DIR:/backups" -v "$SHARED_DIR:/shared" \
+    "$PORTAL_IMAGE" -m portal.backup run --src /src --out /backups --status /shared/status.json \
+    --keep-days "$KEEP_DAYS" --trigger "$trigger" ${extra[@]+"${extra[@]}"} || rc=$?
+  log "run trigger=$trigger beendet rc=$rc"
+  return "$rc"
+}
+
+with_lock() {   # with_lock <wait:0|1> cmd…
+  local wait=$1; shift
+  exec 9>"$LOCK_FILE"
+  if [ "$wait" = 1 ]; then flock -w 3600 9 || { say "Sicherung läuft schon zu lange"; exit 75; }
+  else flock -n 9 || { say "Es läuft schon eine Sicherung."; exit 75; }; fi
+  "$@"
+}
+
+parse_run() {   # setzt RUN aus --run <lauf>
+  RUN=
+  if [ "${1-}" = "--run" ]; then
+    [ "$#" -ge 2 ] || refuse "--run ohne Lauf"
+    [[ "$2" =~ $RUN_RE ]] || refuse "ungültiger Lauf: $2"
+    RUN=$2
+  fi
+}
+
+cmd_run() { vols=(); while IFS= read -r _l; do if [ -n "$_l" ]; then vols+=("$_l"); fi; done < <(app_volumes); backup timer 0 ${vols[@]+"${vols[@]}"}; }
+
+cmd_now() {
+  local vols=() slug
+  if [ "$#" -eq 0 ]; then
+    vols=(); while IFS= read -r _l; do if [ -n "$_l" ]; then vols+=("$_l"); fi; done < <(app_volumes)
+    backup manual 0 ${vols[@]+"${vols[@]}"}
+    return
+  fi
+  for slug in "$@"; do
+    [[ "$slug" =~ $SLUG_RE ]] || refuse "ungültiger Name der App: $slug"
+    found=(); while IFS= read -r _l; do if [ -n "$_l" ]; then found+=("$_l"); fi; done < <(app_volumes "$slug")
+    [ "${#found[@]}" -gt 0 ] || say "$slug: kein Volume gefunden"
+    vols+=(${found[@]+"${found[@]}"})
+  done
+  backup manual 1 ${vols[@]+"${vols[@]}"}
+}
+
+cmd_requests() {
+  [ -d "$REQUESTS_DIR" ] || return 0
+  local all=0 slugs=() f name vols=()
+  shopt -s nullglob
+  for f in "$REQUESTS_DIR"/*; do
+    name=${f##*/}
+    rm -f -- "$f"
+    if [ "$name" = "_all" ]; then all=1
+    elif [[ "$name" =~ $SLUG_RE ]]; then slugs+=("$name")
+    else log "Anforderung ignoriert: ungültiger Name"; fi
+  done
+  shopt -u nullglob
+  if [ "$all" = 1 ]; then
+    vols=(); while IFS= read -r _l; do if [ -n "$_l" ]; then vols+=("$_l"); fi; done < <(app_volumes)
+    backup request 0 ${vols[@]+"${vols[@]}"}
+  elif [ "${#slugs[@]}" -gt 0 ]; then
+    for name in "${slugs[@]}"; do found=(); while IFS= read -r _l; do if [ -n "$_l" ]; then found+=("$_l"); fi; done < <(app_volumes "$name"); vols+=(${found[@]+"${found[@]}"}); done
+    backup request 1 ${vols[@]+"${vols[@]}"}
+  fi
+}
+
+cmd_restore() {
+  [ "$#" -ge 1 ] || refuse "Name der App fehlt"
+  local slug=$1; shift
+  [[ "$slug" =~ $SLUG_RE ]] || refuse "ungültiger Name der App: $slug"
+  local yes=0
+  RUN=
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --yes) yes=1; shift ;;
+      --run) parse_run "$@"; shift 2 ;;
+      *) refuse "unbekanntes Argument: $1" ;;
+    esac
+  done
+  vols=(); while IFS= read -r _l; do if [ -n "$_l" ]; then vols+=("$_l"); fi; done < <(app_volumes "$slug")
+  [ "${#vols[@]}" -gt 0 ] || { say "$slug: kein Volume gefunden"; exit 1; }
+  local containers=() v
+  for v in "${vols[@]}"; do
+    ids=(); while IFS= read -r _l; do if [ -n "$_l" ]; then ids+=("$_l"); fi; done < <(docker ps -aq --filter "volume=$v")
+    containers+=(${ids[@]+"${ids[@]}"})
+  done
+  local unique=()
+  while IFS= read -r _l; do if [ -n "$_l" ]; then unique+=("$_l"); fi; done < <(printf '%s\n' ${containers[@]+"${containers[@]}"} | sort -u)
+  containers=(${unique[@]+"${unique[@]}"})
+  echo "Wiederherstellen: ${vols[*]} aus Lauf ${RUN:-(neuester)}"
+  echo "Der jetzige Inhalt der Volumes wird ÜBERSCHRIEBEN. Gestoppt und danach (wieder) gestartet: ${#containers[@]} Container, auch abgestürzte."
+  if [ "$yes" != 1 ]; then
+    read -r -p "Fortfahren? Zum Bestätigen den Namen der App eingeben: " answer
+    [ "$answer" = "$slug" ] || { say "abgebrochen"; exit 1; }
+  fi
+  log "restore slug=$slug run=${RUN:-latest} user=${SUDO_USER:-$(id -un)}"
+  [ "${#containers[@]}" -eq 0 ] || docker stop "${containers[@]}" >/dev/null
+  local rc=0 run_args=()
+  [ -n "$RUN" ] && run_args=(--run "$RUN")
+  for v in "${vols[@]}"; do
+    docker "${DOCKER_BASE[@]}" --cap-add DAC_OVERRIDE --cap-add FOWNER \
+      -v "$BACKUP_DIR:/backups:ro" -v "$v:/dest" \
+      "$PORTAL_IMAGE" -m portal.backup restore --out /backups --volume "$v" --dest /dest \
+      ${run_args[@]+"${run_args[@]}"} || rc=1
+  done
+  [ "${#containers[@]}" -eq 0 ] || docker start "${containers[@]}" >/dev/null
+  log "restore slug=$slug beendet rc=$rc"
+  return "$rc"
+}
+
+cmd_readonly() {   # verify | check-secrets | list
+  local command=$1; shift
+  local args=(--out /backups) mounts=(-v "$BACKUP_DIR:/backups:ro")
+  if [ "$command" != list ]; then
+    parse_run "$@"
+    [ -z "$RUN" ] || args+=(--run "$RUN")
+  fi
+  if [ "$command" = check-secrets ]; then
+    mounts+=(-v "$SECRETS_DIR:/secrets:ro")
+    args+=(--secrets /secrets)
+  fi
+  docker "${DOCKER_BASE[@]}" "${mounts[@]}" "$PORTAL_IMAGE" -m portal.backup "$command" "${args[@]}"
+}
+
+COMMAND=${1-}
+[ "$#" -gt 0 ] && shift
+case "$COMMAND" in
+  run)       [ "$#" -eq 0 ] || refuse "run hat keine Argumente"; with_lock 0 cmd_run ;;
+  now)       with_lock 0 cmd_now "$@" ;;
+  requests)  [ "$#" -eq 0 ] || refuse "requests hat keine Argumente"; with_lock 1 cmd_requests ;;
+  restore)   with_lock 1 cmd_restore "$@" ;;
+  verify|check-secrets)
+             [ "$#" -eq 0 ] || [ "$#" -eq 2 ] || refuse "falsche Anzahl Argumente"; cmd_readonly "$COMMAND" "$@" ;;
+  list)      [ "$#" -eq 0 ] || refuse "list hat keine Argumente"; cmd_readonly list ;;
+  status)    cat "$SHARED_DIR/status.json" 2>/dev/null || say "noch keine Statusdatei" ;;
+  *)         refuse "nur run, now, requests, restore, verify, check-secrets, list oder status erlaubt" ;;
+esac

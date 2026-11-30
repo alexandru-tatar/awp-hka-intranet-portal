@@ -40,6 +40,15 @@ registry:
   owners_file: /var/lib/portal/registry/owners.json
   status_file: /var/lib/portal/status/status.json
   admin_write: true   # Verwaltungsseite /_portal/admin darf Apps entfernen, Rollen und Grants ändern (docs/07); braucht die :rw-Mounts
+  # Verlauf der Prüfungen für den Monitor /_portal/status (HKA-85): Verfügbarkeit, Antwortzeit, Ereignisse; übersteht Neustarts
+  history_db: /var/lib/portal/status/monitor.db
+  history_days: 30
+
+# Datensicherung der App-Volumes im Monitor (HKA-85): status.json schreibt hka-app-backup auf der VM, requests/ schreibt das
+# Portal ("Jetzt sichern"). Fehlt der Ordner oder ist requests/ nicht beschreibbar, zeigt die Seite nur an.
+backup:
+  dir: /var/lib/portal/backup
+  stale_hours: 26
 
 # Der Prober fragt /healthz des Containers "app-<slug>" im selben Docker-Netz (HKA-52).
 apps:

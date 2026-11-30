@@ -1,0 +1,11 @@
+# Arbeitet die Anforderungen aus dem Portal ab. Wartet, falls gerade die nächtliche Sicherung läuft.
+[Unit]
+Description=Sicherung auf Anforderung aus dem Portal (HKA-85)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/hka-app-backup requests
+Nice=10
+IOSchedulingClass=idle

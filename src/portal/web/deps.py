@@ -16,6 +16,7 @@ from ..service import (
     DocWriteService,
     InvalidCsrfError,
     LoginRequiredError,
+    MonitorService,
     NotFoundError,
     SessionDTO,
     SessionService,
@@ -54,6 +55,16 @@ def get_admin_service(portal: PortalDep) -> AdminService:
     :rtype: AdminService
     """
     return portal.admin_service
+
+
+def get_monitor_service(portal: PortalDep) -> MonitorService:
+    """Service des Monitors (Statusseite, HKA-85).
+
+    :param portal: Portal-Kontext
+    :return: Der Service
+    :rtype: MonitorService
+    """
+    return portal.monitor_service
 
 
 def get_doc_service(portal: PortalDep) -> DocService:
@@ -211,6 +222,7 @@ def require_role(role: str) -> Callable[..., SessionDTO]:
 
 AdminServiceDep = Annotated[AdminService, Depends(get_admin_service)]
 AppServiceDep = Annotated[AppService, Depends(get_app_service)]
+MonitorServiceDep = Annotated[MonitorService, Depends(get_monitor_service)]
 DocServiceDep = Annotated[DocService, Depends(get_doc_service)]
 DocWriteServiceDep = Annotated[DocWriteService, Depends(get_doc_write_service)]
 SessionWriteServiceDep = Annotated[SessionWriteService, Depends(get_session_write_service)]

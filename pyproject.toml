@@ -32,7 +32,7 @@ doc = [
 where = ["src"]
 
 [tool.setuptools.package-data]
-portal = ["templates/**/*.html", "locales/*.yml", "docs/*.html", "docs/*.js", "docs/*.css"]
+portal = ["templates/**/*.html", "locales/*.yml", "docs/*.html", "docs/*.js", "docs/*.css", "web/*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -73,12 +73,46 @@ class RegistryConfig:
     :ivar status_file: JSON-Datei, in die der Prober den Status schreibt und die ``list`` liest (HKA-56)
     :ivar admin_write: ``True``, wenn die Verwaltungsseite Apps entfernen, Rollen ändern und Grants schreiben darf.
         Braucht ``owners_file`` und beschreibbare Ordner für Manifeste und Grants; sonst zeigt die Seite nur an.
+    :ivar history_db: SQLite-Datei mit dem Verlauf der Prüfungen für den Monitor (HKA-85); braucht ``probe``
+    :ivar history_days: Wie viele Tage der Verlauf aufbewahrt wird
     """
     refresh_seconds: float = 5.0
     probe: bool = False
     owners_file: Path | None = None
     status_file: Path | None = None
     admin_write: bool = False
+    history_db: Path | None = None
+    history_days: int = 30
+
+
+@dataclass(frozen=True)
+class BackupConfig:
+    """Datensicherung der App-Volumes im Monitor (Abschnitt ``backup``, HKA-85).
+
+    :ivar dir: Gemeinsamer Ordner mit ``status.json`` (schreibt ``hka-app-backup``) und ``requests/`` (schreibt das
+        Portal); ``None`` blendet die Sicherung im Monitor aus
+    :ivar stale_hours: Ab diesem Alter gilt die letzte Sicherung einer App als veraltet
+    """
+    dir: Path | None = None
+    stale_hours: int = 26
+
+    @property
+    def status_file(self) -> Path | None:
+        """Statusdatei der Sicherung.
+
+        :return: ``<dir>/status.json`` oder ``None``
+        :rtype: Path | None
+        """
+        return self.dir / "status.json" if self.dir else None
+
+    @property
+    def requests_dir(self) -> Path | None:
+        """Ordner für Anforderungen aus dem Portal.
+
+        :return: ``<dir>/requests`` oder ``None``
+        :rtype: Path | None
+        """
+        return self.dir / "requests" if self.dir else None
 
 
 #: Wert von ``docs.read_roles`` für „alle angemeldeten Personen“ (in der YAML-Datei ``read_roles: all``).
@@ -135,6 +169,7 @@ class Config:
     :ivar language_switch: Umschalter Deutsch/Englisch im Kopf auch im Gateway-Modus zeigen (braucht ``/sprache/<code>`` im Gateway)
     :ivar kontakt_en: Kontaktangabe für Fehlerseiten auf Englisch; leer heißt: ``kontakt`` gilt in beiden Sprachen
     :ivar docs: Dokumentation: Speicherordner und Rollen
+    :ivar backup: Datensicherung der App-Volumes im Monitor
     """
     env: str
     kontakt: str
@@ -156,6 +191,7 @@ class Config:
     docs: DocsConfig = field(default_factory=DocsConfig)
     language_switch: bool = False
     kontakt_en: str = ""
+    backup: BackupConfig = field(default_factory=BackupConfig)
 
     @property
     def show_language_switch(self) -> bool:
@@ -180,10 +216,11 @@ _KEYS = {
     "env", "kontakt", "manifests_dir", "schema_path", "kit_dist", "role_vocabulary",
     "adapter_scopes", "state_file", "dev_users_file", "session_cookie",
     "cookie_secure", "auth_mode", "logging", "grants_file",
-    "apps", "registry", "gateway", "docs", "language_switch", "kontakt_en",
+    "apps", "registry", "gateway", "docs", "language_switch", "kontakt_en", "backup",
 }
 _DOCS_KEYS = {"dir", "read_roles", "edit_roles", "max_upload_mb"}
-_REGISTRY_KEYS = {"refresh_seconds", "probe", "owners_file", "status_file", "admin_write"}
+_REGISTRY_KEYS = {"refresh_seconds", "probe", "owners_file", "status_file", "admin_write", "history_db", "history_days"}
+_BACKUP_KEYS = {"dir", "stale_hours"}
 _APPS_KEYS = {"upstream", "connect_timeout_seconds", "read_timeout_seconds", "max_body_bytes"}
 
 
@@ -238,7 +275,10 @@ def load_config(path: Path) -> Config:
         docs=_load_docs(path, base, raw.get("docs"), tuple(raw["role_vocabulary"])),
         language_switch=_load_flag(path, raw, "language_switch"),
         kontakt_en=str(raw.get("kontakt_en") or ""),
+        backup=_load_backup(path, base, raw.get("backup")),
     )
+    if cfg.registry.history_db is not None and not cfg.registry.probe:
+        raise ConfigError(f"{path}: registry history_db needs probe: true")
     if cfg.registry.probe:
         if cfg.apps is None:
             raise ConfigError(f"{path}: registry probe needs an apps section")
@@ -380,13 +420,41 @@ def _load_registry(path: Path, base: Path, raw: dict | None) -> RegistryConfig:
     refresh = float(raw.get("refresh_seconds", 5))
     if refresh < 1:
         raise ConfigError(f"{path}: registry refresh_seconds must be at least 1")
+    history_days = raw.get("history_days", 30)
+    if not isinstance(history_days, int) or isinstance(history_days, bool) or not 1 <= history_days <= 366:
+        raise ConfigError(f"{path}: registry history_days must be a whole number from 1 to 366")
     return RegistryConfig(
         refresh_seconds=refresh,
         probe=raw.get("probe", False),
         owners_file=(base / raw["owners_file"]).resolve() if raw.get("owners_file") else None,
         status_file=(base / raw["status_file"]).resolve() if raw.get("status_file") else None,
         admin_write=bool(raw.get("admin_write", False)),
+        history_db=(base / raw["history_db"]).resolve() if raw.get("history_db") else None,
+        history_days=history_days,
     )
+
+
+def _load_backup(path: Path, base: Path, raw: dict | None) -> BackupConfig:
+    """Den Abschnitt ``backup`` lesen und prüfen.
+
+    :param path: Pfad der Konfigurationsdatei, für Fehlermeldungen
+    :param base: Ordner der Konfigurationsdatei, Basis für einen relativen ``dir``
+    :param raw: Rohwerte des Abschnitts, ``None`` ohne Abschnitt
+    :return: Die Einstellungen, ohne Abschnitt ausgeschaltet
+    :rtype: BackupConfig
+    :raises ConfigError: Bei unbekannten Schlüsseln oder falschen Werten
+    """
+    if raw is None:
+        return BackupConfig()
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{path}: backup must be a mapping")
+    unknown = set(raw) - _BACKUP_KEYS
+    if unknown:
+        raise ConfigError(f"{path}: unknown backup key(s) {', '.join(sorted(unknown))}")
+    stale = raw.get("stale_hours", 26)
+    if not isinstance(stale, int) or isinstance(stale, bool) or stale < 1:
+        raise ConfigError(f"{path}: backup stale_hours must be a whole number of at least 1")
+    return BackupConfig(dir=(base / raw["dir"]).resolve() if raw.get("dir") else None, stale_hours=stale)
 
 
 def _load_docs(path: Path, base: Path, raw: dict | None, vocabulary: tuple[str, ...]) -> DocsConfig:
