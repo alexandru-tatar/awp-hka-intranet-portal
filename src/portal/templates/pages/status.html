@@ -1,17 +1,7 @@
 {% extends "base.html" %}
 {#- Betriebsstatus / Monitor (HKA-85). Ohne JavaScript voll nutzbar; monitor.js lädt [data-monitor-body] neu. -#}
 
-{% macro when(tm) -%}
-{%- if tm %}<time datetime="{{ tm.iso }}" title="{{ tm.text }}">{{ tm.ago }}</time>{% else %}{{ t('status.unknown') }}{% endif -%}
-{%- endmacro %}
-
-{% macro backup_button(slug, label, disabled, quiet=False) -%}
-<form method="post" action="/_portal/status/backup" class="inline-form">
-  <input type="hidden" name="csrf" value="{{ user.csrf }}">
-  <input type="hidden" name="slug" value="{{ slug }}">
-  <button type="submit" class="btn btn--small{% if quiet %} btn--quiet{% endif %}"{% if disabled %} disabled{% endif %}>{{ label }}</button>
-</form>
-{%- endmacro %}
+{% from "macros/monitor.html" import when, backup_button with context %}
 
 {% block content %}
 <div class="monitor" data-monitor data-refresh="30">
@@ -78,9 +68,12 @@
       <form method="get" action="/_portal/status" role="search" class="monitor__search">
         <input type="hidden" name="filter" value="{{ m.filter }}">
         <label for="monitor-q" class="visually-hidden">{{ t('monitor.search.label') }}</label>
-        <input id="monitor-q" class="input" name="q" type="search" value="{{ m.q }}" maxlength="100"
-               placeholder="{{ t('monitor.search.placeholder') }}">
-        <button type="submit" class="btn btn--small">{{ t('monitor.search.button') }}</button>
+        <span class="search__field">
+          <svg class="icon search__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+          <input id="monitor-q" class="input search__input" name="q" type="search" value="{{ m.q }}" maxlength="100"
+                 placeholder="{{ t('monitor.search.placeholder') }}">
+        </span>
+        <button type="submit" class="btn btn--small search__button">{{ t('monitor.search.button') }}</button>
       </form>
       {%- if m.backup and m.backup.can_request %}
       {{ backup_button('_all', t('monitor.backup.all') if not m.backup.all_requested else t('monitor.backup.state.requested'), m.backup.all_requested or m.backup.running_since) }}
@@ -98,7 +91,6 @@
             <th scope="col">{{ t('monitor.col.availability') }}</th>
             <th scope="col" class="num">{{ t('monitor.col.response') }}</th>
             <th scope="col">{{ t('status.col.version') }}</th>
-            <th scope="col">{{ t('status.col.last_probe') }}</th>
             {%- if m.backup %}<th scope="col">{{ t('monitor.col.backup') }}</th>{% endif %}
           </tr>
         </thead>
@@ -106,10 +98,13 @@
           {%- for r in m.rows %}
           <tr{% if r.problem %} class="is-problem"{% endif %}>
             <th scope="row">
-              <span class="monitor__name">{{ r.name }}</span>
-              <span class="muted small">{{ r.slug }} · <a href="{{ r.status_url }}">{{ t('monitor.details') }}<span class="visually-hidden"> {{ r.name }}</span></a></span>
+              <a class="monitor__name" href="{{ r.detail_url }}">{{ r.name }}</a>
+              <span class="muted small mono">{{ r.slug }}</span>
             </th>
-            <td><span class="badge badge--{{ r.status }}">{{ t('status.' ~ r.status) }}</span></td>
+            <td>
+              <span class="badge badge--{{ r.status }}">{{ t('status.' ~ r.status) }}</span>
+              <span class="muted small">{{ t('monitor.checked') }} {{ when(r.last_probe) }}</span>
+            </td>
             <td>
               <div class="uptime">
                 <span class="uptime__bars" role="img" aria-label="{{ r.uptime_label }}">
@@ -128,7 +123,6 @@
               <span class="mono">{{ r.version }}</span>
               {%- if r.last_deploy %}<span class="muted small">{{ t('monitor.deployed') }} {{ when(r.last_deploy) }}</span>{% endif %}
             </td>
-            <td>{{ when(r.last_probe) }}</td>
             {%- if m.backup %}
             <td>
               {%- set b = r.backup %}

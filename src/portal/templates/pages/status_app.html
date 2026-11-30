@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{#- Detailseite einer App im Monitor (HKA-85), nur platform-admin. Den laufenden Stand (HKA-71) lädt monitor.js aus
+    /apps/<slug>/status nach; ohne JavaScript steht dort ein Link. -#}
+{% from "macros/monitor.html" import when, backup_button with context %}
+
+{% block content %}
+{%- set r = d.row %}
+<div class="monitor" data-monitor data-refresh="30">
+  <nav class="breadcrumb" aria-label="{{ t('monitor.detail.breadcrumb') }}">
+    <a href="/_portal/status">{{ t('status.title') }}</a> <span aria-hidden="true">/</span> <span aria-current="page">{{ r.name }}</span>
+  </nav>
+
+  <div class="monitor__head">
+    <div>
+      <h1 class="detail__title">{{ r.name }} <span class="badge badge--{{ r.status }} detail__badge">{{ t('status.' ~ r.status) }}</span></h1>
+      <p class="muted"><span class="mono">{{ r.slug }}</span>{% if d.owner %} · {% if d.repo_url %}<a href="{{ d.repo_url }}" rel="noopener noreferrer">{{ d.owner }}</a>{% else %}{{ d.owner }}{% endif %}{% endif %}</p>
+    </div>
+    <div class="detail__actions">
+      <a class="btn btn--small" href="/apps/{{ r.slug }}/">{{ t('monitor.detail.open') }}</a>
+      {%- if d.backup and d.backup.can_request %}
+      {{ backup_button(r.slug, t('monitor.backup.now'), r.backup.state in ('requested', 'running'), back='detail') }}
+      {%- endif %}
+      <button type="button" class="btn btn--small btn--quiet" data-monitor-toggle aria-pressed="true" hidden
+              data-on="{{ t('monitor.auto.on') }}" data-off="{{ t('monitor.auto.off') }}">{{ t('monitor.auto.on') }}</button>
+    </div>
+  </div>
+
+  <div data-monitor-body>
+    <p class="monitor__stamp small muted">{{ t('monitor.generated') }} <time datetime="{{ d.generated.iso }}">{{ d.generated.text }}</time></p>
+    {% if notice %}<div class="notice" role="status"><p>{{ t('monitor.notice.' ~ notice) }}</p></div>{% endif %}
+
+    <ul class="kpis" aria-label="{{ t('monitor.kpi.label') }}">
+      <li class="kpi kpi--{{ {'good': 'ok', 'warn': 'warn', 'bad': 'bad'}.get(r.availability_level, 'none') }}">
+        <span class="kpi__value">{{ r.availability_24h or t('status.unknown') }}</span>
+        <span class="kpi__label">{{ t('monitor.kpi.availability') }}</span>
+      </li>
+      <li class="kpi">
+        <span class="kpi__value">{{ r.availability_7d or t('status.unknown') }}</span>
+        <span class="kpi__label">{{ t('monitor.detail.availability_7d') }}</span>
+      </li>
+      <li class="kpi">
+        <span class="kpi__value">{% if r.avg_ms is not none %}{{ r.avg_ms }} ms{% else %}{{ t('status.unknown') }}{% endif %}</span>
+        <span class="kpi__label">{{ t('monitor.detail.response') }}{% if r.p95_ms is not none %} · p95 {{ r.p95_ms }} ms{% endif %}</span>
+      </li>
+      <li class="kpi">
+        <span class="kpi__value">{{ when(r.last_probe) }}</span>
+        <span class="kpi__label">{{ t('status.col.last_probe') }}{% if r.last_ms is not none %} · {{ r.last_ms }} ms{% endif %}</span>
+      </li>
+    </ul>
+
+    <div class="detail__grid">
+      <section class="panel" aria-labelledby="build-heading">
+        <h2 id="build-heading" class="panel__title">{{ t('monitor.detail.build') }}</h2>
+        <dl class="facts" data-buildinfo data-src="{{ r.status_url }}"{% if d.repo_url %} data-repo="{{ d.repo_url }}"{% endif %}
+            data-unknown="{{ t('monitor.build.unknown') }}">
+          <div><dt>{{ t('status.col.version') }}</dt><dd class="mono">{{ r.version }}</dd></div>
+          <div><dt>{{ t('monitor.build.tag') }}</dt><dd class="mono" data-field="tag">{{ t('monitor.build.loading') }}</dd></div>
+          <div><dt>{{ t('monitor.build.built') }}</dt><dd data-field="gebaut">{{ t('monitor.build.loading') }}</dd></div>
+          <div><dt>{{ t('monitor.build.commit') }}</dt><dd class="mono" data-field="commit">{{ t('monitor.build.loading') }}</dd></div>
+          <div><dt>{{ t('status.col.last_deploy') }}</dt><dd>{{ when(r.last_deploy) }}{% if r.last_deploy %} <span class="muted small">· {{ r.last_deploy.text }}</span>{% endif %}</dd></div>
+        </dl>
+        <p class="small muted" data-build-hint hidden
+           data-missing="{{ t('monitor.build.missing') }}" data-incomplete="{{ t('monitor.build.incomplete') }}"
+           data-error="{{ t('monitor.build.error') }}"></p>
+        <noscript><p class="small"><a href="{{ r.status_url }}">{{ t('monitor.build.raw') }}</a></p></noscript>
+      </section>
+
+      <section class="panel" aria-labelledby="backup-heading">
+        <h2 id="backup-heading" class="panel__title">{{ t('monitor.col.backup') }}
+          {%- if r.backup %} <span class="badge badge--backup-{{ r.backup.state }}">{{ t('monitor.backup.state.' ~ r.backup.state) }}</span>{% endif %}</h2>
+        {% if d.volumes %}
+        <ul class="volumes">
+          {%- for v in d.volumes %}
+          <li class="volumes__item{% if not v.ok %} volumes__item--failed{% endif %}">
+            <span class="mono small">{{ v.name }}</span>
+            <span>{% if v.last_ok %}{{ t('monitor.detail.last_ok') }} {{ when(v.last_ok) }} <span class="muted small">· {{ v.last_ok.text }}</span>{% else %}{{ t('monitor.backup.state.missing') }}{% endif %}</span>
+            <span class="muted small">{% if v.size %}{{ v.size }} · {% endif %}{{ t('monitor.detail.files', n=v.files) }}{% if v.databases %} · {{ t('monitor.backup.integrity', n=v.databases) }}{% endif %}</span>
+            {%- if v.error and not v.ok %}<span class="small monitor__error">{{ v.error }}</span>{% endif %}
+          </li>
+          {%- endfor %}
+        </ul>
+        {% elif d.backup %}
+        <p class="muted">{{ t('monitor.detail.no_backup') }}</p>
+        {% else %}
+        <p class="muted small">{{ t('monitor.detail.backup_off') }}</p>
+        {% endif %}
+        {% if d.backup %}<p class="small muted">{{ t('monitor.detail.restore', slug=r.slug) }}</p>{% endif %}
+      </section>
+    </div>
+
+    {% if d.history %}
+    <section class="panel" aria-labelledby="uptime-heading">
+      <h2 id="uptime-heading" class="panel__title">{{ t('monitor.col.availability') }}
+        <span class="uptime__pct uptime__pct--{{ r.availability_level }}">{{ r.availability_24h or t('status.unknown') }}</span></h2>
+      <div class="timeline" role="img" aria-label="{{ r.uptime_label }}">
+        {%- for b in r.buckets %}<span class="timeline__bar uptime__bar--{{ b.level }}" title="{{ b.label }}"></span>{% endfor -%}
+      </div>
+      <div class="timeline__axis" aria-hidden="true">{% for l in d.hour_labels %}<span>{{ l }}</span>{% endfor %}</div>
+    </section>
+
+    <section class="panel" aria-labelledby="days-heading">
+      <h2 id="days-heading" class="panel__title">{{ t('monitor.detail.availability_7d') }}</h2>
+      <ol class="days">
+        {%- for day in d.days %}
+        <li class="days__item" title="{{ day.title }}">
+          <svg class="days__track" viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="days__bar days__bar--{{ day.level }}" x="0" y="{{ 100 - day.height }}" width="10" height="{{ day.height }}"/></svg>
+          <span class="days__pct small">{{ day.percent or t('status.unknown') }}</span>
+          <span class="days__label small muted">{{ day.label }}</span>
+          <span class="visually-hidden">{{ day.title }}</span>
+        </li>
+        {%- endfor %}
+      </ol>
+    </section>
+
+    <section aria-labelledby="events-heading">
+      <h2 id="events-heading">{{ t('monitor.events.heading') }}</h2>
+      {% if d.events %}
+      <ol class="events">
+        {%- for e in d.events %}
+        <li class="events__item events__item--{{ e.kind }}">
+          <span class="events__time">{{ when(e.at) }}<span class="muted small"> · {{ e.at.text }}</span></span>
+          <span class="events__text"><span class="badge badge--{{ e.from_state }}">{{ t('status.' ~ e.from_state) }}</span> →
+            <span class="badge badge--{{ e.to_state }}">{{ t('status.' ~ e.to_state) }}</span></span>
+        </li>
+        {%- endfor %}
+      </ol>
+      {% else %}
+      <p class="muted">{{ t('monitor.events.none') }}</p>
+      {% endif %}
+    </section>
+    {% else %}
+    <p class="muted small">{{ t('monitor.history.off') }}</p>
+    {% endif %}
+  </div>
+</div>
+<script src="/_portal/status/monitor.js" defer></script>
+{% endblock %}

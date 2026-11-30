@@ -17,6 +17,76 @@
     window.history.replaceState(null, "", url.pathname + url.search);
   }
 
+  // Laufender Stand der App (HKA-71) aus /apps/<slug>/status: nur Text, nie HTML aus der Antwort.
+  var PATTERNS = {
+    tag: /^(test|prod)-[0-9]{8}-[0-9]{4}(-[0-9]{1,3})?$/,
+    gebaut: /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[+-][0-9]{2}:[0-9]{2}$/,
+    commit: /^[0-9a-f]{7,40}(-dirty)?$/
+  };
+
+  function formatBuilt(value) {
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return value;
+    var lang = document.documentElement.lang || "de";
+    return date.toLocaleString(lang === "en" ? "en-GB" : "de-DE", {
+      timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"
+    });
+  }
+
+  var buildState = null;   // {data: …} oder {message: "data-missing" | "data-error"}; einmal je Seitenaufruf
+
+  function renderBuildInfo() {
+    var box = document.querySelector("[data-buildinfo]");
+    if (!box || !buildState) return;
+    var hint = document.querySelector("[data-build-hint]");
+    var unknown = box.getAttribute("data-unknown");
+    var data = buildState.data || {};
+    var incomplete = false;
+    Object.keys(PATTERNS).forEach(function (name) {
+      var cell = box.querySelector('[data-field="' + name + '"]');
+      var value = typeof data[name] === "string" && PATTERNS[name].test(data[name]) ? data[name] : null;
+      if (!cell) return;
+      cell.textContent = "";
+      if (value === null) { incomplete = true; cell.textContent = unknown; return; }
+      if (name === "gebaut") {
+        var time = document.createElement("time");
+        time.setAttribute("datetime", value);
+        time.textContent = formatBuilt(value);
+        cell.appendChild(time);
+      } else if (name === "commit" && box.getAttribute("data-repo")) {
+        var link = document.createElement("a");
+        link.href = box.getAttribute("data-repo") + "/commit/" + value.replace(/-dirty$/, "");
+        link.rel = "noopener noreferrer";
+        link.textContent = value.slice(0, 12) + (/-dirty$/.test(value) ? " (dirty)" : "");
+        link.title = value;
+        cell.appendChild(link);
+      } else {
+        cell.textContent = value;
+      }
+    });
+    if (!hint) return;
+    var message = buildState.message || (incomplete ? "data-incomplete" : null);
+    hint.hidden = !message;
+    if (message) hint.textContent = hint.getAttribute(message);
+  }
+
+  function loadBuildInfo() {
+    var box = document.querySelector("[data-buildinfo]");
+    if (!box) return;
+    fetch(box.getAttribute("data-src"), {
+      credentials: "same-origin", redirect: "manual", headers: { "Accept": "application/json" }
+    }).then(function (response) {
+      if (response.status === 404) return { message: "data-missing" };
+      if (!response.ok) throw new Error("status " + response.status);
+      return response.json().then(function (data) { return { data: data }; });
+    }).catch(function () {
+      return { message: "data-error" };
+    }).then(function (state) {
+      buildState = state;
+      renderBuildInfo();
+    });
+  }
+
   function busy() {
     var body = root.querySelector("[data-monitor-body]");
     var active = document.activeElement;
@@ -38,7 +108,10 @@
     }).then(function (html) {
       var next = new DOMParser().parseFromString(html, "text/html").querySelector("[data-monitor-body]");
       var body = root.querySelector("[data-monitor-body]");
-      if (next && body && !busy()) body.replaceWith(document.importNode(next, true));
+      if (next && body && !busy()) {
+        body.replaceWith(document.importNode(next, true));
+        renderBuildInfo();
+      }
     }).catch(function () { /* nächster Versuch beim nächsten Takt */ }).then(schedule);
   }
 
@@ -54,5 +127,6 @@
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden && !paused) refresh();
   });
+  loadBuildInfo();
   schedule();
 })();

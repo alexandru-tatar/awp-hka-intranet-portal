@@ -76,7 +76,7 @@ class Views:
             {
                 "page_title": title,
                 "user": session,
-                "nav_html": self.nav_html(session, current) if (session and show_nav) else None,
+                "nav_html": self.nav_html(session, current or request.url.path) if (session and show_nav) else None,
                 "request_id": request.state.request_id,
                 **context,
             },
@@ -118,7 +118,8 @@ class Views:
         """
         groups = self._apps.find_nav_groups(roles)
         html = self._templates.get_template("partials/nav.html").render(
-            groups=groups, current_slug=current_slug(current)
+            groups=groups, current_slug=current_slug(current), current_path=current or "",
+            platform_admin="platform-admin" in roles,
         )
         return Markup(html)
 

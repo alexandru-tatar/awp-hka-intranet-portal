@@ -10,10 +10,12 @@ nav.label: Hauptnavigation
 nav.menu_button: Menü
 nav.empty: Für Sie ist im Moment keine Anwendung freigeschaltet. Wenn Sie eine erwarten, melden Sie sich bei {kontakt}.
 nav.unavailable: nicht verfügbar
+nav.platform: Plattform
+nav.status: Betriebsstatus
+nav.admin: Verwaltung
 
 header.logout: Abmelden
 header.signed_in_as: Angemeldet als
-header.admin: Verwaltung
 
 logout.title: Abmelden?
 logout.body: Möchten Sie sich vom Portal abmelden?
@@ -146,10 +148,10 @@ monitor.search.button: Suchen
 monitor.col.availability: Verfügbarkeit (24 Std.)
 monitor.col.response: Antwortzeit
 monitor.col.backup: Sicherung
-monitor.details: Details
 monitor.availability_7d: "7 Tage: {value}"
 monitor.response.stats: "Ø {avg} · p95 {p95} ms"
 monitor.deployed: bereitgestellt
+monitor.checked: geprüft
 monitor.backup.all: Alle sichern
 monitor.backup.now: Jetzt sichern
 monitor.backup.integrity: "{n} DB geprüft"
@@ -173,6 +175,35 @@ monitor.ago.seconds: "vor {n} Sek."
 monitor.ago.minutes: "vor {n} Min."
 monitor.ago.hours: "vor {n} Std."
 monitor.ago.days: "vor {n} Tagen"
+monitor.detail.breadcrumb: Brotkrumen
+monitor.detail.open: App öffnen
+monitor.detail.now: jetzt
+monitor.detail.availability_7d: Verfügbarkeit (7 Tage)
+monitor.detail.response: Ø Antwortzeit (24 Std.)
+monitor.detail.build: Laufender Stand
+monitor.detail.last_ok: gesichert
+monitor.detail.files: "{n} Dateien"
+monitor.detail.no_backup: Für diese Anwendung gibt es noch keine Sicherung.
+monitor.detail.backup_off: Die Datensicherung ist im Portal nicht eingerichtet.
+monitor.detail.restore: "Wiederherstellen auf der VM: sudo hka-app-backup restore {slug}"
+monitor.build.tag: Image-Tag
+monitor.build.built: Gebaut
+monitor.build.commit: Commit
+monitor.build.loading: wird geladen …
+monitor.build.unknown: unbekannt
+monitor.build.missing: "Die App liefert noch keine Statusseite. Sie braucht das Portal-SDK ab 1.4.0 (HKA-71): SDK aktualisieren und neu bereitstellen."
+monitor.build.incomplete: "Tag, Bauzeit oder Commit fehlen. Die App wurde ohne „make docker“ gebaut oder mit einer alten tools/deploy.sh bereitgestellt (HKA-71)."
+monitor.build.error: Der Stand der App konnte gerade nicht abgefragt werden.
+monitor.build.raw: Stand der App als JSON öffnen
+monitor.weekday.0: Mo
+monitor.weekday.1: Di
+monitor.weekday.2: Mi
+monitor.weekday.3: Do
+monitor.weekday.4: Fr
+monitor.weekday.5: Sa
+monitor.weekday.6: So
+monitor.day.none: "{day}: keine Prüfung"
+monitor.day.label: "{day}: {percent} verfügbar, {checks} Prüfungen, {failures} fehlgeschlagen"
 
 admin.title: Verwaltung
 admin.intro: Hier sehen Sie alle Anwendungen im Portal. Sie können Rollen einer Anwendung ändern, Anwendungen entfernen und Personen zusätzliche Rollen geben.

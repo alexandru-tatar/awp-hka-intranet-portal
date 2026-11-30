@@ -10,10 +10,12 @@ nav.label: Main navigation
 nav.menu_button: Menu
 nav.empty: No app is available to you at the moment. If you expect one, contact {kontakt}.
 nav.unavailable: not available
+nav.platform: Platform
+nav.status: Operating status
+nav.admin: Administration
 
 header.logout: Log out
 header.signed_in_as: Logged in as
-header.admin: Administration
 
 logout.title: Log out?
 logout.body: Do you want to log out of the portal?
@@ -144,10 +146,10 @@ monitor.search.button: Search
 monitor.col.availability: Availability (24 h)
 monitor.col.response: Response time
 monitor.col.backup: Backup
-monitor.details: Details
 monitor.availability_7d: "7 days: {value}"
 monitor.response.stats: "avg {avg} · p95 {p95} ms"
 monitor.deployed: deployed
+monitor.checked: checked
 monitor.backup.all: Back up all
 monitor.backup.now: Back up now
 monitor.backup.integrity: "{n} DB checked"
@@ -171,6 +173,35 @@ monitor.ago.seconds: "{n} s ago"
 monitor.ago.minutes: "{n} min ago"
 monitor.ago.hours: "{n} h ago"
 monitor.ago.days: "{n} days ago"
+monitor.detail.breadcrumb: Breadcrumb
+monitor.detail.open: Open app
+monitor.detail.now: now
+monitor.detail.availability_7d: Availability (7 days)
+monitor.detail.response: avg response time (24 h)
+monitor.detail.build: Running version
+monitor.detail.last_ok: backed up
+monitor.detail.files: "{n} files"
+monitor.detail.no_backup: There is no backup of this app yet.
+monitor.detail.backup_off: Backups are not set up in the portal.
+monitor.detail.restore: "Restore on the VM: sudo hka-app-backup restore {slug}"
+monitor.build.tag: Image tag
+monitor.build.built: Built
+monitor.build.commit: Commit
+monitor.build.loading: loading …
+monitor.build.unknown: unknown
+monitor.build.missing: "The app does not provide a status page yet. It needs portal SDK 1.4.0 or later (HKA-71): update the SDK and deploy again."
+monitor.build.incomplete: "Tag, build time or commit are missing. The app was built without “make docker” or deployed with an old tools/deploy.sh (HKA-71)."
+monitor.build.error: The app's version could not be queried right now.
+monitor.build.raw: Open the app's version as JSON
+monitor.weekday.0: Mon
+monitor.weekday.1: Tue
+monitor.weekday.2: Wed
+monitor.weekday.3: Thu
+monitor.weekday.4: Fri
+monitor.weekday.5: Sat
+monitor.weekday.6: Sun
+monitor.day.none: "{day}: no check"
+monitor.day.label: "{day}: {percent} available, {checks} checks, {failures} failed"
 
 admin.title: Administration
 admin.intro: Here you see all apps in the portal. You can change the roles of an app, remove apps and give people extra roles.
