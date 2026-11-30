@@ -45,10 +45,19 @@ function course(item) {
   });
 }
 
-/** Alle Studiengänge, nach Fakultät und Kürzel sortiert. */
+/** Eine Fakultät: `{kuerzel, name}`. */
+function faculty(item) {
+  plain(item, "Fakultät", ["kuerzel", "name"]);
+  return Object.freeze({ kuerzel: text(item.kuerzel, 1, 20, "kuerzel"), name: text(item.name, 1, 200, "name") });
+}
+
+/** Fakultäten (nur die mit Studiengängen, nach Kürzel) und alle Studiengänge (nach Fakultät und Kürzel). */
 function courseList(data) {
-  plain(data, "Studiengänge", ["studiengaenge"]);
-  return Object.freeze({ studiengaenge: Object.freeze(list(data.studiengaenge, 0, 500, "studiengaenge").map(course)) });
+  plain(data, "Studiengänge", ["fakultaeten", "studiengaenge"]);
+  return Object.freeze({
+    fakultaeten: Object.freeze(list(data.fakultaeten, 0, 100, "fakultaeten").map(faculty)),
+    studiengaenge: Object.freeze(list(data.studiengaenge, 0, 500, "studiengaenge").map(course)),
+  });
 }
 
 /** Fachsemester eines Studiengangs, z. B. ["WIIB.1.A", "WIIB.1.B"], sortiert. */

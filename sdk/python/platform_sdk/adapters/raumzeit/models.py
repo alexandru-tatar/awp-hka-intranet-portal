@@ -21,6 +21,12 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+class Faculty(_Strict):
+    """Eine Fakultät: Kürzel wie ``"IWI"``, Name wie ``"Informatik und Wirtschaftsinformatik"``."""
+    kuerzel: str = Field(min_length=1, max_length=20)
+    name: str = Field(min_length=1, max_length=200)
+
+
 class Course(_Strict):
     """Ein Studiengang: Kürzel wie ``"WIIB"``, Name wie ``"Wirtschaftsinformatik (B)"``, Fakultät wie ``"IWI"``."""
     kuerzel: str = Field(pattern=COURSE)
@@ -29,7 +35,8 @@ class Course(_Strict):
 
 
 class CourseList(_Strict):
-    """Alle Studiengänge, nach Fakultät und Kürzel sortiert."""
+    """Fakultäten (nur die mit Studiengängen, nach Kürzel) und alle Studiengänge (nach Fakultät und Kürzel)."""
+    fakultaeten: list[Faculty] = Field(max_length=100)
     studiengaenge: list[Course] = Field(max_length=500)
 
 

@@ -30,7 +30,7 @@ const byKeys = (...keys) => (a, b) => {
 };
 
 /**
- * `daten` wie `fixtures/testdaten.json`: `studiengaenge`, `fachsemester` (Studiengang → Namen), `raeume`,
+ * `daten` wie `fixtures/testdaten.json`: `fakultaeten`, `studiengaenge`, `fachsemester` (Studiengang → Namen), `raeume`,
  * `nicht_freigegeben` (Fachsemester und Räume, deren Plan mit 423 scheitert) und `termine` (mit `wochentag`,
  * 0 = Montag; sie gelten jede Woche). `heute` ("JJJJ-MM-TT") gilt, wenn kein Datum übergeben wird.
  * `fail = [status, type]` wie bei FakeBwSync: dann scheitert jeder Aufruf so.
@@ -68,7 +68,10 @@ class FakeRaumzeit {
     this.calls.push(["GET", pathName, params]);
     if (this.fail) throw new AdapterError(this.fail[0], this.fail[1] || BACKEND_UNAVAILABLE, "Fake");
     if (pathName === "/raumzeit/studiengaenge") {
-      return { studiengaenge: [...this.daten.studiengaenge].sort(byKeys("fakultaet", "kuerzel")) };
+      const studiengaenge = [...this.daten.studiengaenge].sort(byKeys("fakultaet", "kuerzel"));
+      const used = new Set(studiengaenge.map((c) => c.fakultaet));
+      const fakultaeten = this.daten.fakultaeten.filter((f) => used.has(f.kuerzel)).sort(byKeys("kuerzel"));
+      return { fakultaeten, studiengaenge };
     }
     let match = SEMESTERS.exec(pathName);
     if (match) {

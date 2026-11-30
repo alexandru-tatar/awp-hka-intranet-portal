@@ -22,7 +22,7 @@ Python `await portal.adapters.raumzeit.<aufruf>(…)`, JavaScript `await portal.
 
 | Python | JavaScript | Recht | Rückgabe |
 |---|---|---|---|
-| `courses()` | `courses(req)` | read | `CourseList`: alle Studiengänge mit Fakultät |
+| `courses()` | `courses(req)` | read | `CourseList`: Fakultäten mit Namen und alle Studiengänge |
 | `course_semesters(studiengang)` | `courseSemesters(req, studiengang)` | read | `SemesterList`: Fachsemester des Studiengangs |
 | `semester_plan(fachsemester, datum=None)` | `semesterPlan(req, fachsemester, datum)` | read | `WeekPlan` des Fachsemesters |
 | `room_plan(raum, datum=None)` | `roomPlan(req, raum, datum)` | read | `WeekPlan` des Raums |
@@ -39,7 +39,10 @@ Falsch geformte Eingaben lehnt der Client vor dem Senden ab (Python `ValueError`
 
 ## Daten
 
-`CourseList`: `studiengaenge` (Liste `Course`, nach Fakultät und Kürzel sortiert).
+`CourseList`: `fakultaeten` (Liste `Faculty`, nur Fakultäten mit Studiengängen, nach Kürzel), `studiengaenge` (Liste
+`Course`, nach Fakultät und Kürzel sortiert).
+
+`Faculty`: `kuerzel` (str, z. B. `"IWI"`), `name` (str, z. B. `"Informatik und Wirtschaftsinformatik"`).
 
 `Course`: `kuerzel` (str, z. B. `"WIIB"`), `name` (str, z. B. `"Wirtschaftsinformatik (B)"`), `fakultaet` (str, z. B.
 `"IWI"`).
@@ -80,7 +83,7 @@ Allgemein (Konstanten in `transport`):
 ## Tests
 
 `testing.FakeRaumzeit(daten=None, heute=None)` (JavaScript: `new FakeRaumzeit(daten, { heute })`). Ohne `daten`
-gelten die Testdaten aus `fixtures/testdaten.json`; eigene `daten` haben denselben Aufbau (`studiengaenge`,
+gelten die Testdaten aus `fixtures/testdaten.json`; eigene `daten` haben denselben Aufbau (`fakultaeten`, `studiengaenge`,
 `fachsemester`, `raeume`, `nicht_freigegeben`, `termine` mit `wochentag`, 0 = Montag). `heute` gilt, wenn kein Datum
 übergeben wird. Dazu `install(portal)`, `uninstall()`, `calls`, `fail = (status, type)` wie bei `FakeBwSync`. Der Fake
 meldet dieselben Typen wie der Adapter.
@@ -135,6 +138,6 @@ Auswahl Fakultät → Studiengang → Fachsemester:
 
 ```python
 studiengaenge = (await portal.adapters.raumzeit.courses()).studiengaenge
-fakultaeten = sorted({c.fakultaet for c in studiengaenge})
+fakultaeten = (await portal.adapters.raumzeit.courses()).fakultaeten  # Kürzel und Name
 semester = (await portal.adapters.raumzeit.course_semesters("WIIB")).fachsemester
 ```

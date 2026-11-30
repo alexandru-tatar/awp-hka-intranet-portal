@@ -32,7 +32,7 @@ _PLAN = re.compile(r"/raumzeit/plaene/(fachsemester|raum)/([^/]+)")
 
 
 class FakeRaumzeit:
-    """``daten`` wie ``fixtures/testdaten.json``: ``studiengaenge``, ``fachsemester`` (Studiengang → Namen),
+    """``daten`` wie ``fixtures/testdaten.json``: ``fakultaeten``, ``studiengaenge``, ``fachsemester`` (Studiengang → Namen),
     ``raeume``, ``nicht_freigegeben`` (Fachsemester und Räume, deren Plan mit 423 scheitert) und ``termine`` (mit
     ``wochentag``, 0 = Montag; sie gelten jede Woche). ``heute`` gilt, wenn kein Datum übergeben wird.
     ``fail = (status, type)`` wie bei FakeBwSync: dann scheitert jeder Aufruf so.
@@ -68,7 +68,9 @@ class FakeRaumzeit:
             raise AdapterError(status, kind or BACKEND_UNAVAILABLE, "Fake")
         if path == "/raumzeit/studiengaenge":
             courses = sorted(self.daten["studiengaenge"], key=lambda c: (c["fakultaet"], c["kuerzel"]))
-            return {"studiengaenge": courses}
+            used = {c["fakultaet"] for c in courses}
+            faculties = sorted((f for f in self.daten["fakultaeten"] if f["kuerzel"] in used), key=lambda f: f["kuerzel"])
+            return {"fakultaeten": faculties, "studiengaenge": courses}
         if match := _SEMESTERS.fullmatch(path):
             names = self.daten["fachsemester"].get(match.group(1))
             if not names:

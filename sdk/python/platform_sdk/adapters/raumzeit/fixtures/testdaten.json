@@ -1,4 +1,8 @@
 {
+  "fakultaeten": [
+    {"kuerzel": "IWI", "name": "Informatik und Wirtschaftsinformatik"},
+    {"kuerzel": "MMT", "name": "Maschinenbau und Mechatronik"}
+  ],
   "studiengaenge": [
     {"kuerzel": "INFB", "name": "Informatik (B)", "fakultaet": "IWI"},
     {"kuerzel": "WIIB", "name": "Wirtschaftsinformatik (B)", "fakultaet": "IWI"},

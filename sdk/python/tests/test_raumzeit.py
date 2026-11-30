@@ -63,7 +63,7 @@ def test_aufrufe_ueber_http(monkeypatch, in_request):
         seen.append((request.url.path, dict(request.url.params)))
         assert request.headers["authorization"] == "Bearer token"
         if request.url.path == "/raumzeit/studiengaenge":
-            return httpx.Response(200, json={"studiengaenge": [
+            return httpx.Response(200, json={"fakultaeten": [{"kuerzel": "IWI", "name": "Informatik"}], "studiengaenge": [
                 {"kuerzel": "INFB", "name": "Informatik (B)", "fakultaet": "IWI"}]})
         if request.url.path == "/raumzeit/studiengaenge/INFB/fachsemester":
             return httpx.Response(200, json={"studiengang": "INFB", "fachsemester": ["INFB.1.A"]})
@@ -134,6 +134,8 @@ def test_fake_mit_testdaten(in_request):
     raumzeit = FakeRaumzeit().client()
     assert [(c.fakultaet, c.kuerzel) for c in run(raumzeit.courses()).studiengaenge] == [
         ("IWI", "INFB"), ("IWI", "WIIB"), ("MMT", "MABB")]
+    assert [f.name for f in run(raumzeit.courses()).fakultaeten] == [
+        "Informatik und Wirtschaftsinformatik", "Maschinenbau und Mechatronik"]
     assert run(raumzeit.course_semesters("INFB")).fachsemester == ["INFB.1.A", "INFB.1.B", "INFB.3"]
     plan = run(raumzeit.semester_plan("INFB.1.A", MITTWOCH))
     assert plan.montag == "2026-11-30" and len(plan.tage) == 5
@@ -194,7 +196,7 @@ def test_make_dev_liefert_testdaten(in_request):
 
 def test_testdaten_ohne_personen():
     data = json.loads(TESTDATEN.read_text(encoding="utf-8"))
-    assert set(data) == {"studiengaenge", "fachsemester", "raeume", "nicht_freigegeben", "termine"}
+    assert set(data) == {"fakultaeten", "studiengaenge", "fachsemester", "raeume", "nicht_freigegeben", "termine"}
     semester = {n for names in data["fachsemester"].values() for n in names}
     assert all(set(t["raeume"]) <= set(data["raeume"]) and set(t["fachsemester"]) <= semester for t in data["termine"])
     assert not any("person" in t["veranstaltung"].lower() for t in data["termine"])

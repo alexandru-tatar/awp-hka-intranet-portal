@@ -62,7 +62,7 @@ test("Aufrufe über HTTP", async () => {
   const raumzeit = client((url, response, request) => {
     assert.equal(request.headers.authorization, "Bearer tok");
     if (url.pathname === "/raumzeit/studiengaenge") {
-      return json(response, 200, { studiengaenge: [{ kuerzel: "INFB", name: "Informatik (B)", fakultaet: "IWI" }] });
+      return json(response, 200, { fakultaeten: [{ kuerzel: "IWI", name: "Informatik" }], studiengaenge: [{ kuerzel: "INFB", name: "Informatik (B)", fakultaet: "IWI" }] });
     }
     if (url.pathname === "/raumzeit/studiengaenge/INFB/fachsemester") {
       return json(response, 200, { studiengang: "INFB", fachsemester: ["INFB.1.A"] });
@@ -169,7 +169,7 @@ test("make dev liefert Testdaten", async () => {
 
 test("Testdaten ohne Personen", () => {
   const data = JSON.parse(fs.readFileSync(`${__dirname}/../platform_sdk/adapters/raumzeit/fixtures/testdaten.json`, "utf-8"));
-  assert.deepEqual(Object.keys(data).sort(), ["fachsemester", "nicht_freigegeben", "raeume", "studiengaenge", "termine"]);
+  assert.deepEqual(Object.keys(data).sort(), ["fachsemester", "fakultaeten", "nicht_freigegeben", "raeume", "studiengaenge", "termine"]);
   const semester = new Set(Object.values(data.fachsemester).flat());
   assert.ok(data.termine.every((t) => t.raeume.every((r) => data.raeume.includes(r)) && t.fachsemester.every((s) => semester.has(s))));
   assert.ok(!data.termine.some((t) => t.veranstaltung.toLowerCase().includes("person")));
