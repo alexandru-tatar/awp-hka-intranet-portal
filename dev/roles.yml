@@ -1,6 +1,29 @@
-# Maps IdP attribute values to platform roles (02 §8). Claim names are placeholders
-# until the new Shibboleth is specified; here they match dev/keycloak/hka-realm.json.
+# Rollen aus der Anmeldung (Keycloak, ID-Token). Das Gateway liest diese Datei beim Start (02 §8).
+# Aufbau: je Quelle "claim" (Name der Angabe im Token) und "map" (Wert -> Rolle).
+# Werte GENAU so schreiben wie im AD (Groß-/Kleinschreibung, Punkte, Klammern), immer in Anführungszeichen.
+# Fehlt ein Wert hier, gibt es dafür keine Rolle. Rollen nur aus role_vocabulary (dev/gateway.*.yml).
+# Plattform-Rechte (platform-admin, maintainer) kommen nie aus dem AD, sondern aus Grants oder lokalen Konten.
 sources:
+  # Ordner im AD (OU=HS Studenten / OU=HS Mitarbeiter), von Keycloak als hka_konto geliefert: die Grundrolle
+  - claim: hka_konto
+    map:
+      "studenten": student
+      "mitarbeiter": employee
+
+  # ── Titelliste (AD-Feld "title") ── hier pflegen: eine Zeile je Titel, "Titel": rolle
+  # Nicht aufgeführte Titel (z. B. "akad. Mitarbeiter", "stud. Hilfskraft", "-") bekommen nur die Grundrolle.
+  - claim: title
+    map:
+      # Professorinnen und Professoren
+      "Professor": professor
+      "Professorin": professor
+      "Professor(in)": professor
+      # Lehrbeauftragte
+      "Lehrbeauftragter": lecturer
+      "Lehrbeauftragte": lecturer
+      "Lehrbeauftragte(r)": lecturer
+
+  # Lokale Konten in Keycloak (Testpersonen, Notfall-Admins)
   - claim: eduPersonAffiliation
     map: { student: student, employee: employee, faculty: professor, staff: employee }
   - claim: eduPersonEntitlement
