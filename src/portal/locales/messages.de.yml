@@ -154,6 +154,18 @@ monitor.deployed: bereitgestellt
 monitor.checked: geprüft
 monitor.backup.all: Alle sichern
 monitor.backup.now: Jetzt sichern
+monitor.backup.requesting: Wird angefordert …
+monitor.progress.all: alle Anwendungen
+monitor.progress.waiting: "Sicherung für {name} angefordert"
+monitor.progress.waiting_detail: Die VM übernimmt in wenigen Sekunden.
+monitor.progress.running: "Sicherung für {name} läuft"
+monitor.progress.running_detail: Daten werden kopiert und geprüft …
+monitor.progress.done: "Sicherung für {name} erfolgreich"
+monitor.progress.failed: "Sicherung für {name} fehlgeschlagen"
+monitor.progress.failed_detail: Details stehen in der Tabelle und auf der VM unter „journalctl -u hka-app-backup-request“.
+monitor.progress.slow: Das dauert länger als üblich. Der Stand erscheint hier automatisch.
+monitor.progress.lost: Der Stand ist gerade nicht abrufbar. Er erscheint in der Tabelle, sobald die Sicherung fertig ist.
+monitor.progress.close: Meldung schließen
 monitor.backup.integrity: "{n} DB geprüft"
 monitor.backup.state.ok: aktuell
 monitor.backup.state.failed: fehlgeschlagen

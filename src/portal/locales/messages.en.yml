@@ -152,6 +152,18 @@ monitor.deployed: deployed
 monitor.checked: checked
 monitor.backup.all: Back up all
 monitor.backup.now: Back up now
+monitor.backup.requesting: Requesting …
+monitor.progress.all: all apps
+monitor.progress.waiting: "Backup of {name} requested"
+monitor.progress.waiting_detail: The VM will pick it up in a few seconds.
+monitor.progress.running: "Backing up {name}"
+monitor.progress.running_detail: Copying and checking data …
+monitor.progress.done: "Backup of {name} completed"
+monitor.progress.failed: "Backup of {name} failed"
+monitor.progress.failed_detail: See the table and, on the VM, “journalctl -u hka-app-backup-request”.
+monitor.progress.slow: This is taking longer than usual. The result will appear here automatically.
+monitor.progress.lost: The status cannot be read right now. It will appear in the table once the backup has finished.
+monitor.progress.close: Close message
 monitor.backup.integrity: "{n} DB checked"
 monitor.backup.state.ok: current
 monitor.backup.state.failed: failed

@@ -1,4 +1,4 @@
-{#- Bausteine des Monitors (HKA-85): Zeitpunkt mit genauer Zeit im Tooltip, Schaltfläche „Sichern“. -#}
+{#- Bausteine des Monitors (HKA-85): Zeitpunkt mit genauer Zeit im Tooltip, Schaltfläche „Sichern“, Statusbox nach „Jetzt sichern“. -#}
 {% macro when(tm) -%}
 {%- if tm %}<time datetime="{{ tm.iso }}" title="{{ tm.text }}">{{ tm.ago }}</time>{% else %}{{ t('status.unknown') }}{% endif -%}
 {%- endmacro %}
@@ -8,6 +8,31 @@
   <input type="hidden" name="csrf" value="{{ user.csrf }}">
   <input type="hidden" name="slug" value="{{ slug }}">
   {%- if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
-  <button type="submit" class="btn btn--small{% if quiet %} btn--quiet{% endif %}"{% if disabled %} disabled{% endif %}>{{ label }}</button>
+  <button type="submit" class="btn btn--small{% if quiet %} btn--quiet{% endif %}" data-busy="{{ t('monitor.backup.requesting') }}"
+          {%- if disabled %} disabled{% endif %}>{{ label }}</button>
 </form>
+{%- endmacro %}
+
+
+{#- Statusbox nach „Jetzt sichern“: monitor.js fragt den Stand ab und zeigt Lauf, Erfolg oder Fehler.
+    Sie steht außerhalb von [data-monitor-body], damit das automatische Neuladen sie nicht ersetzt.
+    Ohne JavaScript bleibt der Text „angefordert“ stehen; der Stand erscheint dann in der Tabelle. -#}
+{% macro backup_progress(p) -%}
+<div class="backup-progress" data-backup-progress data-state="waiting" role="status" aria-live="polite"
+     data-src="/_portal/status/backup/progress?target={{ p.target | urlencode }}&amp;since={{ p.since }}"
+     data-slow="{{ t('monitor.progress.slow') }}" data-lost="{{ t('monitor.progress.lost') }}">
+  <span class="backup-progress__icon" aria-hidden="true">
+    <svg class="backup-progress__spinner" viewBox="0 0 48 48" focusable="false"><circle class="backup-progress__track" cx="24" cy="24" r="20"/><circle class="backup-progress__arc" cx="24" cy="24" r="20"/></svg>
+    <svg class="backup-progress__mark backup-progress__mark--done" viewBox="0 0 48 48" focusable="false"><circle cx="24" cy="24" r="22"/><path d="M14 25l7 7 13-15"/></svg>
+    <svg class="backup-progress__mark backup-progress__mark--failed" viewBox="0 0 48 48" focusable="false"><circle cx="24" cy="24" r="22"/><path d="M17 17l14 14M31 17 17 31"/></svg>
+  </span>
+  <div class="backup-progress__body">
+    <p class="backup-progress__title" data-progress-title>{{ t('monitor.progress.waiting', name=p.name) }}</p>
+    <p class="backup-progress__detail" data-progress-detail>{{ t('monitor.progress.waiting_detail') }}</p>
+    <span class="backup-progress__bar" aria-hidden="true"><span></span></span>
+  </div>
+  <button type="button" class="backup-progress__close" data-progress-close hidden aria-label="{{ t('monitor.progress.close') }}">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
+  </button>
+</div>
 {%- endmacro %}
