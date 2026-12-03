@@ -38,6 +38,8 @@ STATUS_ORDER: Final = {"failed": 0, "unhealthy": 1, "registering": 2, "healthy":
 BACKUP_PROBLEMS: Final = frozenset({"failed", "stale", "missing"})
 #: Läuft eine Sicherung länger, ist sie vermutlich abgebrochen (VM-Neustart): nicht mehr als „läuft“ zeigen.
 RUNNING_MAX: Final = timedelta(hours=3)
+#: Portal und hka-app-backup laufen auf derselben VM; die Toleranz fängt nur Rundung auf Sekunden ab.
+PROGRESS_TOLERANCE: Final = timedelta(seconds=2)
 
 
 @dataclass(frozen=True)
@@ -270,6 +272,19 @@ class AppDetailDTO:
     backup: BackupSummaryDTO | None
     history: bool
     generated: TimeDTO
+
+
+@dataclass(frozen=True)
+class BackupProgressDTO:
+    """Fortschritt einer angeforderten Sicherung, für die Statusbox nach „Jetzt sichern“.
+
+    :ivar state: ``waiting`` (angefordert, die VM hat noch nicht begonnen), ``running``, ``done`` oder ``failed``
+    :ivar title: Überschrift der Box
+    :ivar detail: Zweite Zeile: Zeitpunkt, Größe, geprüfte Datenbanken oder Fehlertext
+    """
+    state: str
+    title: str
+    detail: str
 
 
 class MonitorService:
@@ -535,6 +550,72 @@ class MonitorService:
     def _percent(value: float) -> str:
         shown = f"{value * 100:.1f}" if value < 0.9995 else "100"
         return (shown.replace(".", ",") if current_language.get() == "de" else shown) + " %"
+
+    # ── Fortschritt nach „Jetzt sichern“ ───────────────────────────────────────────────────────────────────
+
+    def progress_name(self, target: str) -> str:
+        """Name für die Statusbox: Anzeigename der App oder „alle Anwendungen“.
+
+        :param target: Kurzname oder ``_all``
+        :return: Name in der Sprache der Person
+        :rtype: str
+        :raises NotFoundError: Falls es die App nicht gibt
+        """
+        if target == ALL:
+            return self._t("monitor.progress.all")
+        app = self._registry.snapshot().apps.get(target)
+        if app is None:
+            raise NotFoundError(target)
+        return app.display_name(current_language.get())
+
+    def backup_progress(self, target: str, since: datetime) -> BackupProgressDTO:
+        """Stand einer Sicherung, die um ``since`` angefordert wurde.
+
+        Fertig ist sie erst, wenn die Statusdatei einen Versuch nach ``since`` zeigt; eine ältere, erfolgreiche
+        Sicherung zählt nicht. Bis die VM die Anforderung abholt, heißt der Stand ``waiting``.
+
+        :param target: Kurzname oder ``_all``
+        :param since: Zeitpunkt der Anforderung (Uhr des Portals)
+        :return: Stand mit Texten für die Statusbox
+        :rtype: BackupProgressDTO
+        :raises NotFoundError: Falls es die App nicht gibt
+        :raises InvalidInputError: Falls die Datensicherung nicht eingerichtet ist
+        """
+        if self._backup.dir is None:
+            raise InvalidInputError("backup_unavailable")
+        name = self.progress_name(target)
+        now = self._clock()
+        backup = read_backup_status(self._backup.status_file)
+        pending = self._requests.pending() if self._requests else frozenset()
+        since = since - PROGRESS_TOLERANCE
+        if target in pending or ALL in pending:
+            return BackupProgressDTO("waiting", self._t("monitor.progress.waiting", name=name),
+                                     self._t("monitor.progress.waiting_detail"))
+        volumes = [v for v in backup.volumes.values() if target == ALL or v.slug == target]
+        fresh = [v for v in volumes if v.last_attempt_at and v.last_attempt_at >= since]
+        last = backup.last_run
+        run_done = bool(last and last.finished_at and last.finished_at >= since)
+        finished = run_done if target == ALL or not volumes else (len(fresh) == len(volumes))
+        if not finished:
+            state = "running" if self._running(backup, now) else "waiting"
+            return BackupProgressDTO(state, self._t(f"monitor.progress.{state}", name=name),
+                                     self._t(f"monitor.progress.{state}_detail"))
+        failed = [v for v in fresh if not v.ok] if fresh else []
+        ok = (last.ok if last else False) if target == ALL else not failed
+        if not ok:
+            error = _first_error(failed) or self._t("monitor.progress.failed_detail")
+            return BackupProgressDTO("failed", self._t("monitor.progress.failed", name=name), error)
+        when = self._time(max((v.last_attempt_at for v in fresh), default=last.finished_at if last else now), now)
+        parts = [when.text if when else ""]
+        size = sum(v.size_bytes for v in fresh)
+        if fresh:
+            parts.append(self._t("monitor.detail.files", n=sum(v.files for v in fresh)))
+            parts.append(_size(size))
+        databases = sum(v.databases for v in fresh)
+        if databases:
+            parts.append(self._t("monitor.backup.integrity", n=databases))
+        return BackupProgressDTO("done", self._t("monitor.progress.done", name=name),
+                                 " · ".join(p for p in parts if p))
 
     # ── Sicherung anfordern ────────────────────────────────────────────────────────────────────────────────
 

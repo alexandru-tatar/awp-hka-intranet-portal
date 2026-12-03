@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {#- Betriebsstatus / Monitor (HKA-85). Ohne JavaScript voll nutzbar; monitor.js lädt [data-monitor-body] neu. -#}
 
-{% from "macros/monitor.html" import when, backup_button with context %}
+{% from "macros/monitor.html" import when, backup_button, backup_progress with context %}
 
 {% block content %}
 <div class="monitor" data-monitor data-refresh="30">
@@ -13,6 +13,8 @@
     <button type="button" class="btn btn--small" data-monitor-toggle aria-pressed="true" hidden
             data-on="{{ t('monitor.auto.on') }}" data-off="{{ t('monitor.auto.off') }}">{{ t('monitor.auto.on') }}</button>
   </div>
+
+  {% if progress %}{{ backup_progress(progress) }}{% endif %}
 
   <div data-monitor-body>
     <p class="monitor__stamp small muted">
