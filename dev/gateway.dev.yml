@@ -8,7 +8,7 @@ dev_users_file: users.yml
 schema_path: ../schemas/manifest.schema.json
 kit_dist: ../kit/dist
 session_cookie: portal_sid
-role_vocabulary: [student, employee, professor, platform-admin, maintainer, pilot-tester]   # = roles.yml + grants.yml (02 §8)
+role_vocabulary: [student, employee, professor, lecturer, platform-admin, maintainer, pilot-tester]   # = roles.yml + grants.yml (02 §8)
 adapter_scopes: [noten:read, mail:send]                                         # later: x-required-scope from adapter OpenAPI (05)
 # Logging (core/log.py): Konsole immer, Logdatei optional. Level je Logger überschreiben die Mindestlevel.
 logging:
