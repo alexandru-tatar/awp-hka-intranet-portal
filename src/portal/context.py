@@ -17,9 +17,10 @@ from .core.kit import Kit
 from .docs import DocStore
 from loguru import logger
 
-from .registry import ManifestDirectorySource, ManifestValidator, Prober, ProbeHistory, Registry, StatusWriter
+from .registry import AuditLog, ManifestDirectorySource, ManifestValidator, Prober, ProbeHistory, Registry, \
+    StatusWriter
 from .registry.registration import Registrar
-from .service import AdminService, AppService, DocService, DocWriteService, MonitorService, SessionService, \
+from .service import AdminService, AppService, AuditService, DocService, DocWriteService, MonitorService, SessionService, \
     SessionWriteService
 from .web.docs_page import DocsPage
 from .web.views import Views
@@ -39,6 +40,7 @@ class Portal:
     :ivar registry: Registry mit dem aktuellen Snapshot der Apps
     :ivar app_service: Service für Apps
     :ivar admin_service: Service der Verwaltungsseite für platform-admin
+    :ivar audit_service: Liest das Änderungsprotokoll der Verwaltungsseite (HKA-141)
     :ivar session_service: Lesender Service für Sessions
     :ivar session_write_service: Schreibender Service für Sessions
     :ivar session_store: Session-Store im Speicher, nur bei ``auth_mode: dev``
@@ -50,6 +52,7 @@ class Portal:
     :ivar prober: Prüft ``/healthz`` der Apps und setzt den Status, ``None`` ohne ``registry.probe``
     :ivar monitor_service: Betriebsstatus mit Verlauf und Datensicherung (HKA-85)
     :ivar history: Verlauf der Prüfungen in SQLite, ``None`` ohne ``registry.history_db``
+    :ivar audit: Änderungsprotokoll der Verwaltungsseite (HKA-141), ``None`` ohne ``registry.audit_db``
     """
     cfg: Config
     kit: Kit
@@ -57,6 +60,7 @@ class Portal:
     registry: Registry
     app_service: AppService
     admin_service: AdminService
+    audit_service: AuditService
     session_service: SessionService | None
     session_write_service: SessionWriteService | None
     session_store: SessionStore | None
@@ -68,6 +72,7 @@ class Portal:
     prober: Prober | None = None
     monitor_service: MonitorService | None = None
     history: ProbeHistory | None = None
+    audit: AuditLog | None = None
 
 
 def build_portal(
@@ -100,7 +105,9 @@ def build_portal(
                   ManifestValidator(cfg.schema_path, cfg.role_vocabulary, cfg.adapter_scopes), cfg.role_vocabulary)
         if cfg.registry.owners_file is not None else None
     )
-    admin_service = AdminService(registry, registrar, grants, cfg.role_vocabulary, writable=cfg.registry.admin_write)
+    audit = _build_audit(cfg)
+    admin_service = AdminService(registry, registrar, grants, cfg.role_vocabulary, writable=cfg.registry.admin_write,
+                                 audit=audit)
     session_write_service = SessionWriteService(sessions, dev_users) if sessions is not None else None
     docs = DocStore(cfg.docs.dir)
     history = _build_history(cfg)
@@ -111,13 +118,14 @@ def build_portal(
         registry=registry,
         app_service=app_service,
         admin_service=admin_service,
+        audit_service=AuditService(audit),
         session_service=SessionService(sessions) if sessions is not None else None,
         session_write_service=session_write_service,
         session_store=sessions,
         views=Views(TEMPLATES_DIR, apps=app_service, t=t, kit=kit, cfg=cfg),
         dev_users=dev_users,
         doc_service=DocService(docs),
-        doc_write_service=DocWriteService(docs, max_upload_bytes=cfg.docs.max_upload_bytes),
+        doc_write_service=DocWriteService(docs, max_upload_bytes=cfg.docs.max_upload_bytes, audit=audit),
         docs_page=DocsPage(),
         prober=(
             Prober(registry, cfg.apps, app_transport,
@@ -129,6 +137,7 @@ def build_portal(
             registry, t, history=history, backup=cfg.backup,
             owners=(lambda: {e.slug: e.owner for e in registrar.entries() if e.owner}) if registrar else dict),
         history=history,
+        audit=audit,
     )
 
 
@@ -145,6 +154,25 @@ def _build_history(cfg: Config) -> ProbeHistory | None:
         return ProbeHistory(cfg.registry.history_db, keep_days=cfg.registry.history_days)
     except Exception as exc:  # sqlite3.Error, OSError: das Portal muss trotzdem starten
         logger.warning("monitor_db_unavailable path={} reason={}", cfg.registry.history_db, exc)
+        return None
+
+
+def _build_audit(cfg: Config) -> AuditLog | None:
+    """Änderungsprotokoll öffnen. Klappt das nicht (Ordner fehlt, keine Rechte), läuft das Portal ohne Protokoll.
+
+    Die Seite ``/_portal/admin/protokoll`` sagt dann, dass das Protokoll nicht eingerichtet ist; jede Änderung steht
+    weiterhin als ``admin_action`` im Log.
+
+    :param cfg: Konfiguration
+    :return: Protokoll oder ``None``
+    :rtype: AuditLog | None
+    """
+    if cfg.registry.audit_db is None:
+        return None
+    try:
+        return AuditLog(cfg.registry.audit_db)
+    except Exception as exc:  # sqlite3.Error, OSError: das Portal muss trotzdem starten
+        logger.error("audit_db_unavailable path={} reason={}", cfg.registry.audit_db, exc)
         return None
 
 

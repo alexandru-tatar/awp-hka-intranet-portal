@@ -12,6 +12,7 @@ from ..context import Portal
 from ..service import (
     AdminService,
     AppService,
+    AuditService,
     DocService,
     DocWriteService,
     InvalidCsrfError,
@@ -55,6 +56,16 @@ def get_admin_service(portal: PortalDep) -> AdminService:
     :rtype: AdminService
     """
     return portal.admin_service
+
+
+def get_audit_service(portal: PortalDep) -> AuditService:
+    """AuditService aus dem Portal-Kontext (Änderungsprotokoll, HKA-141).
+
+    :param portal: Injizierter Portal-Kontext
+    :return: Der Service
+    :rtype: AuditService
+    """
+    return portal.audit_service
 
 
 def get_monitor_service(portal: PortalDep) -> MonitorService:
@@ -222,6 +233,7 @@ def require_role(role: str) -> Callable[..., SessionDTO]:
 
 AdminServiceDep = Annotated[AdminService, Depends(get_admin_service)]
 AppServiceDep = Annotated[AppService, Depends(get_app_service)]
+AuditServiceDep = Annotated[AuditService, Depends(get_audit_service)]
 MonitorServiceDep = Annotated[MonitorService, Depends(get_monitor_service)]
 DocServiceDep = Annotated[DocService, Depends(get_doc_service)]
 DocWriteServiceDep = Annotated[DocWriteService, Depends(get_doc_write_service)]
