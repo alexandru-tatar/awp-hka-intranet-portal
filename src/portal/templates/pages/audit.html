@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{#- Änderungsprotokoll der Verwaltungsseite (HKA-141), nur für platform-admin. Nur lesen: kein Formular, keine Aktion. -#}
+
+{% macro value(v) -%}
+{%- if v is none %}<span class="muted">{{ t('audit.value.none') }}</span>
+{%- elif not v %}<span class="muted">{{ t('audit.value.empty') }}</span>
+{%- else %}{{ v | join(', ') }}{% endif -%}
+{%- endmacro %}
+
+{% block content %}
+<h1>{{ t('audit.title') }}</h1>
+<p class="lead">{{ t('audit.intro') }}</p>
+<p><a href="/_portal/admin">{{ t('audit.back') }}</a></p>
+
+{% if not log.enabled %}
+<div class="notice notice--warn"><p>{{ t('audit.disabled') }}</p></div>
+{% elif not log.entries %}
+<div class="notice"><p>{{ t('audit.empty' if first_page else 'audit.no_older') }}</p></div>
+{% else %}
+<div class="table-wrap" role="region" aria-labelledby="audit-caption" tabindex="0">
+  <table class="table">
+    <caption id="audit-caption">{{ t('audit.caption') }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ t('audit.col.time') }}</th>
+        <th scope="col">{{ t('audit.col.person') }}</th>
+        <th scope="col">{{ t('audit.col.action') }}</th>
+        <th scope="col">{{ t('audit.col.object') }}</th>
+        <th scope="col">{{ t('audit.col.old') }}</th>
+        <th scope="col">{{ t('audit.col.new') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {%- for e in log.entries %}
+      <tr>
+        <th scope="row"><time datetime="{{ e.iso }}">{{ e.when }}</time></th>
+        <td>{{ e.actor_name }} <span class="muted small">({{ e.actor_sub }})</span></td>
+        <td>{{ t('audit.action.' ~ e.action) }}</td>
+        <td>
+          <span class="muted small">{{ t('audit.kind.' ~ e.kind) }}</span>
+          {% if e.object_label %}{{ e.object_label }} <span class="muted small">({{ e.object }})</span>{% else %}{{ e.object }}{% endif %}
+        </td>
+        <td>{{ value(e.old) }}</td>
+        <td>{{ value(e.new) }}</td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if log.older or not first_page %}
+<p>
+  {%- if not first_page %}<a href="/_portal/admin/protokoll">{{ t('audit.newest') }}</a>{% endif %}
+  {%- if log.older and not first_page %} · {% endif %}
+  {%- if log.older %}<a href="/_portal/admin/protokoll?vor={{ log.older }}">{{ t('audit.older') }}</a>{% endif -%}
+</p>
+{% endif %}
+{% endblock %}

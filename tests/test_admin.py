@@ -18,8 +18,11 @@ def csrf_of(client: TestClient) -> str:
     return re.search(r'name="csrf" value="([^"]+)"', client.get(BASE).text).group(1)
 
 
-def make_client(env, *, write: bool = True, grants: bool = True, owners: bool = True) -> TestClient:
-    """Test-Client mit Verwaltungsseite; die Konfiguration der Kopie von ``dev/`` wird angepasst."""
+def make_client(env, *, write: bool = True, grants: bool = True, owners: bool = True, audit: bool = True) -> TestClient:
+    """Test-Client mit Verwaltungsseite; die Konfiguration der Kopie von ``dev/`` wird angepasst.
+
+    Mit ``audit`` (und ``owners``) schreibt die Seite das Änderungsprotokoll nach ``audit.db`` (HKA-141).
+    """
     cfg = env / "gateway.dev.yml"
     text = cfg.read_text(encoding="utf-8").split("\nregistry:")[0].rstrip("\n") + "\n"
     if grants:
@@ -27,6 +30,8 @@ def make_client(env, *, write: bool = True, grants: bool = True, owners: bool = 
         text += "grants_file: grants.yml\n"
     if owners:
         text += f"registry:\n  owners_file: owners.json\n  admin_write: {'true' if write else 'false'}\n"
+        if audit:
+            text += "  audit_db: audit.db\n"
     cfg.write_text(text, encoding="utf-8")
     return TestClient(create_app(cfg), follow_redirects=False)
 
