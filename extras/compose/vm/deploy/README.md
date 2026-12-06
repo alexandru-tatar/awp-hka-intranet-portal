@@ -29,7 +29,7 @@ und schreibt atomar. Ein abgelehntes Manifest ändert nichts am Menü.
    `awp-hka-security-gateway/docs/vm.md` (`make vm-images` auf dem eigenen Rechner, `scp`, `docker load`).
 2. **Ordner anlegen**, bevor das Portal startet (sonst bricht es ab, weil `manifests_dir` fehlt). Die Nummer ist die Benutzer-ID im Image:
    ```bash
-   UID_IMAGE=$(sudo docker run --rm --entrypoint python hka/portal:0.3.0-gateway -c "import os; print(os.getuid())")   # Tag wie PORTAL_IMAGE_TAG in vm/.env
+   UID_IMAGE=$(sudo docker run --rm --entrypoint python hka/portal:0.4.0-gateway -c "import os; print(os.getuid())")   # Tag wie PORTAL_IMAGE_TAG in vm/.env
    sudo install -d -m 0755 -o "$UID_IMAGE" -g "$UID_IMAGE" /srv/portal/manifests /srv/portal/registry /srv/portal/status
    install -d -m 0700 ~/manifests          # Ablage für die per scp kopierten Manifeste
    ```
