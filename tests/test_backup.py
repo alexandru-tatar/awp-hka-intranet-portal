@@ -1,7 +1,10 @@
 """Datensicherung der App-Volumes (HKA-85): Kern ``portal.backup`` ohne Docker."""
 
+import base64
+import hashlib
 import json
 import os
+import random
 import sqlite3
 import tarfile
 from datetime import datetime, timedelta, timezone
@@ -116,6 +119,60 @@ def test_tampered_archive_is_refused_on_restore(vm, tmp_path):
     archive.write_bytes(archive.read_bytes() + b"x")
     with pytest.raises(BackupError, match="Prüfsumme"):
         restore_volume(archive, tmp_path)
+
+
+def broken_archive(vm, how: str) -> Path:
+    """Echte Sicherung, danach beschädigt, mit neu geschriebener Prüfsumme (die Prüfsumme meldet also nichts).
+
+    ``truncated`` wirft beim Entpacken ``EOFError``, ``flipped`` (4 KiB mitten im gepackten Strom gedreht) in der Regel
+    ``zlib.error``; beide sind weder ``OSError`` noch ``tarfile.TarError``.
+    """
+    volume = vm.volume("app-noten-data")
+    make_db(volume / "app.db").close()
+    # Packbar, aber nicht winzig: Base64 von festen Zufallsbytes (gleiche Daten bei jedem Lauf).
+    (volume / "daten.txt").write_bytes(base64.b64encode(random.Random(7).randbytes(300_000)))
+    vm.run()
+    archive = latest_archive(vm.out, "app-noten-data")
+    data = bytearray(archive.read_bytes())
+    if how == "truncated":
+        data = data[: len(data) // 2]
+    else:
+        start = len(data) // 3
+        for i in range(start, start + 4096):
+            data[i] ^= 0xFF
+    archive.write_bytes(bytes(data))
+    meta = archive.with_name("app-noten-data.json")
+    info = json.loads(meta.read_text(encoding="utf-8"))
+    info["sha256"] = hashlib.sha256(archive.read_bytes()).hexdigest()
+    meta.write_text(json.dumps(info), encoding="utf-8")
+    return archive
+
+
+@pytest.mark.parametrize("how", ["truncated", "flipped"])
+def test_broken_archive_with_matching_checksum_raises_backup_error(vm, tmp_path, how):
+    archive = broken_archive(vm, how)
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    with pytest.raises(BackupError, match="entpacken nicht möglich"):
+        restore_volume(archive, dest)
+    with pytest.raises(BackupError, match="entpacken nicht möglich"):
+        verify_archive(archive)
+
+
+@pytest.mark.parametrize("how", ["truncated", "flipped"])
+def test_cli_reports_a_broken_archive_in_german_without_traceback(vm, tmp_path, capsys, how):
+    broken_archive(vm, how)
+    assert main(["verify", "--out", str(vm.out)]) == 1
+    out = capsys.readouterr()
+    assert "FEHLER entpacken nicht möglich" in out.out
+    assert "Traceback" not in out.out + out.err
+
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    assert main(["restore", "--out", str(vm.out), "--volume", "app-noten-data", "--dest", str(dest)]) == 1
+    out = capsys.readouterr()
+    assert "app-noten-data: entpacken nicht möglich" in out.err
+    assert "Traceback" not in out.out + out.err
 
 
 def test_ak1_retention_deletes_old_runs_but_keeps_the_last_backup_of_each_volume(vm):
