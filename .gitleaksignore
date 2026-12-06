@@ -1,0 +1,9 @@
+# Ausnahmen für den Secret-Scan (Gitleaks, .github/workflows/pruefung.yml). Gitleaks liest diese Datei selbst.
+# Je Zeile ein Fingerprint aus dem Log des Scans: <commit>:<datei>:<regel>:<zeile>. Er gilt nur für genau diesen Fund;
+# taucht derselbe Text in einem anderen Commit oder einer anderen Zeile auf, meldet Gitleaks ihn wieder.
+# Nur eintragen, was sicher kein echtes Geheimnis ist, und den Grund darüber schreiben.
+
+# tests/test_backup.py, test_ak4_check_secrets_counts_hits_without_printing_them (HKA-85): absichtlich ein
+# Fake-Schlüssel ("key=MIIEvQ…") in einem Test-Volume, damit die Prüfung "check-secrets" der Datensicherung einen
+# Treffer findet. Kein echtes Geheimnis.
+f253b26f3e86a96c846c08b0c089cea667777829:tests/test_backup.py:generic-api-key:210

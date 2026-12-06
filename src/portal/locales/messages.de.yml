@@ -13,6 +13,7 @@ nav.unavailable: nicht verfügbar
 nav.platform: Plattform
 nav.status: Betriebsstatus
 nav.admin: Verwaltung
+nav.audit: Änderungsprotokoll
 
 header.logout: Abmelden
 header.signed_in_as: Angemeldet als
@@ -285,6 +286,33 @@ admin.maintainers.seen: zuletzt {date}
 admin.maintainers.manual: Oder Subject eingeben
 admin.maintainers.manual_hint: Für Personen, die noch nicht in der Liste stehen. Das Subject steht im Anmeldesystem.
 admin.maintainers.submit: Als Maintainer hinzufügen
+admin.audit_link: "Änderungsprotokoll: wer hat wann eine Anwendung, Rolle oder Freigabe geändert"
+
+audit.title: Änderungsprotokoll
+audit.intro: Hier steht jede Änderung, die auf der Verwaltungsseite gemacht wurde, mit Zeitpunkt, Person sowie altem und neuem Wert. Die Einträge lassen sich nicht ändern oder löschen.
+audit.back: Zurück zur Verwaltung
+audit.disabled: Das Änderungsprotokoll ist hier nicht eingerichtet (registry.audit_db). Änderungen stehen nur im Log des Portals.
+audit.empty: Es gibt noch keine Änderungen.
+audit.no_older: Es gibt keine älteren Einträge.
+audit.caption: Änderungen auf der Verwaltungsseite, neueste zuerst
+audit.col.time: Zeitpunkt
+audit.col.person: Geändert von
+audit.col.action: Änderung
+audit.col.object: Objekt
+audit.col.old: Vorher
+audit.col.new: Nachher
+audit.action.app_remove: Anwendung entfernt
+audit.action.app_roles: Rollen der Anwendung geändert
+audit.action.grant_set: Zusätzliche Rollen gesetzt
+audit.action.grant_delete: Zusätzliche Rollen gelöscht
+audit.action.maintainer_add: Als Maintainer freigegeben
+audit.action.maintainer_remove: Freigabe als Maintainer entfernt
+audit.kind.app: "Anwendung:"
+audit.kind.person: "Person:"
+audit.value.none: –
+audit.value.empty: keine Rolle
+audit.older: Ältere Einträge
+audit.newest: Zu den neuesten Einträgen
 
 connections.title: Meine Verbindungen
 connections.intro: Für einige Systeme braucht das Portal einmal Ihr Passwort, damit Anwendungen dort für Sie lesen können. Das Passwort wird verschlüsselt und nur für diese Sitzung gespeichert.

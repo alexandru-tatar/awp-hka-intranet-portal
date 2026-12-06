@@ -10,7 +10,7 @@ Die Oberfläche ist serverseitig gerendertes HTML (Jinja2) ohne JavaScript-Frame
 |---|---|
 | `base.html` | Rahmen: „Zum Inhalt springen", Entwicklungsbanner (nur `env: dev`), Kopf, Menü (nur angemeldet), Hauptbereich, Fußzeile |
 | `partials/` | `header.html`, `footer.html`, `nav.html` (Menübaum; auch Body von `GET /nav`) |
-| `pages/` | `home`, `status`, `connections`, `logout`, `error`, `dev_login`, `dev_app` |
+| `pages/` | `home`, `status`, `status_app`, `admin`, `audit` (Änderungsprotokoll, HKA-141), `connections`, `logout`, `error`, `dev_login`, `dev_app` |
 | `macros/` | Wiederverwendbare Muster: `fields.html`, `dialog.html`, `table.html` |
 
 Seiten erben von `base.html` und füllen `{% block content %}`. Gerendert wird immer über `Views.page(...)` (`web/views.py`); das

@@ -14,6 +14,7 @@
 {% block content %}
 <h1>{{ t('admin.title') }}</h1>
 <p class="lead">{{ t('admin.intro') }}</p>
+<p><a href="/_portal/admin/protokoll">{{ t('admin.audit_link') }}</a></p>
 
 {% if notice %}<div class="notice" role="status"><p>{{ t('admin.notice.' ~ notice) }}</p></div>{% endif %}
 {% if error %}{{ error_summary(t('admin.error.title'), [('maintainer-sub' if error.startswith('maintainer') else 'apps-heading', t('admin.error.' ~ error))]) }}{% endif %}
