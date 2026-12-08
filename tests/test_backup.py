@@ -292,6 +292,78 @@ def test_cli_run_verify_restore_list(vm, tmp_path, capsys):
     assert "app-noten-data.tar.gz" in capsys.readouterr().out
 
 
+def big_volume(vm, *, big_bytes: int = 3_000_000) -> None:
+    """Volume mit kleiner Datenbank und einer großen, nicht packbaren Datei (steht für „Archiv größer als /tmp“)."""
+    volume = vm.volume("app-gross-data")
+    make_db(volume / "app.db").close()
+    (volume / "dateien").mkdir()
+    (volume / "dateien" / "gross.bin").write_bytes(random.Random(11).randbytes(big_bytes))
+
+
+def test_verify_extracts_only_the_databases_and_reads_everything_else(vm, monkeypatch):
+    """HKA-155 AK1: große Dateien im Archiv füllen /tmp nicht; nur die Datenbank wird entpackt."""
+    big_volume(vm)
+    vm.run()
+    archive = latest_archive(vm.out, "app-gross-data")
+    extracted: list[str] = []
+    original = tarfile.TarFile.extract
+
+    def recording_extract(self, member, *args, **kwargs):
+        extracted.append(getattr(member, "name", member))
+        return original(self, member, *args, **kwargs)
+
+    def forbidden(*_args, **_kwargs):
+        raise AssertionError("extractall darf bei verify nicht laufen")
+
+    monkeypatch.setattr(tarfile.TarFile, "extract", recording_extract)
+    monkeypatch.setattr(tarfile.TarFile, "extractall", forbidden)
+
+    assert verify_archive(archive) == {"app.db": "ok"}
+    assert extracted == ["app.db"]
+
+
+def test_verify_reads_the_whole_stream_so_a_flipped_byte_in_a_big_file_is_found(vm, tmp_path):
+    """Die Datei wird nicht entpackt, aber gelesen: ein kaputter Strom fällt trotzdem auf."""
+    archive = broken_archive(vm, "flipped")
+    with pytest.raises(BackupError, match="entpacken nicht möglich"):
+        verify_archive(archive, work_dir=tmp_path)
+
+
+def test_verify_says_so_when_one_database_does_not_fit(vm, tmp_path):
+    """HKA-155 AK2: eine einzelne Datenbank, die nicht passt: „zu groß zum Prüfen“ statt „No space left“."""
+    big_volume(vm)
+    vm.run()
+    archive = latest_archive(vm.out, "app-gross-data")
+    size = (vm.volume("app-gross-data") / "app.db").stat().st_size
+    with pytest.raises(BackupError, match="zu groß zum Prüfen") as caught:
+        verify_archive(archive, work_dir=tmp_path, max_database_bytes=size - 1)
+    assert "No space left" not in str(caught.value)
+    assert verify_archive(archive, work_dir=tmp_path, max_database_bytes=size + 1) == {"app.db": "ok"}
+
+
+def test_verify_turns_a_full_disk_into_the_same_message(vm, tmp_path, monkeypatch):
+    """Ist der Platz zwischen Prüfung und Entpacken weg, kommt trotzdem die verständliche Meldung."""
+    big_volume(vm)
+    vm.run()
+    archive = latest_archive(vm.out, "app-gross-data")
+
+    def disk_full(self, *_args, **_kwargs):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(tarfile.TarFile, "extract", disk_full)
+    with pytest.raises(BackupError, match="zu groß zum Prüfen"):
+        verify_archive(archive, work_dir=tmp_path)
+
+
+def test_verify_checks_each_database_of_a_volume_one_by_one(vm, tmp_path):
+    volume = vm.volume("app-zwei-data")
+    make_db(volume / "app.db", rows=5).close()
+    make_db(volume / "unter" / "zweite.db", rows=2, wal=False).close()
+    vm.run()
+    assert verify_archive(latest_archive(vm.out, "app-zwei-data"), work_dir=tmp_path) == {
+        "app.db": "ok", "unter/zweite.db": "ok"}
+
+
 def test_broken_status_file_reads_as_empty(tmp_path):
     path = tmp_path / "status.json"
     for content in ("kaputt", "[]", '{"version": 99}', '{"version": 1, "volumes": {"../x": {"slug": "x"}}}'):
