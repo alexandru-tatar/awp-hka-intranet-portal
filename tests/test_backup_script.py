@@ -90,10 +90,34 @@ def test_backup_container_is_locked_down(box):
     for flag in ("--rm", "--read-only", "--cap-drop", "no-new-privileges"):
         assert flag in call
     assert call[call.index("--network") + 1] == "none"
+    # HKA-152: beim Sichern genau eine Capability mehr (SQLite legt -shm im Ordner der App an), keine weitere.
     caps = [call[i + 1] for i, a in enumerate(call) if a == "--cap-add"]
-    assert caps == ["DAC_READ_SEARCH", "CHOWN"]
+    assert caps == ["DAC_READ_SEARCH", "CHOWN", "DAC_OVERRIDE"]
     assert "--privileged" not in call and "-p" not in call
     assert call[call.index("--entrypoint") + 1] == "python" and "portal.backup" in call
+
+
+@pytest.mark.parametrize("command", [["verify"], ["list"], ["check-secrets"]])
+def test_read_only_commands_do_not_get_the_extra_capability(box, command):
+    """HKA-152: DAC_OVERRIDE nur beim Sichern; verify, list und check-secrets bleiben bei den beiden Grund-Capabilities."""
+    assert box.run(*command).returncode == 0
+    [call] = box.calls()
+    assert [call[i + 1] for i, a in enumerate(call) if a == "--cap-add"] == ["DAC_READ_SEARCH", "CHOWN"]
+
+
+@pytest.mark.parametrize("command", [["run"], ["now"], ["now", "noten"]])
+def test_every_way_to_back_up_has_the_same_capabilities(box, command):
+    box.run(*command)
+    [call] = box.calls()
+    assert [call[i + 1] for i, a in enumerate(call) if a == "--cap-add"] == ["DAC_READ_SEARCH", "CHOWN", "DAC_OVERRIDE"]
+    assert "--network" in call and call[call.index("--network") + 1] == "none"
+
+
+def test_restore_keeps_its_own_two_extra_capabilities(box):
+    assert box.run("restore", "noten", "--yes").returncode == 0
+    restores = [c for c in box.calls() if c[0] == "run"]
+    assert restores and all([c[i + 1] for i, a in enumerate(c) if a == "--cap-add"]
+                            == ["DAC_READ_SEARCH", "CHOWN", "DAC_OVERRIDE", "FOWNER"] for c in restores)
 
 
 def test_now_with_slug_backs_up_only_that_app(box):
