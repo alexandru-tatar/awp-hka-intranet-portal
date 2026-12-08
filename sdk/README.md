@@ -259,4 +259,4 @@ In einer App holt `make sdk-update SDK_DIST=<Portal-Repository>/sdk/dist/<sprach
 
 Eine Version für beide Sprachen, in `python/platform_sdk/VERSION`, `javascript/platform_sdk/VERSION` und
 `javascript/package.json`. Jede Änderung unter `platform_sdk/` braucht eine neue Version und `make sdk-release`.
-Aktuell: `1.4.0-dev` (neu: Statusseite `<base>/status`, HKA-71).
+Aktuell: `1.4.0-dev` (neu: Statusseite `<base>/status`, HKA-71; ein HTTP-Client je Prozess statt je Aufruf, HKA-162).
