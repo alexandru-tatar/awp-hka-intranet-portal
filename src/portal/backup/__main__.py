@@ -8,7 +8,8 @@ Aufgerufen von ``hka-app-backup`` auf der VM (extras/compose/vm/backup/), nie di
 - ``check-secrets``: zählen, ob ein Archiv Inhalte aus dem Secrets-Ordner enthält (AK4); gibt nie Inhalte aus
 - ``list``: Läufe mit Archiven und Größen
 
-Rückgabe: 0 bei Erfolg, 1 bei einem Fehler in der Sache, 2 bei falschem Aufruf.
+Rückgabe: 0 bei Erfolg, 1 bei einem Fehler in der Sache, 2 bei falschem Aufruf, 3 wenn ``restore`` nach dem Löschen
+scheitert (das Volume ist dann unvollständig, die App darf nicht starten, HKA-154).
 """
 
 from __future__ import annotations
@@ -18,8 +19,10 @@ import json
 import sys
 from pathlib import Path
 
-from .engine import BackupError, latest_archive, read_archive_info, restore_volume, run_backup, run_dirs, \
-    scan_for_secrets, secret_patterns, summarize, verify_archive
+from .engine import BackupError, RestoreIncompleteError, latest_archive, read_archive_info, restore_volume, \
+    run_backup, run_dirs, scan_for_secrets, secret_patterns, summarize, verify_archive
+
+EXIT_RESTORE_INCOMPLETE = 3
 from .status import slug_of_volume
 
 
@@ -51,6 +54,9 @@ def _cmd_restore(args: argparse.Namespace) -> int:
         return 1
     try:
         results = restore_volume(archive, args.dest)
+    except RestoreIncompleteError as exc:
+        print(f"{args.volume}: {exc}", file=sys.stderr)
+        return EXIT_RESTORE_INCOMPLETE
     except BackupError as exc:
         print(f"{args.volume}: {exc}", file=sys.stderr)
         return 1
