@@ -79,6 +79,30 @@ def test_ak3_sqlite_is_copied_consistently_while_the_app_writes(vm):
     assert verify_archive(archive) == {"app.db": "ok"}
 
 
+def test_idle_wal_database_is_backed_up_and_the_app_can_write_afterwards(vm):
+    """HKA-152 AK1, AK2: keine offene Verbindung, WAL-Datenbank: Sicherung gelingt, -wal/-shm gehören dem Besitzer der DB.
+
+    Dass der Sicherungs-Container dafür ``DAC_OVERRIDE`` braucht (Ordner der App für root ohne Capability nicht
+    beschreibbar), prüft ``test_backup_script.py`` und die Probe mit Docker; als Nicht-root ist es hier nicht nachstellbar.
+    """
+    from portal.backup.engine import read_archive_info
+    volume = vm.volume("app-noten-data")
+    make_db(volume / "app.db", rows=5).close()
+    assert not (volume / "app.db-wal").exists()
+
+    result = vm.run()
+
+    assert result.ok
+    assert read_archive_info(latest_archive(vm.out, "app-noten-data")).integrity == {"app.db": "ok"}
+    owner = (volume / "app.db").stat()
+    for suffix in ("-wal", "-shm"):
+        side = volume / f"app.db{suffix}"
+        if side.exists():
+            assert (side.stat().st_uid, side.stat().st_gid) == (owner.st_uid, owner.st_gid)
+    with sqlite3.connect(volume / "app.db") as conn:
+        conn.execute("INSERT INTO note (text) VALUES ('danach')")
+
+
 def test_ak2_ak3_restore_brings_back_the_data_and_passes_integrity_check(vm, tmp_path):
     make_db(vm.volume("app-noten-data") / "app.db", rows=7).close()
     vm.run()
