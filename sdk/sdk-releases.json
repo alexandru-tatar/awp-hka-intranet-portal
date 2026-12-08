@@ -86,5 +86,13 @@
       1
     ],
     "released": "2026-11-30"
+  },
+  "1.5.0-dev": {
+    "python": "sha256:e58e34cc295e8b3b54228fdcae08245ebcf944429cc040ccc31a32339f2d6575",
+    "javascript": "sha256:c2e6648039735623696779d10eade1a91f2a175b58493230120c2486223bf97c",
+    "assertion_versions": [
+      1
+    ],
+    "released": "2026-12-08"
   }
 }
