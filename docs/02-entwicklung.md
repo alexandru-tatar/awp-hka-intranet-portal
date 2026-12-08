@@ -130,6 +130,11 @@ make docker DOCKERFILE=Dockerfile.trixie PLATFORM=linux/arm64   # ohne dhi.io-Lo
 docker run --rm --publish 8000:8000 hka/portal:test-20261130-1430
 ```
 
+**Pipeline (HKA-57):** `.github/workflows/images.yml` baut `portal` (`Dockerfile`) für `linux/amd64`. Bei einem Pull
+Request wird nur gebaut. Nach einem Merge auf `main` liegt das Image in `ghcr.io/alexandru-tatar/portal:<commit-sha>`;
+der Digest steht in der Zusammenfassung des Laufs. Für dhi.io braucht das Repository die Secrets `DHI_USERNAME` und
+`DHI_TOKEN`. Keycloak und Redis gehören zum Security-Gateway (`awp-hka-security-gateway`).
+
 ## Neue App anlegen
 
 `tools/neue-app.sh <slug> js|python` legt aus einem Golden Master ein fertig eingerichtetes App-Repository an
