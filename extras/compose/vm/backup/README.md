@@ -26,7 +26,10 @@ Portal-Registry und `hka-adapter-data` (Ticket: nicht im Umfang; gespeicherte bw
 - **Portal ohne Docker:** Das Portal liest nur `status.json` und legt für „Jetzt sichern“ eine leere Datei
   `requests/<slug>` an (`_all` für alle Apps). `hka-app-backup-request.path` startet dann
   `hka-app-backup requests`. Das Skript prüft den Namen noch einmal und liest den Inhalt der Datei nicht.
-- Besitzer und Rechte der Dateien bleiben im Archiv erhalten. Nach dem Wiederherstellen kann die App wieder schreiben.
+- Besitzer und Rechte der Dateien bleiben im Archiv erhalten. Den Wurzelordner `/data` selbst enthält das Archiv nicht;
+  sein Besitzer und seine Rechte stehen seit HKA-156 in der `<volume>.json` neben dem Archiv, und `restore` setzt sie
+  wieder. So kann die App auch in einem **neu angelegten** Volume schreiben. In einem vorhandenen Volume bleibt der
+  Besitzer ohnehin. Archive von vor HKA-156 haben diese Angabe nicht (siehe „Volume ganz verloren“).
 
 ## Einrichten (einmalig, als sadmin)
 
@@ -97,6 +100,26 @@ das Skript die App wieder.
 
 Wiederherstellen gibt es bewusst **nicht** im Portal: Es überschreibt Daten und gehört auf die Kommandozeile mit
 Bestätigung.
+
+## Volume ganz verloren
+
+`restore` legt weder das Volume noch den Container der App an und meldet sonst „kein Volume gefunden“. Reihenfolge:
+
+```bash
+sudo docker volume create app-noten-data                 # Name wie vorher; bei Volumes mit eigener compose.yml: app-<slug>_<name>
+sudo hka-app-backup restore noten                        # fragt nach dem Namen der App
+# danach den Container der App neu anlegen (tools/deploy.sh der App bzw. ihre compose.yml)
+```
+
+`restore` setzt Besitzer und Rechte von `/data` aus der `.json`, die App kann danach schreiben. Bei einem **alten Archiv**
+(ohne `root_uid` in der `.json`) gehört `/data` nach dem Zurückspielen in ein neues Volume `root`, und die App meldet
+„attempt to write a readonly database“. Zwei Wege: den Container der App **vor** `restore` anlegen (Docker übernimmt beim
+ersten Einhängen eines leeren Volumes den Besitzer des Ordners aus dem Image, `restore` überschreibt nur den Inhalt), oder
+nach `restore` den Besitzer von Hand setzen:
+
+```bash
+sudo docker run --rm -v app-noten-data:/data alpine chown 10001:10001 /data
+```
 
 ## Archive außerhalb der VM (offen)
 
