@@ -21,6 +21,9 @@ Portal-Registry und `hka-adapter-data` (Ticket: nicht im Umfang; gespeicherte bw
 - **SQLite konsistent (AK3):** Datenbanken werden mit der Online-Backup-API von SQLite kopiert, nicht als Datei. Die
   Kopie ist auch vollständig, wenn die App gerade schreibt (WAL-Modus). Danach muss jede Kopie `PRAGMA integrity_check`
   bestehen, sonst gilt die Sicherung des Volumes als fehlgeschlagen und es entsteht kein Archiv.
+- **`verify` auch für große Archive (HKA-155):** Es entpackt immer nur eine Datenbank auf einmal nach `/tmp` (tmpfs mit
+  512 MiB, zählt zum Speicherlimit), prüft sie und löscht sie wieder. Alle anderen Dateien werden nur gelesen. Das Archiv
+  darf also größer als 512 MiB sein; passt eine einzelne Datenbank nicht, steht „zu groß zum Prüfen“ da.
 - **Keine Secrets (AK4):** Eingehängt werden nur die App-Volumes, nie `/srv/portal/gateway/secrets`.
   `hka-app-backup check-secrets` prüft das nach und gibt nur Trefferzahlen aus, nie Inhalte.
 - **Portal ohne Docker:** Das Portal liest nur `status.json` und legt für „Jetzt sichern“ eine leere Datei

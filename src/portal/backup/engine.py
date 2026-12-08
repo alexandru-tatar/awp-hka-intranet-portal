@@ -14,6 +14,7 @@ ist unter ``<src>/<volume>`` eingehängt, der Backup-Ordner unter ``<out>``.
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -308,18 +309,54 @@ def restore_volume(archive: Path, dest: Path) -> dict[str, str]:
     return {rel: integrity_check(dest / rel) for rel in info.databases}
 
 
-def verify_archive(archive: Path) -> dict[str, str]:
-    """Ein Archiv probeweise entpacken und jede Datenbank prüfen, ohne etwas zu ändern (AK3).
+def verify_archive(archive: Path, *, work_dir: Path | str | None = None,
+                   max_database_bytes: int | None = None) -> dict[str, str]:
+    """Ein Archiv probeweise lesen und jede Datenbank prüfen, ohne etwas zu ändern (AK3).
+
+    Entpackt wird immer nur **eine** Datenbank auf einmal (Pfade aus ``info.databases``); sie wird geprüft und gleich
+    wieder gelöscht. Alle anderen Einträge werden nur gelesen, ebenso der Rest des gzip-Stroms, damit gzip seine
+    Prüfsumme am Ende prüft (HKA-155). Das Archiv darf also viel größer sein als der freie Platz im Container
+    (``/tmp`` ist ein tmpfs mit 512 MiB, das zum Speicherlimit zählt).
 
     :param archive: Archiv
+    :param work_dir: Ordner für die entpackte Datenbank; ``None`` ist ``/tmp``
+    :param max_database_bytes: größte Datenbank, die entpackt wird; ``None`` ist der freie Platz in ``work_dir``
+        abzüglich 1 MiB für SQLite-Hilfsdateien (Parameter vor allem für Tests)
     :return: Ergebnis von ``PRAGMA integrity_check`` je Datenbank
     :rtype: dict[str, str]
-    :raises BackupError: Falls die Prüfsumme nicht passt oder das Archiv kaputt ist
+    :raises BackupError: Falls die Prüfsumme nicht passt, das Archiv kaputt ist oder eine einzelne Datenbank nicht in
+        den freien Platz passt („zu groß zum Prüfen“)
     """
     info = check_archive(archive)
-    with tempfile.TemporaryDirectory(prefix="verify-") as tmp:
-        _extract(archive, tmp, tar_filter="data")
-        return {rel: integrity_check(Path(tmp) / rel) for rel in info.databases}
+    databases = set(info.databases)
+    results: dict[str, str] = {}
+    with tempfile.TemporaryDirectory(prefix="verify-", dir=work_dir) as tmp:
+        try:
+            with tarfile.open(archive, "r:gz") as tar:
+                for member in tar:
+                    if member.name in databases and member.isfile():
+                        limit = max_database_bytes if max_database_bytes is not None \
+                            else shutil.disk_usage(tmp).free - (1 << 20)
+                        if member.size > limit:
+                            raise BackupError(f"{member.name}: zu groß zum Prüfen ({member.size} Byte, "
+                                              f"Platz für höchstens {max(limit, 0)} Byte)")
+                        scratch = Path(tmp) / str(len(results))
+                        tar.extract(member, scratch, filter="data")
+                        results[member.name] = integrity_check(scratch / member.name)
+                        shutil.rmtree(scratch)
+                    elif member.isfile():
+                        handle = tar.extractfile(member)
+                        while handle is not None and handle.read(1 << 20):
+                            pass
+                while tar.fileobj.read(1 << 20):    # Rest des gzip-Stroms: prüft Länge und Prüfsumme am Ende
+                    pass
+        except OSError as exc:
+            if exc.errno == errno.ENOSPC:
+                raise BackupError(f"zu groß zum Prüfen: kein Platz in {work_dir or '/tmp'} ({exc.strerror})") from exc
+            raise BackupError(f"entpacken nicht möglich: {exc}") from exc
+        except READ_ERRORS as exc:
+            raise BackupError(f"entpacken nicht möglich: {exc}") from exc
+    return {rel: results.get(rel, "error: nicht im Archiv") for rel in info.databases}
 
 
 def secret_patterns(secrets_dir: Path) -> list[bytes]:
