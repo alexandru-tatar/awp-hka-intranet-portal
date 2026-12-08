@@ -222,6 +222,90 @@ def test_restore_exit_codes_differ_before_and_after_the_delete(vm, tmp_path, cap
     assert "unvollständig" not in capsys.readouterr().err
 
 
+def test_archive_description_records_owner_and_mode_of_the_root_folder(vm):
+    """HKA-156: der Wurzelordner steht nicht im Archiv, sein Besitzer und seine Rechte stehen in der ``.json``."""
+    volume = vm.volume("app-noten-data")
+    make_db(volume / "app.db").close()
+    os.chmod(volume, 0o750)
+    vm.run()
+    meta = json.loads(latest_archive(vm.out, "app-noten-data").with_name("app-noten-data.json").read_text("utf-8"))
+    assert (meta["root_uid"], meta["root_gid"], meta["root_mode"]) == (os.getuid(), os.getgid(), 0o750)
+
+
+def set_root_fields(vm, **fields):
+    meta = latest_archive(vm.out, "app-noten-data").with_name("app-noten-data.json")
+    info = json.loads(meta.read_text("utf-8"))
+    for key in ("root_uid", "root_gid", "root_mode"):
+        info.pop(key, None)
+    info.update(fields)
+    meta.write_text(json.dumps(info), encoding="utf-8")
+
+
+def spy_on_root(monkeypatch, dest: Path, *, chown_error: Exception | None = None) -> list[tuple]:
+    """``os.chown`` und ``os.chmod`` nur für den Wurzelordner ``dest`` abfangen (tarfile ruft beide für jeden Eintrag auf)."""
+    calls: list[tuple] = []
+    real_chown, real_chmod = os.chown, os.chmod
+
+    def chown(path, uid, gid, *args, **kwargs):
+        if Path(path) != dest:
+            return real_chown(path, uid, gid, *args, **kwargs)
+        calls.append(("chown", dest, uid, gid))
+        if chown_error is not None:
+            raise chown_error
+
+    def chmod(path, mode, *args, **kwargs):
+        if Path(path) != dest:
+            return real_chmod(path, mode, *args, **kwargs)
+        calls.append(("chmod", dest, mode))
+
+    monkeypatch.setattr(engine.os, "chown", chown)
+    monkeypatch.setattr(engine.os, "chmod", chmod)
+    return calls
+
+
+def test_restore_applies_owner_and_mode_to_the_root_folder(vm, tmp_path, monkeypatch):
+    """HKA-156 AK1: ein neues Volume gehört root; nach dem Zurückspielen gehört ``/data`` wieder der App (10001)."""
+    make_db(vm.volume("app-noten-data") / "app.db").close()
+    vm.run()
+    set_root_fields(vm, root_uid=10001, root_gid=10001, root_mode=0o755)
+    dest = tmp_path / "neu"
+    dest.mkdir()
+    calls = spy_on_root(monkeypatch, dest)
+
+    assert restore_volume(latest_archive(vm.out, "app-noten-data"), dest) == {"app.db": "ok"}
+
+    assert ("chown", dest, 10001, 10001) in calls and ("chmod", dest, 0o755) in calls
+
+
+def test_restore_of_an_old_archive_without_the_new_fields_works_as_before(vm, tmp_path, monkeypatch):
+    """HKA-156 AK2: ``.json`` von vor diesem Ticket (so liegen sie schon auf der VM): kein chown, kein chmod, kein Fehler."""
+    make_db(vm.volume("app-noten-data") / "app.db", rows=4).close()
+    vm.run()
+    set_root_fields(vm)
+    dest = tmp_path / "alt"
+    dest.mkdir()
+
+    calls = spy_on_root(monkeypatch, dest)
+
+    assert restore_volume(latest_archive(vm.out, "app-noten-data"), dest) == {"app.db": "ok"}
+    assert calls == []      # ohne Angaben in der .json bleibt der Ordner unverändert
+    with sqlite3.connect(dest / "app.db") as conn:
+        assert conn.execute("SELECT count(*) FROM note").fetchone()[0] == 4
+
+
+def test_failing_chown_is_reported_as_incomplete(vm, tmp_path, monkeypatch):
+    """Kann der Besitzer nicht gesetzt werden, kann die App evtl. nicht schreiben: Fehler, App bleibt gestoppt."""
+    make_db(vm.volume("app-noten-data") / "app.db").close()
+    vm.run()
+    set_root_fields(vm, root_uid=10001, root_gid=10001, root_mode=0o755)
+    dest = tmp_path / "neu"
+    dest.mkdir()
+
+    spy_on_root(monkeypatch, dest, chown_error=PermissionError(1, "Operation not permitted"))
+    with pytest.raises(RestoreIncompleteError, match="Operation not permitted"):
+        restore_volume(latest_archive(vm.out, "app-noten-data"), dest)
+
+
 def test_ak1_retention_deletes_old_runs_but_keeps_the_last_backup_of_each_volume(vm):
     (vm.volume("app-noten-data") / "a.txt").write_text("x")
     (vm.volume("app-alt-data") / "a.txt").write_text("x")
