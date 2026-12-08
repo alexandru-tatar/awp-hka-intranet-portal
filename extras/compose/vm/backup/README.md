@@ -88,6 +88,13 @@ Das Skript stoppt alle Container, die ein Volume der App benutzen (auch abgestü
 Volumes, spielt das Archiv zurück, prüft jede Datenbank mit `PRAGMA integrity_check` und startet die Container wieder.
 Danach im Portal unter `/_portal/status` prüfen, ob die App wieder „in Betrieb“ ist, und die Daten in der App ansehen.
 
+Das Archiv wird **vor** dem Löschen einmal ganz gelesen. Ist es kaputt (falsche Prüfsumme, `.json` fehlt oder ist kaputt,
+Archiv abgeschnitten), bleibt das Volume unverändert, das Skript meldet den Fehler (Exit 1) und startet die App wieder.
+Scheitert das Zurückspielen erst **nach** dem Löschen (zum Beispiel Platte voll), ist das Volume unvollständig: Die App
+bleibt gestoppt, das Skript sagt es, und der Weg ist ein älterer Lauf:
+`sudo hka-app-backup restore <slug> --run <älterer Lauf>` (Läufe mit `list`). Erst nach einem erfolgreichen Lauf startet
+das Skript die App wieder.
+
 Wiederherstellen gibt es bewusst **nicht** im Portal: Es überschreibt Daten und gehört auf die Kommandozeile mit
 Bestätigung.
 

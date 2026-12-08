@@ -14,8 +14,9 @@ import pytest
 
 from portal.backup import ALL, BackupRequests, read_backup_status, slug_of_volume
 from portal.backup.__main__ import main
-from portal.backup.engine import BackupError, latest_archive, prune, restore_volume, run_backup, run_dirs, \
-    verify_archive
+from portal.backup import engine
+from portal.backup.engine import BackupError, RestoreIncompleteError, latest_archive, prune, restore_volume, \
+    run_backup, run_dirs, verify_archive
 
 T0 = datetime(2026, 12, 1, 1, 30, tzinfo=timezone.utc)
 
@@ -173,6 +174,52 @@ def test_cli_reports_a_broken_archive_in_german_without_traceback(vm, tmp_path, 
     out = capsys.readouterr()
     assert "app-noten-data: entpacken nicht möglich" in out.err
     assert "Traceback" not in out.out + out.err
+
+
+@pytest.mark.parametrize("how", ["truncated", "flipped"])
+def test_restore_of_an_unreadable_archive_leaves_the_volume_untouched(vm, tmp_path, how):
+    """HKA-154 AK1: Prüfsumme passt, Archiv ist kaputt. Das Archiv wird vor dem Löschen gelesen, nichts geht verloren."""
+    archive = broken_archive(vm, how)
+    dest = tmp_path / "dest"
+    (dest / "dateien").mkdir(parents=True)
+    (dest / "app.db").write_text("alt")
+    (dest / "dateien" / "a.txt").write_text("noch da")
+
+    with pytest.raises(BackupError, match="entpacken nicht möglich") as caught:
+        restore_volume(archive, dest)
+
+    assert not isinstance(caught.value, RestoreIncompleteError)
+    assert (dest / "app.db").read_text() == "alt"
+    assert (dest / "dateien" / "a.txt").read_text() == "noch da"
+
+
+def test_failure_after_the_delete_is_reported_as_incomplete(vm, tmp_path, monkeypatch, capsys):
+    """HKA-154 AK2: Platte voll beim Entpacken. Eigene Fehlerart und eigener Exit-Code, damit die App gestoppt bleibt."""
+    make_db(vm.volume("app-noten-data") / "app.db").close()
+    vm.run()
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    (dest / "alt.txt").write_text("wird gelöscht")
+
+    def disk_full(*_args, **_kwargs):
+        raise BackupError("entpacken nicht möglich: [Errno 28] No space left on device")
+
+    monkeypatch.setattr(engine, "_extract", disk_full)
+    with pytest.raises(RestoreIncompleteError, match="unvollständig"):
+        restore_volume(latest_archive(vm.out, "app-noten-data"), dest)
+    assert not (dest / "alt.txt").exists()
+
+    assert main(["restore", "--out", str(vm.out), "--volume", "app-noten-data", "--dest", str(dest)]) == 3
+    assert "unvollständig" in capsys.readouterr().err
+
+
+def test_restore_exit_codes_differ_before_and_after_the_delete(vm, tmp_path, capsys):
+    """Fehler vor dem Löschen bleiben Exit 1 (das Skript startet die App), nur nach dem Löschen gilt Exit 3."""
+    broken_archive(vm, "truncated")
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    assert main(["restore", "--out", str(vm.out), "--volume", "app-noten-data", "--dest", str(dest)]) == 1
+    assert "unvollständig" not in capsys.readouterr().err
 
 
 def test_ak1_retention_deletes_old_runs_but_keeps_the_last_backup_of_each_volume(vm):

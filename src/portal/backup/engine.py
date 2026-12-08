@@ -41,6 +41,14 @@ class BackupError(Exception):
     """Ein Volume konnte nicht gesichert, geprüft oder wiederhergestellt werden."""
 
 
+class RestoreIncompleteError(BackupError):
+    """Ein Fehler beim Wiederherstellen nach dem Löschen: das Volume ist leer oder unvollständig (HKA-154).
+
+    Fehler davor (Prüfsumme, fehlende ``.json``, unlesbares Archiv) lassen das Volume unverändert und sind eine
+    gewöhnliche :class:`BackupError`.
+    """
+
+
 @dataclass
 class ArchiveInfo:
     """Inhalt eines Archivs, steht als ``<volume>.json`` daneben.
@@ -286,25 +294,58 @@ def _extract(archive: Path, dest: Path | str, *, tar_filter: str, numeric_owner:
         raise BackupError(f"entpacken nicht möglich: {exc}") from exc
 
 
+def _read_through(archive: Path, dest: Path) -> None:
+    """Ein Archiv einmal ganz lesen, ohne etwas zu schreiben (HKA-154).
+
+    Damit scheitert ein abgeschnittenes oder kaputtes Archiv, bevor ``restore_volume`` das Volume löscht. Gelesen
+    werden alle Einträge und danach der Rest des gzip-Stroms; so prüft gzip am Ende auch die eigene Prüfsumme. Jeder
+    Eintrag läuft durch denselben Filter wie beim Entpacken (``tar``), damit auch ein verbotener Pfad vor dem Löschen
+    auffällt. Es braucht keinen Platz im Container.
+
+    :param archive: Archiv ``<volume>.tar.gz``
+    :param dest: Ziel, für das der Filter Pfade prüft
+    :raises BackupError: Falls das Archiv nicht vollständig lesbar ist oder einen unzulässigen Eintrag enthält
+    """
+    try:
+        with tarfile.open(archive, "r:gz") as tar:
+            for member in tar:
+                tarfile.tar_filter(member, str(dest))
+                if member.isfile():
+                    handle = tar.extractfile(member)
+                    while handle is not None and handle.read(1 << 20):
+                        pass
+            while tar.fileobj.read(1 << 20):    # Rest des gzip-Stroms: prüft Länge und Prüfsumme am Ende
+                pass
+    except READ_ERRORS as exc:
+        raise BackupError(f"entpacken nicht möglich: {exc}") from exc
+
+
 def restore_volume(archive: Path, dest: Path) -> dict[str, str]:
     """Ein Archiv in ein (eingehängtes) Volume zurückspielen. Der bisherige Inhalt wird vorher gelöscht.
 
-    Die App muss gestoppt sein (``hka-app-backup restore`` stoppt sie).
+    Die App muss gestoppt sein (``hka-app-backup restore`` stoppt sie). Prüfsumme und Lesbarkeit des Archivs werden
+    **vor** dem Löschen geprüft (HKA-154); bis dahin bleibt das Volume unverändert.
 
     :param archive: Archiv
     :param dest: Eingehängtes Volume
     :return: Ergebnis von ``PRAGMA integrity_check`` je wiederhergestellter Datenbank
     :rtype: dict[str, str]
-    :raises BackupError: Falls die Prüfsumme nicht passt oder das Archiv nicht entpackt werden kann
+    :raises BackupError: Falls die Prüfsumme nicht passt oder das Archiv nicht lesbar ist; das Volume ist unverändert
+    :raises RestoreIncompleteError: Falls es nach dem Löschen scheitert (zum Beispiel Platte voll); das Volume ist
+        dann leer oder unvollständig
     """
     info = check_archive(archive)
-    for child in dest.iterdir():
-        if child.is_dir() and not child.is_symlink():
-            shutil.rmtree(child)
-        else:
-            child.unlink()
-    # "tar": keine absoluten Pfade, nichts außerhalb von dest, Besitzer bleiben (nur als root wirksam).
-    _extract(archive, dest, tar_filter="tar", numeric_owner=True)
+    _read_through(archive, dest)
+    try:
+        for child in dest.iterdir():
+            if child.is_dir() and not child.is_symlink():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
+        # "tar": keine absoluten Pfade, nichts außerhalb von dest, Besitzer bleiben (nur als root wirksam).
+        _extract(archive, dest, tar_filter="tar", numeric_owner=True)
+    except (BackupError, OSError) as exc:
+        raise RestoreIncompleteError(f"Volume unvollständig, der alte Inhalt ist schon gelöscht: {exc}") from exc
     return {rel: integrity_check(dest / rel) for rel in info.databases}
 
 
