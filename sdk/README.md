@@ -158,6 +158,28 @@ Fachsystem liefert nur seine Liste von Fällen, der Prüfteil ist für alle glei
 - Fakes in `testing` melden dieselben Typen wie der Adapter, als Konstante, nie als getippten Text.
 - Den Text für die Person schreibt die App (R-SCHN-3). `detail` ist für Logs.
 
+### Wartezeiten und Ausfall eines Fachsystems (HKA-172)
+
+Das SDK wartet auf den Adapter höchstens so lange, wiederholt nie selbst und meldet dann `backend-timeout` (504):
+
+| Aufruf | Python | JavaScript | Wartezeit |
+|---|---|---|---|
+| Lesen | `get` | `get` | 8 s (`READ_TIMEOUT_SECONDS` / `READ_TIMEOUT_MS`) |
+| Dateien und Aktionen | `send`, `put_bytes`, `get_bytes`, `open_stream` | `send`, `putBytes`, `getBytes`, `openStream` | 28 s (`FILE_TIMEOUT_SECONDS` / `FILE_TIMEOUT_MS`) |
+
+- Beim ZIP-Download (`open_stream`/`openStream`) gelten die 28 s bis zum Beginn der Antwort (Python: auch je
+  Lesevorgang); der Download selbst darf länger dauern. Vorher waren es 60 s.
+- Regel: **Adapter < SDK < Gateway**. Der Adapter gibt nach 6 s (Lesen) bzw. 25 s (Dateien) auf, das Gateway nach
+  30 s. So kommt der Fehler des Adapters mit derselben Vorgangsnummer bei der App an, und die App zeigt ihre eigene
+  Seite statt der Fehlerseite des Gateways.
+- Fällt ein Fachsystem aus, antwortet der Adapter ohne `type`: 503 nicht erreichbar, 504 Zeitüberschreitung, 502 nur
+  bei unbrauchbarer Antwort. Nach 5 technischen Fehlern in 30 s sperrt er das System 30 s lang und antwortet sofort
+  mit 503 und `Retry-After` (README des Adapters, „Ausfall eines Fachsystems“). Für die App sind das immer
+  technische Fehler: `backend-unavailable` (503, 502) oder `backend-timeout` (504).
+- Eine Seite, die mehrere Systeme nutzt, fängt den `AdapterError` je Aufruf ab und zeigt den Rest weiter, mit eigenem
+  Text und der Vorgangsnummer. Test mit dem Fake: `fake.fail = (503, transport.BACKEND_UNAVAILABLE)` und
+  `fake.fail = (504, transport.BACKEND_TIMEOUT)`.
+
 ### Standardbehandlung (Fallback)
 
 Fängt die App einen Fehler nicht selbst ab, antwortet das SDK mit seiner Fehlerseite (Browser: HTML, sonst
