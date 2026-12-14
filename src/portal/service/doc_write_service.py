@@ -13,6 +13,7 @@ from loguru import logger
 
 from ..docs import DocConflictError, DocNotFoundError, DocReadOnlyError, DocStore, sanitize_html
 from ..docs.store import PAGE_ATTRS
+from ..registry import AuditLog
 from .doc_dto import DocPageDTO
 from .exceptions import (
     ConflictError,
@@ -48,12 +49,15 @@ _SPACE: Final = re.compile(r"\s+")
 class DocWriteService:
     """Schreibender Zugriff auf die Dokumentation."""
 
-    def __init__(self, repo: DocStore, *, max_upload_bytes: int) -> None:
+    def __init__(self, repo: DocStore, *, max_upload_bytes: int, audit: AuditLog | None = None) -> None:
         """:param repo: Docs-Speicher
         :param max_upload_bytes: Größte erlaubte Datei beim Hochladen
+        :param audit: Änderungsprotokoll der Verwaltungsseite für Maintainer-Freigaben (HKA-141), ``None`` ohne
+            ``registry.audit_db``
         """
         self.repo = repo
         self.max_upload_bytes = max_upload_bytes
+        self._audit = audit
 
     def create(self, session: SessionDTO, *, title: str, group: str, html: str = "", level: str = "",
                note: str = "", after: str | None = None) -> DocPageDTO:
@@ -208,9 +212,14 @@ class DocWriteService:
         name = next((p.name for p in self.repo.people() if p.sub == sub), sub)
         logger.debug("sub={}", sub)
         try:
-            return self.repo.add_editor(sub, name, actor=admin.name).name
+            known = self.repo.is_editor(sub)
+            editor = self.repo.add_editor(sub, name, actor=admin.name)
         except DocReadOnlyError:
             raise DocsReadOnlyError from None
+        if not known and self._audit is not None:
+            self._audit.record(actor_sub=admin.sub, actor_name=admin.name, action="maintainer_add", object=sub,
+                               object_label=editor.name if editor.name != sub else None, old=None, new=["maintainer"])
+        return editor.name
 
     def remove_editor(self, admin: SessionDTO, sub: str) -> None:
         """Freigabe als Maintainer entfernen (Verwaltungsseite).
@@ -221,12 +230,16 @@ class DocWriteService:
         :raises DocsReadOnlyError: Ohne Speicherordner
         """
         logger.debug("sub={}", sub)
+        name = next((e.name for e in self.repo.editors() if e.sub == sub), None)
         try:
             self.repo.remove_editor(sub, actor=admin.name)
         except DocNotFoundError:
             raise NotFoundError(sub) from None
         except DocReadOnlyError:
             raise DocsReadOnlyError from None
+        if self._audit is not None:
+            self._audit.record(actor_sub=admin.sub, actor_name=admin.name, action="maintainer_remove", object=sub,
+                               object_label=name if name != sub else None, old=["maintainer"], new=None)
 
     def touch_person(self, session: SessionDTO) -> None:
         """Besuch einer Person merken, damit die Verwaltungsseite sie zur Auswahl anbietet.
