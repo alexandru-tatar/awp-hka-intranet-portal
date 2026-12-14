@@ -170,6 +170,29 @@ def atomic_write(path: Path, text: str) -> None:
         raise
 
 
+def parse_manifest(raw: bytes, validator: ManifestValidator, roles: tuple[str, ...]) -> dict:
+    """Das Manifest lesen und prüfen (Schema, reservierter Name, Rolle, Adapter).
+
+    :param raw: Inhalt der manifest.json
+    :param validator: Prüft das Manifest wie das Portal selbst
+    :param roles: Erlaubte Rollen, für die Meldung bei Fehlern
+    :return: Das Manifest
+    :rtype: dict
+    :raises Rejected: PF-104
+    """
+    if len(raw) > MAX_MANIFEST_BYTES:
+        raise _manifest_invalid(say("pf104.too_big"), [say("pf104.bytes", count=len(raw))])
+    try:
+        manifest = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise _manifest_invalid(say("pf104.not_json"), [str(exc)]) from exc
+    problems = validator.problems(manifest)
+    if problems:
+        fields = ", ".join(dict.fromkeys(problem.split(":", 1)[0] for problem in problems))
+        raise _manifest_invalid(say("pf104.rules", fields=fields), problems, roles=roles)
+    return manifest
+
+
 class Registrar:
     """Prüft Manifeste und legt sie im Manifest-Ordner ab."""
 
@@ -363,24 +386,14 @@ class Registrar:
         return next((path for path in sorted(self._dir.glob("*.json")) if self._slug_of(path) == slug), None)
 
     def _parse(self, raw: bytes) -> dict:
-        """Das Manifest lesen und prüfen (Schema, reservierter Name, Rolle, Adapter).
+        """Das Manifest lesen und prüfen (siehe :func:`parse_manifest`).
 
         :param raw: Inhalt der manifest.json
         :return: Das Manifest
         :rtype: dict
         :raises Rejected: PF-104
         """
-        if len(raw) > MAX_MANIFEST_BYTES:
-            raise _manifest_invalid(say("pf104.too_big"), [say("pf104.bytes", count=len(raw))])
-        try:
-            manifest = json.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise _manifest_invalid(say("pf104.not_json"), [str(exc)]) from exc
-        problems = self._validator.problems(manifest)
-        if problems:
-            fields = ", ".join(dict.fromkeys(problem.split(":", 1)[0] for problem in problems))
-            raise _manifest_invalid(say("pf104.rules", fields=fields), problems, roles=self._roles)
-        return manifest
+        return parse_manifest(raw, self._validator, self._roles)
 
     def _check_name(self, slug: str, owner: str, owners: dict[str, str], retired: dict[str, datetime]) -> None:
         """Prüfen, ob das Repository den Namen verwenden darf.

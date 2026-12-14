@@ -6,7 +6,7 @@ Stand atomar in eine JSON-Datei (``registry.status_file``), die der Befehl schre
 
 Die Datei wird geschrieben, wenn sich etwas geändert hat, sonst spätestens alle ``HEARTBEAT_SECONDS``. So zeigt
 ``written_at``, ob das Portal noch läuft. Abweichung von 03 §4 (``GET /registry/apps``): Datei statt Schnittstelle, wie
-die übrige einfache Stufe der Registry. Beim Wechsel auf SQLite entfällt die Datei.
+die übrige einfache Stufe der Registry. Auch mit der SQLite-Registry (HKA-74) bleibt der Status hier, nicht in der Datenbank.
 
 Format::
 

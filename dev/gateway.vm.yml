@@ -11,7 +11,8 @@ manifests_dir: /var/lib/portal/manifests
 schema_path: ../schemas/manifest.schema.json
 kit_dist: ../kit/dist
 role_vocabulary: [student, employee, professor, lecturer, platform-admin, maintainer, pilot-tester]
-adapter_scopes: [noten:read, mail:send, bwsync:read, bwsync:write, bwsync:delete, raumzeit:read]
+adapter_scopes: [noten:read, mail:send, bwsync:read, bwsync:write, bwsync:delete,
+                 exchange:mail-read, exchange:mail-send, exchange:calendar-read, raumzeit:read]
 session_cookie: portal_sid
 cookie_secure: true
 
@@ -37,6 +38,8 @@ grants_file: /var/lib/portal/registry/grants.yml
 registry:
   refresh_seconds: 5
   probe: true
+  # App-Daten in SQLite (HKA-74). owners.json und der Manifest-Ordner sind nur noch Quelle für "portal-deploy migrate".
+  db: /var/lib/portal/registry/registry.db
   owners_file: /var/lib/portal/registry/owners.json
   status_file: /var/lib/portal/status/status.json
   admin_write: true   # Verwaltungsseite /_portal/admin darf Apps entfernen, Rollen und Grants ändern (docs/07); braucht die :rw-Mounts

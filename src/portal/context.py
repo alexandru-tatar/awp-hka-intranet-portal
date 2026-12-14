@@ -19,7 +19,9 @@ from loguru import logger
 
 from .registry import AuditLog, ManifestDirectorySource, ManifestValidator, Prober, ProbeHistory, Registry, \
     StatusWriter
+from .registry.db import DbRegistrar, SqliteSource
 from .registry.registration import Registrar
+from .registry.sources import RegistrySource
 from .service import AdminService, AppService, AuditService, DocService, DocWriteService, MonitorService, SessionService, \
     SessionWriteService
 from .web.docs_page import DocsPage
@@ -100,11 +102,7 @@ def build_portal(
     dev_users = load_dev_users(cfg.dev_users_file) if cfg.auth_mode == "dev" else {}
     app_service = AppService(registry)
     grants = GrantStore(cfg.grants_file) if cfg.grants_file is not None else None
-    registrar = (
-        Registrar(cfg.manifests_dir, cfg.registry.owners_file,
-                  ManifestValidator(cfg.schema_path, cfg.role_vocabulary, cfg.adapter_scopes), cfg.role_vocabulary)
-        if cfg.registry.owners_file is not None else None
-    )
+    registrar = build_registrar(cfg)
     audit = _build_audit(cfg)
     admin_service = AdminService(registry, registrar, grants, cfg.role_vocabulary, writable=cfg.registry.admin_write,
                                  audit=audit)
@@ -157,6 +155,21 @@ def _build_history(cfg: Config) -> ProbeHistory | None:
         return None
 
 
+def build_registrar(cfg: Config) -> Registrar | DbRegistrar | None:
+    """Schreibzugriff auf die Registry: SQLite mit ``registry.db`` (HKA-74), sonst Manifest-Ordner mit ``owners_file``.
+
+    :param cfg: Konfiguration
+    :return: Registrar oder ``None`` ohne beides
+    :rtype: Registrar | DbRegistrar | None
+    """
+    validator = ManifestValidator(cfg.schema_path, cfg.role_vocabulary, cfg.adapter_scopes)
+    if cfg.registry.db is not None:
+        return DbRegistrar(cfg.registry.db, validator, cfg.role_vocabulary)
+    if cfg.registry.owners_file is not None:
+        return Registrar(cfg.manifests_dir, cfg.registry.owners_file, validator, cfg.role_vocabulary)
+    return None
+
+
 def _build_audit(cfg: Config) -> AuditLog | None:
     """Änderungsprotokoll öffnen. Klappt das nicht (Ordner fehlt, keine Rechte), läuft das Portal ohne Protokoll.
 
@@ -177,7 +190,7 @@ def _build_audit(cfg: Config) -> AuditLog | None:
 
 
 def _build_registry(cfg: Config) -> Registry:
-    """Registry mit Manifest-Ordner als Quelle bauen.
+    """Registry bauen: Quelle ist die SQLite-Datenbank (``registry.db``, HKA-74) oder der Manifest-Ordner.
 
     Mit ``registry.probe`` setzt der Prober den Status, die Registry behält ihn dann beim Neuladen.
 
@@ -186,5 +199,8 @@ def _build_registry(cfg: Config) -> Registry:
     :rtype: Registry
     """
     validator = ManifestValidator(cfg.schema_path, cfg.role_vocabulary, cfg.adapter_scopes)
-    source = ManifestDirectorySource(cfg.manifests_dir, validator, cfg.state_file, probe=cfg.registry.probe)
+    if cfg.registry.db is not None:
+        source: RegistrySource = SqliteSource(cfg.registry.db, validator, probe=cfg.registry.probe)
+    else:
+        source = ManifestDirectorySource(cfg.manifests_dir, validator, cfg.state_file, probe=cfg.registry.probe)
     return Registry(source, keep_status=cfg.registry.probe)
