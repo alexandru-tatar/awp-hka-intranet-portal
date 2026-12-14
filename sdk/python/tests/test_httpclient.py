@@ -9,7 +9,7 @@ from conftest import make_app, make_portal, make_token
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from platform_sdk import layout as layout_module
-from platform_sdk.adapters.transport import HttpTransport
+from platform_sdk.adapters.transport import CONNECT_TIMEOUT_SECONDS, FILE_TIMEOUT_SECONDS, HttpTransport
 from platform_sdk.context import current_assertion
 from platform_sdk.errors import AdapterError
 from platform_sdk.httpclient import SharedHttp
@@ -138,8 +138,11 @@ def test_adapter_calls_share_one_client_and_keep_their_own_time_limits(created):
     assert len(created) == 1 and not created[0].is_closed  # der Strom schließt nur seine Antwort, nicht den Client
     timeouts = {(m, p): t for m, p, t in seen}
     assert timeouts[("GET", "/v1/noten/me/grades")]["read"] == 8
-    assert timeouts[("DELETE", "/bwsync/x")]["read"] == 30 and timeouts[("PUT", "/bwsync/files/a")]["read"] == 30
-    assert timeouts[("GET", "/bwsync/zip")]["read"] == 60 and timeouts[("GET", "/bwsync/zip")]["connect"] == 5
+    # Werte aus HKA-172 (Adapter < SDK < Gateway), Grenzen prüft test_wartezeiten.py
+    assert timeouts[("DELETE", "/bwsync/x")]["read"] == FILE_TIMEOUT_SECONDS
+    assert timeouts[("PUT", "/bwsync/files/a")]["read"] == FILE_TIMEOUT_SECONDS
+    assert timeouts[("GET", "/bwsync/zip")]["read"] == FILE_TIMEOUT_SECONDS
+    assert timeouts[("GET", "/bwsync/zip")]["connect"] == CONNECT_TIMEOUT_SECONDS
 
 
 def test_adapter_failures_do_not_open_more_clients(created):
