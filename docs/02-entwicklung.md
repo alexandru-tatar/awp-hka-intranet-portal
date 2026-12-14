@@ -132,6 +132,56 @@ docker run --rm --publish 8000:8000 hka/portal:test-20261130-1430
 
 ## Neue App anlegen
 
-`tools/neue-app.sh <slug> js|python` legt aus einem Golden Master ein fertig eingerichtetes App-Repository an
-(Zweige, Branchschutz, Team). Aufruf, Voraussetzungen und Prüfanleitung: `tools/README.md`. Die Tests laufen
-mit `make test` (`tests/test_neue_app.py`, mit einer Attrappe für `gh`).
+Das Portal legt neue Apps selbst im lokalen GitLab an (HKA-177, vorher GitHub in HKA-82). Zwei Eingänge, dieselbe Logik (`service/app_creation_service.py`):
+
+| Eingang | Adresse | Für wen |
+|---|---|---|
+| Portal-Seite „Neue App anlegen“ | `/_portal/neue-app`, Link „Neue App“ im Kopf | Fachkräfte mit der Rolle `app-creator` (und `platform-admin`) |
+| JSON-Schnittstelle | `POST /_portal/api/apps` mit `{"slug", "language", "gitlab_login"}` und dem Header `X-CSRF-Token` | Werkzeuge, die mit der Portal-Anmeldung arbeiten. Der Befehl in der Entwicklungsumgebung folgt (braucht eine Anmeldung ohne Browser im Security-Gateway) |
+
+Wer darf: nur Personen mit einer Rolle aus `app_creation.creator_roles` (Standard `app-creator`, `platform-admin`). Alle anderen
+bekommen 403. Die Rolle `app-creator` vergibt ein Admin auf der Verwaltungsseite als zusätzliche Rolle (Grants).
+
+**Ablauf.** Alles, was nur liest, kommt zuerst; vor dem ersten Schreiben ist noch nichts entstanden:
+
+1. Rolle, Slug (`^[a-z][a-z0-9-]{2,30}$`, nicht reserviert, nicht `meine-app` oder `andere-app`), Sprache und GitLab-Name prüfen.
+2. Golden Master gibt es, das Konto der Person ist im GitLab aktiv (mindestens einmal angemeldet und freigeschaltet), das Projekt
+   `<namespace>/app-<slug>` gibt es noch nicht.
+3. Slug in der Registry reservieren (`reserve` in `Registrar` bzw. `DbRegistrar`, Besitzer `<namespace>/app-<slug>`). Ein vergebener oder gesperrter Name wird abgelehnt (PF-202).
+4. Golden Master in die Gruppe forken, warten bis der Fork fertig ist, die Fork-Beziehung lösen, nur den Slug in `manifest.json`
+   ersetzen, Zweig `develop`, Topic `hka-app`, Person als Developer aufnehmen, zuletzt `main` schützen (niemand pusht direkt,
+   mergen dürfen nur Maintainer, kein Force-Push). Eine Pflicht-Freigabe für Merge Requests gibt es nur in GitLab Premium.
+
+Scheitert ein Schritt vor dem Anlegen, wird die Reservierung aufgehoben. Scheitert er danach, bleibt alles stehen und die Antwort
+nennt Schritt und Projekt (`created: true`); es wird nie automatisch gelöscht. Jede Anlage, Ablehnung und jeder Fehler steht
+mit Person, Zeit und App in `app_creation.audit_file` (JSON-Zeilen) und im Log.
+
+**Antworten der Schnittstelle** (immer JSON, kein Token, kein Schlüssel):
+
+| Status | Antwort | Bedeutung |
+|---|---|---|
+| 201 | `{"slug", "repo", "url"}` | angelegt |
+| 401 | `{"error": "login_required"}` | keine Anmeldung |
+| 403 | `{"error": "forbidden"}` oder `{"error": "csrf"}` | falsche Rolle bzw. falsches CSRF-Token |
+| 404 | `{"error": "disabled"}` | Abschnitt `app_creation` fehlt |
+| 409 | `{"error": "slug_taken"}` | Name oder Projekt vergeben, es wurde nichts angelegt |
+| 422 | `{"error": "invalid", "field", "reason"}` | ungültige Eingabe, auch unbekanntes oder nicht freigeschaltetes GitLab-Konto (`gitlab_login_unknown`) |
+| 502 | `{"error": "failed", "step", "created", "repo", "url"}` | ein Schritt ist gescheitert |
+
+**Einrichten** (einmal, durch das Plattform-Team). Ohne den Abschnitt ist die Funktion aus (Seite und Schnittstelle 404):
+
+1. Im GitLab (HKA-176) die Gruppen `apps` (App-Projekte) und `vorlagen` (Golden Master) anlegen und die beiden Golden Master
+   nach `vorlagen/` pushen (die VM kommt nicht an GitHub, also vom eigenen Rechner aus).
+2. Ein Dienstkonto `portal-bot` anlegen: Maintainer in `apps`, Reporter in `vorlagen`. Für das Konto ein Personal Access Token mit
+   Scope `api` erzeugen (Ablaufdatum notieren). Ein Group Access Token reicht nicht, weil es den Golden Master in der anderen
+   Gruppe nicht lesen darf.
+3. Token und das Zertifikat des GitLab (selbst signiert) als Docker-Secret auf den Server legen (`HKA_GITLAB_TOKEN_SOURCE`,
+   `HKA_GITLAB_CA_SOURCE`, `docs/05-compose.md`). Das Token gehört nie in dieses Repository, in eine Antwort oder in ein Log.
+4. In der Konfiguration den Abschnitt `app_creation` eintragen (Beispiel, auskommentiert, in `dev/gateway.dev.yml` und
+   `dev/gateway.vm.yml`); `registry.db` oder `registry.owners_file` muss gesetzt sein.
+
+**Nachweis für AK1** (nur mit echtem GitLab): als Person mit der Rolle `app-creator` die Seite benutzen und den Link des Projekts in
+Jira festhalten. Erwartet: Projekt mit `main`, `develop` und geschütztem `main`, die Person als Developer, Zeile im Protokoll.
+
+Die Tests (`tests/test_app_creation.py`) laufen mit `make test` gegen ein erfundenes GitLab (`tests/fakes/fake_gitlab.py`, `httpx.MockTransport`),
+ohne echten Aufruf. `tools/neue-app.sh` ist veraltet (`tools/README.md`), seine Tests laufen weiter (`tests/test_neue_app.py`).

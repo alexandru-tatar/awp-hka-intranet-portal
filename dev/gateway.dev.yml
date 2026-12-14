@@ -8,7 +8,7 @@ dev_users_file: users.yml
 schema_path: ../schemas/manifest.schema.json
 kit_dist: ../kit/dist
 session_cookie: portal_sid
-role_vocabulary: [student, employee, professor, lecturer, platform-admin, maintainer, pilot-tester]   # = roles.yml + grants.yml (02 §8)
+role_vocabulary: [student, employee, professor, lecturer, platform-admin, maintainer, pilot-tester, app-creator]   # = roles.yml + grants.yml (02 §8)
 adapter_scopes: [noten:read, mail:send, raumzeit:read]                                       # later: x-required-scope from adapter OpenAPI (05)
 # Logging (core/log.py): Konsole immer, Logdatei optional. Level je Logger überschreiben die Mindestlevel.
 logging:
@@ -41,3 +41,15 @@ docs:
   read_roles: all
   edit_roles: [maintainer]
   max_upload_mb: 10
+
+# Neue Apps im lokalen GitLab anlegen (HKA-177, Seite /_portal/neue-app, Schnittstelle /_portal/api/apps).
+# Ohne diesen Abschnitt ist die Funktion aus. Braucht registry.db oder registry.owners_file. Das Token des Dienstkontos
+# liegt nur als Datei auf dem Server (Docker-Secret), nie im Repository.
+# app_creation:
+#   gitlab_url: https://iwi-hean-06.hs-karlsruhe.de
+#   token_file: /run/secrets/gitlab_token
+#   ca_file: /etc/portal/gitlab-ca.pem         # selbst signiertes Zertifikat des GitLab
+#   namespace: apps                            # Gruppe der App-Projekte (oberste Ebene)
+#   templates: { python: vorlagen/awp-hka-gold-python, js: vorlagen/awp-hka-gold-js }
+#   visibility: private
+#   audit_file: app-creation.jsonl             # wer, wann, welche App

@@ -35,8 +35,8 @@ from loguru import logger
 from .cli_texts import day, say
 from .models import AppView, format_time
 from .registration import (
-    LOCK_TIMEOUT_SECONDS, SLUG_COOLDOWN_DAYS, Entry, InvalidRoles, NotRegistered, Rejected, RegistryError, _name_taken,
-    parse_manifest,
+    LOCK_TIMEOUT_SECONDS, OWNER_RE, SLUG_COOLDOWN_DAYS, SLUG_RE, Entry, InvalidRoles, NotRegistered, Rejected,
+    RegistryError, _name_taken, parse_manifest,
 )
 from .validation import ManifestInvalid, ManifestValidator
 
@@ -75,6 +75,20 @@ MIGRATIONS: Final[tuple[tuple[str, ...], ...]] = (
         """
         CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit
           BEGIN SELECT RAISE(ABORT, 'audit is append-only'); END
+        """,
+    ),
+    (
+        # HKA-177: Das Portal reserviert den Namen, bevor es das Projekt im GitLab anlegt. Die Reservierung bindet den
+        # Namen an das Projekt, ohne ein Manifest; die erste Registrierung desselben Projekts löst sie ab.
+        """
+        CREATE TABLE reservations (
+          slug        TEXT PRIMARY KEY
+                        CHECK (length(slug) BETWEEN 3 AND 31
+                               AND slug GLOB '[a-z]*'
+                               AND NOT slug GLOB '*[^a-z0-9-]*'),
+          owner_repo  TEXT NOT NULL,
+          reserved_at TEXT NOT NULL
+        )
         """,
     ),
 )
@@ -205,6 +219,7 @@ class DbRegistrar:
         manifest = parse_manifest(raw, self._validator, self._roles)
         with self._read() as conn:
             self._check_name(manifest["slug"], owner, self._row(conn, manifest["slug"]))
+            self._check_reservation(conn, manifest["slug"], owner)
         return manifest
 
     def register(self, raw: bytes, owner: str) -> tuple[dict, bool]:
@@ -226,6 +241,8 @@ class DbRegistrar:
         with self._write() as conn:
             row = self._row(conn, slug)
             self._check_name(slug, owner, row)
+            self._check_reservation(conn, slug, owner)
+            conn.execute("DELETE FROM reservations WHERE slug = ?", (slug,))
             known = row is not None and row["owner_repo"] == owner and row["retired_at"] is None
             if row is None:
                 conn.execute(
@@ -237,6 +254,50 @@ class DbRegistrar:
                     " WHERE slug = ?", (text, manifest["version"], owner, now, slug))
             self._audit(conn, owner, "app_put", slug, {"version": manifest["version"]})
         return manifest, known
+
+    def reserve(self, slug: str, owner: str) -> bool:
+        """Einen Namen für ein Projekt reservieren, ohne ein Manifest abzulegen (HKA-177, wie ``Registrar.reserve``).
+
+        Die spätere Registrierung desselben Projekts gelingt und löst die Reservierung ab; jedes andere Projekt wird mit
+        PF-202 abgelehnt. Ist der Name schon für dasselbe Projekt reserviert oder registriert, ändert sich nichts.
+
+        :param slug: Name der App, schon auf Form und reservierte Namen geprüft
+        :param owner: Projekt im Format ``gruppe/name``
+        :return: ``True``, wenn die Reservierung neu ist
+        :rtype: bool
+        :raises ValueError: Falls ``owner`` nicht das Format ``gruppe/name`` hat oder ``slug`` nicht passt
+        :raises Rejected: PF-202, falls der Name vergeben oder gesperrt ist; PF-204 bei laufendem Schreibvorgang
+        :raises RegistryError: Falls die Datenbank nicht geschrieben werden kann
+        """
+        if SLUG_RE.fullmatch(slug) is None or OWNER_RE.fullmatch(owner) is None:
+            raise ValueError("slug oder owner ungültig")
+        with self._write() as conn:
+            row = self._row(conn, slug)
+            self._check_name(slug, owner, row)
+            self._check_reservation(conn, slug, owner)
+            if row is not None and row["owner_repo"] == owner and row["retired_at"] is None:
+                return False
+            done = conn.execute("INSERT OR IGNORE INTO reservations (slug, owner_repo, reserved_at) VALUES (?, ?, ?)",
+                                (slug, owner, _iso(self._now()))).rowcount
+            if done:
+                self._audit(conn, owner, "app_reserve", slug, None)
+        return bool(done)
+
+    def release(self, slug: str, owner: str) -> bool:
+        """Eine Reservierung wieder aufheben (das Anlegen ist gescheitert, bevor das Projekt entstand).
+
+        :param slug: Name der App
+        :param owner: Projekt im Format ``gruppe/name``, das reserviert hat
+        :return: ``True``, wenn die Reservierung entfernt wurde
+        :rtype: bool
+        :raises Rejected: PF-204 bei laufendem Schreibvorgang
+        :raises RegistryError: Falls die Datenbank nicht geschrieben werden kann
+        """
+        with self._write() as conn:
+            done = conn.execute("DELETE FROM reservations WHERE slug = ? AND owner_repo = ?", (slug, owner)).rowcount
+            if done:
+                self._audit(conn, owner, "app_release", slug, None)
+        return bool(done)
 
     def entries(self) -> list[Entry]:
         """Alle Apps: registrierte, von Hand eingerichtete und stillgelegte, nach Namen sortiert.
@@ -353,6 +414,19 @@ class DbRegistrar:
                 [say("pf202.locked_detail", slug=slug, retired=day(retired_at),
                      free=day(datetime.fromtimestamp(free_at, timezone.utc)), days=SLUG_COOLDOWN_DAYS)],
             )
+
+    @staticmethod
+    def _check_reservation(conn: sqlite3.Connection, slug: str, owner: str) -> None:
+        """Prüfen, ob ein anderes Projekt den Namen reserviert hat (HKA-177).
+
+        :param conn: Offene Verbindung
+        :param slug: Name der App
+        :param owner: Projekt, das den Namen verwenden will
+        :raises Rejected: PF-202, falls die Reservierung einem anderen Projekt gehört
+        """
+        res = conn.execute("SELECT owner_repo FROM reservations WHERE slug = ?", (slug,)).fetchone()
+        if res is not None and res["owner_repo"] != owner:
+            raise _name_taken(slug, say("pf202.foreign", slug=slug), [say("pf202.foreign_detail", slug=slug, owner=owner)])
 
     @staticmethod
     def _row(conn: sqlite3.Connection, slug: str) -> sqlite3.Row | None:

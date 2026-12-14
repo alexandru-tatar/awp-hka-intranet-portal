@@ -11,6 +11,8 @@ from starlette.exceptions import HTTPException
 from ..context import Portal
 from ..service import (
     AdminService,
+    AppCreationDisabledError,
+    AppCreationService,
     AppService,
     AuditService,
     DocService,
@@ -152,6 +154,17 @@ def require_docs_editor(portal: PortalDep, session: Annotated[SessionDTO, Depend
     if not can_edit_docs(portal, session):
         raise HTTPException(403)
     return session
+def get_app_creation_service(portal: PortalDep) -> AppCreationService:
+    """Service zum Anlegen neuer Apps.
+
+    :param portal: Portal-Kontext
+    :return: Der Service
+    :rtype: AppCreationService
+    :raises AppCreationDisabledError: Falls der Abschnitt ``app_creation`` fehlt (404)
+    """
+    if portal.app_creation_service is None:
+        raise AppCreationDisabledError
+    return portal.app_creation_service
 
 
 def check_csrf(session: SessionDTO, token: str) -> None:
@@ -237,6 +250,7 @@ AuditServiceDep = Annotated[AuditService, Depends(get_audit_service)]
 MonitorServiceDep = Annotated[MonitorService, Depends(get_monitor_service)]
 DocServiceDep = Annotated[DocService, Depends(get_doc_service)]
 DocWriteServiceDep = Annotated[DocWriteService, Depends(get_doc_write_service)]
+AppCreationServiceDep = Annotated[AppCreationService, Depends(get_app_creation_service)]
 SessionWriteServiceDep = Annotated[SessionWriteService, Depends(get_session_write_service)]
 OptionalSession = Annotated[SessionDTO | None, Depends(optional_session)]
 CurrentSession = Annotated[SessionDTO, Depends(require_session)]

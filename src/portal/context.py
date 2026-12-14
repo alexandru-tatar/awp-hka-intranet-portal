@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping
+import time
+from typing import Callable, Mapping
 
 import httpx
 
@@ -24,6 +25,8 @@ from .registry.registration import Registrar
 from .registry.sources import RegistrySource
 from .service import AdminService, AppService, AuditService, DocService, DocWriteService, MonitorService, SessionService, \
     SessionWriteService
+from .gitlab import GitLabClient
+from .service import AppCreationService, CreationLog
 from .web.docs_page import DocsPage
 from .web.views import Views
 
@@ -55,6 +58,8 @@ class Portal:
     :ivar monitor_service: Betriebsstatus mit Verlauf und Datensicherung (HKA-85)
     :ivar history: Verlauf der Prüfungen in SQLite, ``None`` ohne ``registry.history_db``
     :ivar audit: Änderungsprotokoll der Verwaltungsseite (HKA-141), ``None`` ohne ``registry.audit_db``
+    :ivar app_creation_service: Legt neue Apps im GitLab an (HKA-177), ``None`` ohne Abschnitt ``app_creation``
+    :ivar gitlab: Client der GitLab-API, gehört dem Kontext und wird beim Beenden geschlossen
     """
     cfg: Config
     kit: Kit
@@ -75,6 +80,8 @@ class Portal:
     monitor_service: MonitorService | None = None
     history: ProbeHistory | None = None
     audit: AuditLog | None = None
+    app_creation_service: AppCreationService | None = None
+    gitlab: GitLabClient | None = None
 
 
 def build_portal(
@@ -82,6 +89,8 @@ def build_portal(
     *,
     http_client: httpx.Client | None = None,
     app_transport: httpx.AsyncBaseTransport | None = None,
+    gitlab_http_client: httpx.Client | None = None,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> Portal:
     """Den Kontext aus der Konfiguration bauen.
 
@@ -91,6 +100,8 @@ def build_portal(
     :param cfg: Konfiguration
     :param http_client: nicht mehr verwendet, bleibt für bestehende Aufrufer
     :param app_transport: Transport zu den App-Containern statt des Netzwerks (Prober), für Tests
+    :param gitlab_http_client: HTTP-Client für die GitLab-API statt des Netzwerks, für Tests
+    :param sleep: Wartefunktion beim Anlegen einer App, für Tests
     :return: Der fertige Kontext
     :rtype: Portal
     """
@@ -109,6 +120,11 @@ def build_portal(
     session_write_service = SessionWriteService(sessions, dev_users) if sessions is not None else None
     docs = DocStore(cfg.docs.dir)
     history = _build_history(cfg)
+    gitlab = GitLabClient(cfg.app_creation, gitlab_http_client) if cfg.app_creation is not None else None
+    app_creation_service = (
+        AppCreationService(cfg.app_creation, gitlab, registrar, CreationLog(cfg.app_creation.audit_file), sleep=sleep)
+        if gitlab is not None and registrar is not None else None
+    )
     return Portal(
         cfg=cfg,
         kit=kit,
@@ -136,6 +152,8 @@ def build_portal(
             owners=(lambda: {e.slug: e.owner for e in registrar.entries() if e.owner}) if registrar else dict),
         history=history,
         audit=audit,
+        app_creation_service=app_creation_service,
+        gitlab=gitlab,
     )
 
 

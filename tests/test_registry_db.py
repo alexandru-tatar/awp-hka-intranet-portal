@@ -80,9 +80,28 @@ def test_schema_is_created_once_with_wal(tmp_path):
     path = tmp_path / "registry.db"
     connect(path).close()
     conn = connect(path)                                 # zweites Öffnen: nichts mehr zu tun
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 1
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 2
     assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
-    assert {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")} >= {"apps", "audit"}
+    assert {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")} >= {
+        "apps", "audit", "reservations"}
+    conn.close()
+
+
+def test_existing_version_1_database_gets_the_reservations_table(tmp_path):
+    """HKA-177: Eine Datenbank von HKA-74 (Version 1) bekommt beim Öffnen nur die neue Tabelle, die Apps bleiben."""
+    from portal.registry.db import MIGRATIONS
+    path = tmp_path / "registry.db"
+    old = sqlite3.connect(path, isolation_level=None)
+    for statement in MIGRATIONS[0]:
+        old.execute(statement)
+    old.execute("INSERT INTO apps (slug, manifest_json, version, owner_repo, registered_at, updated_at)"
+                " VALUES ('noten', '{}', '1.0.0', 'konto/app-noten', 't', 't')")
+    old.execute("PRAGMA user_version = 1")
+    old.close()
+    conn = connect(path)
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert conn.execute("SELECT owner_repo FROM apps WHERE slug = 'noten'").fetchone()[0] == "konto/app-noten"
+    assert conn.execute("SELECT count(*) FROM reservations").fetchone()[0] == 0
     conn.close()
 
 

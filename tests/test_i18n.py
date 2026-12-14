@@ -44,7 +44,8 @@ def test_english_texts_are_translated():
     allowed = {"app.title", "brand.name", "brand.sub", "lang.name.de", "lang.name.en", "status.unknown",
                "footer.docs",
                "status.col.version", "status.col.status", "admin.col.version", "admin.col.status", "admin.col.sub",
-               "admin.col.person", "monitor.filter.label", "monitor.build.commit", "audit.kind.person", "audit.value.none"}
+               "admin.col.person", "monitor.filter.label", "monitor.build.commit", "audit.kind.person", "audit.value.none",
+               "neue_app.form.python", "neue_app.form.js"}
     assert [k for k in same if k not in allowed] == []
 
 

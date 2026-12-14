@@ -336,3 +336,59 @@ dev.app.message: Message
 dev.app.required: required
 dev.app.error_summary: Please check your input
 
+header.new_app: New app
+neue_app.title: Create a new app
+neue_app.eyebrow: Self-service
+neue_app.intro: Create the project for your app in the university GitLab here. It is copied from the template, has the branches main and develop, and is ready to go. You need no commands and no special permissions.
+neue_app.form.slug: Short name
+neue_app.form.slug_hint: "It becomes part of the app's address. Use 3 to 31 characters: lowercase letters, digits and hyphens, starting with a letter. For example leave-request. The project is then called app-leave-request, so do not type “app-” yourself."
+neue_app.form.language: Template
+neue_app.form.language_hint: Both templates come with a DevContainer and automatic checks. Choose the language your team knows.
+neue_app.form.python: Python
+neue_app.form.python_meta: FastAPI and uv
+neue_app.form.js: JavaScript
+neue_app.form.js_meta: Express and npm
+neue_app.form.gitlab_login: Your GitLab username
+neue_app.form.gitlab_login_hint: Your university ID that you use to sign in to GitLab. Sign in to GitLab once first and wait until your account is approved.
+neue_app.form.submit: Create app
+neue_app.form.submit_hint: This usually takes 10 to 30 seconds.
+neue_app.panel.title: What you get
+neue_app.panel.repo: Your own project in the university GitLab, copied from the template
+neue_app.panel.branches: The branches main and develop
+neue_app.panel.protect: "Protection for main: changes only through a merge request"
+neue_app.panel.invite: You as a developer in the project
+neue_app.busy.eyebrow: One moment please
+neue_app.busy.title: Your app is being created
+neue_app.busy.body: The portal is now creating your project in GitLab. This usually takes 10 to 30 seconds. Please do not close this page.
+neue_app.busy.steps: Progress
+neue_app.busy.note: The page changes by itself once everything is done.
+neue_app.error.title: The app was not created
+neue_app.error.slug_form: The short name has 3 to 31 characters, only lowercase letters, digits and hyphens, and starts with a letter.
+neue_app.error.slug_reserved: You cannot use this short name. Choose a name that says what your app is about.
+neue_app.error.language: Choose Python or JavaScript.
+neue_app.error.gitlab_login: This is not a valid GitLab username. It consists of letters, digits, dot, underscore and hyphen and has at most 60 characters.
+neue_app.error.gitlab_login_unknown: This account does not exist in GitLab or is not approved yet. Sign in to GitLab once and wait for approval. Nothing was created.
+neue_app.error.slug_taken: This short name is already taken or locked. Choose another one. Nothing was created.
+neue_app.error.failed_before: "Something went wrong at step “{step}”. Nothing was created. Try again or contact {kontakt}. Quote the number {request_id}."
+neue_app.error.failed_after: "The project “{repo}” was created, but something went wrong at step “{step}”. Nothing was deleted. Contact {kontakt} and quote the number {request_id}."
+neue_app.step.pruefen: Checking
+neue_app.step.vorlage: Check template
+neue_app.step.konto: Check GitLab account
+neue_app.step.repository: Check project
+neue_app.step.reservieren: Reserve name
+neue_app.step.protokollieren: Record creation
+neue_app.step.anlegen: Create project
+neue_app.step.warten: Wait for the template files
+neue_app.step.fork_loesen: Detach from template
+neue_app.step.slug: Set short name in manifest.json
+neue_app.step.develop: Create branch develop
+neue_app.step.topic: Set topic
+neue_app.step.mitglied: Add you to the project
+neue_app.step.schutz: Protect main
+neue_app.done.eyebrow: Done
+neue_app.done.title: Your app has been created
+neue_app.done.next_title: Next steps
+neue_app.done.body: "The project “{repo}” is ready. It has the branches main and develop. The branch main is protected: changes only come in through a merge request that the team reviews and merges."
+neue_app.done.invite: "“{login}” is a developer in the project. You can clone it now and work on develop."
+neue_app.done.open: Open project in GitLab
+neue_app.done.next: The guide explains the next steps under “Open your workspace”.

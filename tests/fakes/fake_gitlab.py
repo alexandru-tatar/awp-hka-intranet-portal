@@ -1,0 +1,191 @@
+"""Ein erfundenes GitLab für die Tests von HKA-177: ``httpx.MockTransport`` mit Zustand, ohne Netz.
+
+Es prüft wie GitLab das Token im Header ``PRIVATE-TOKEN``. Jeder Schreibaufruf landet in ``writes``. ``fail`` lässt einen
+Schritt mit einem Status scheitern, ``pending_polls`` lässt den Fork eine Weile ``started`` melden.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import re
+from dataclasses import dataclass, field
+from urllib.parse import parse_qs, unquote
+
+import httpx
+
+TOKEN = "nur-ein-testwert-fuer-das-fake-gitlab"
+BASE_URL = "https://gitlab.test/api/v4"
+WEB = "https://gitlab.test"
+
+MANIFEST = json.dumps({"slug": "meine-app", "name": "Meine App", "category": "Sonstiges",
+                       "menu": {"label": "Meine App", "icon": "info"}, "roles": ["employee"], "version": "0.1.0"},
+                      indent=2) + "\n"
+
+
+@dataclass
+class FakeGitLab:
+    """Zustand und Aufrufprotokoll des erfundenen GitLab.
+
+    :ivar templates: Projektpfade der Golden Master
+    :ivar users: Konten mit ihrem Zustand (``active``, ``blocked_pending_approval`` …)
+    :ivar projects: Angelegte Projekte nach Nummer
+    :ivar taken: Weitere vorhandene Projektpfade (ohne Inhalt)
+    :ivar fail: Schritt (``fork``, ``unlink_fork``, ``put_file``, ``create_branch``, ``topics``, ``add_member``,
+        ``protect``) und HTTP-Status
+    :ivar pending_polls: So oft meldet ein neuer Fork noch ``started``
+    :ivar fork_status: Endzustand des Forks (``finished`` oder ``failed``)
+    :ivar calls: Alle Aufrufe als ``(Methode, Pfad)``
+    :ivar writes: Nur die schreibenden Aufrufe als ``(Methode, Pfad, Nutzlast)``
+    :ivar tokens: Die ``PRIVATE-TOKEN``-Header der Aufrufe
+    """
+    templates: tuple[str, ...] = ("vorlagen/awp-hka-gold-python", "vorlagen/awp-hka-gold-js")
+    users: dict[str, str] = field(default_factory=lambda: {"erika": "active", "neu": "blocked_pending_approval"})
+    projects: dict[int, dict] = field(default_factory=dict)
+    taken: set[str] = field(default_factory=set)
+    fail: dict[str, int] = field(default_factory=dict)
+    pending_polls: int = 0
+    fork_status: str = "finished"
+    calls: list[tuple[str, str]] = field(default_factory=list)
+    writes: list[tuple[str, str, object]] = field(default_factory=list)
+    tokens: list[str] = field(default_factory=list)
+
+    def client(self) -> httpx.Client:
+        """Ein HTTP-Client, der nur dieses erfundene GitLab erreicht.
+
+        :return: Der Client mit ``base_url``
+        :rtype: httpx.Client
+        """
+        return httpx.Client(transport=httpx.MockTransport(self.handle), base_url=BASE_URL)
+
+    def by_path(self, path: str) -> dict | None:
+        """Ein angelegtes Projekt über seinen Pfad.
+
+        :param path: ``gruppe/name``
+        :return: Das Projekt oder ``None``
+        :rtype: dict | None
+        """
+        return next((p for p in self.projects.values() if p["path"] == path), None)
+
+    @staticmethod
+    def _respond(status: int, body: object = None) -> httpx.Response:
+        return httpx.Response(status, json=body if body is not None else {})
+
+    def _project_view(self, project: dict) -> dict:
+        if project["polls"] < self.pending_polls:
+            project["polls"] += 1
+            status = "started"
+        else:
+            status = self.fork_status
+        return {"id": project["id"], "path_with_namespace": project["path"], "web_url": f"{WEB}/{project['path']}",
+                "import_status": status, "topics": list(project["topics"])}
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        """Einen Aufruf beantworten wie GitLab.
+
+        :param request: Aufruf
+        :return: Antwort
+        :rtype: httpx.Response
+        """
+        method = request.method
+        raw = request.url.raw_path.decode().split("?", 1)[0].removeprefix("/api/v4")
+        query = {k: v[0] for k, v in parse_qs(request.url.query.decode()).items()}
+        self.calls.append((method, raw))
+        token = request.headers.get("private-token", "")
+        self.tokens.append(token)
+        if token != TOKEN:
+            return self._respond(401, {"message": "401 Unauthorized"})
+        body = json.loads(request.content) if request.content else None
+        if method != "GET":
+            self.writes.append((method, raw, body if body is not None else query))
+
+        if raw == "/users" and method == "GET":
+            name = query.get("username", "")
+            state = self.users.get(name)
+            return self._respond(200, [{"id": 100 + len(name), "username": name, "state": state}] if state else [])
+
+        if (m := re.fullmatch(r"/projects/([^/]+)", raw)) and method == "GET":
+            key = unquote(m[1])
+            if key in self.templates:
+                return self._respond(200, {"id": 1 + self.templates.index(key), "path_with_namespace": key,
+                                           "import_status": "none", "topics": []})
+            project = self.projects.get(int(key)) if key.isdigit() else self.by_path(key)
+            if project is not None:
+                return self._respond(200, self._project_view(project))
+            if key in self.taken:
+                return self._respond(200, {"id": 999, "path_with_namespace": key})
+            return self._respond(404, {"message": "404 Project Not Found"})
+
+        if (m := re.fullmatch(r"/projects/([^/]+)/fork", raw)) and method == "POST":
+            if "fork" in self.fail:
+                return self._respond(self.fail["fork"], {"message": "boom"})
+            template = unquote(m[1])
+            if template not in self.templates:
+                return self._respond(404)
+            path = f"{body['namespace_path']}/{body['path']}"
+            if path in self.taken or self.by_path(path):
+                return self._respond(409, {"message": {"name": ["has already been taken"]}})
+            pid = 500 + len(self.projects)
+            self.projects[pid] = {
+                "id": pid, "path": path, "from": template, "forked": True, "visibility": body["visibility"],
+                "description": body["description"], "manifest": MANIFEST, "last_commit": "c1",
+                "branches": {"main"}, "topics": [], "members": {}, "polls": 0,
+                "protected": {"main": {"push": 40, "merge": 40}},   # Voreinstellung von GitLab
+            }
+            return self._respond(201, {"id": pid, "web_url": f"{WEB}/{path}", "import_status": "scheduled"})
+
+        m = re.fullmatch(r"/projects/(\d+)(/.*)?", raw)
+        if m is None:
+            return self._respond(404, {"message": f"unbekannter Aufruf {method} {raw}"})
+        project = self.projects.get(int(m[1]))
+        if project is None:
+            return self._respond(404)
+        rest = m[2] or ""
+
+        if rest == "/fork" and method == "DELETE":
+            if "unlink_fork" in self.fail:
+                return self._respond(self.fail["unlink_fork"])
+            if not project["forked"]:
+                return httpx.Response(304)
+            project["forked"] = False
+            return httpx.Response(204)
+        if rest == "/repository/files/manifest.json":
+            if method == "GET":
+                return self._respond(200, {"content": base64.b64encode(project["manifest"].encode()).decode(),
+                                           "last_commit_id": project["last_commit"]})
+            if "put_file" in self.fail:
+                return self._respond(self.fail["put_file"])
+            if body.get("last_commit_id") != project["last_commit"] or body.get("branch") != "main":
+                return self._respond(400, {"message": "You are attempting to update a file that has changed"})
+            project["manifest"] = body["content"]
+            project["last_commit"] = "c2"
+            return self._respond(200, {"file_path": "manifest.json"})
+        if rest == "/repository/branches" and method == "POST":
+            if "create_branch" in self.fail:
+                return self._respond(self.fail["create_branch"])
+            if query.get("ref") not in project["branches"]:
+                return self._respond(400)
+            project["branches"].add(query["branch"])
+            return self._respond(201, {"name": query["branch"]})
+        if rest == "" and method == "PUT":
+            if "topics" in self.fail:
+                return self._respond(self.fail["topics"])
+            project["topics"] = body["topics"]
+            return self._respond(200, self._project_view(project))
+        if rest == "/members" and method == "POST":
+            if "add_member" in self.fail:
+                return self._respond(self.fail["add_member"])
+            project["members"][body["user_id"]] = body["access_level"]
+            return self._respond(201, {"id": body["user_id"]})
+        if rest == "/protected_branches/main" and method == "DELETE":
+            return httpx.Response(204) if project["protected"].pop("main", None) else self._respond(404)
+        if rest == "/protected_branches" and method == "POST":
+            if "protect" in self.fail:
+                return self._respond(self.fail["protect"])
+            if body["name"] in project["protected"]:
+                return self._respond(409, {"message": "Protected branch 'main' already exists"})
+            project["protected"][body["name"]] = {"push": body["push_access_level"],
+                                                  "merge": body["merge_access_level"],
+                                                  "force": body["allow_force_push"]}
+            return self._respond(201, {"name": body["name"]})
+        return self._respond(404, {"message": f"unbekannter Aufruf {method} {raw}"})

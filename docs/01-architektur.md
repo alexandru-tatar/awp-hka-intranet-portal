@@ -5,16 +5,17 @@ Python-Paket `portal` (`src/portal`), FastAPI + Jinja2, serverseitig gerendertes
 ## Schichten
 
 ```text
-router/    HTTP-Handler, dünn                      page · admin · auth · nav · health · internal_registry · dev_login · dev
+router/    HTTP-Handler, dünn                      page · admin · app_creation · auth · nav · health · internal_registry · dev_login · dev
 web/       deps · views · errors · middleware      Session/Rolle prüfen, Templates rendern, Exceptions → HTTP
-service/   Geschäftslogik, DTOs, Exceptions        AppService · AdminService · SessionService · SessionWriteService
-registry/  Apps aus Manifesten                     models · validation · sources · store
+service/   Geschäftslogik, DTOs, Exceptions        AppService · AdminService · AppCreationService · CreationLog · SessionService · SessionWriteService
+registry/  Apps aus Manifesten                     models · validation · sources · store · registration
+gitlab/    Zugriff auf das lokale GitLab           client (Token bleibt im Prozess, HKA-177)
 auth/      Sessions (dev), Gateway-Identität, Grants  sessions · gateway · grants · dev_users · redirects
 core/      Konfiguration, Texte, Kit-Assets, Logging  config · i18n · kit · log
 ```
 
 Abhängigkeiten gehen nur nach unten. `service/` importiert nie aus `web/` oder `router/`, `core/` nie aus den
-anderen Schichten. `context.py` baut aus der Konfiguration alle Objekte (`Portal`), `app.py` verdrahtet nur.
+anderen Schichten. `gitlab/` ist wie `registry/` und `auth/` Zugriffsschicht: `service/` darf es nutzen, es kennt nur `core/`. `context.py` baut aus der Konfiguration alle Objekte (`Portal`), `app.py` verdrahtet nur.
 
 ## Verzeichnisse
 
@@ -36,6 +37,7 @@ docs/              diese Dokumentation (Markdown); docs/api/ = Sphinx-Konfigurat
 | neue Seite | Handler in `router/<thema>_router.py` (+ Export in `router/__init__.py`, `include_router` in `app.py`), Template in `templates/pages/`, Texte in `locales/messages.de.yml` **und** `messages.en.yml` |
 | neue Geschäftsregel | `service/<entity>_service.py` (lesen) bzw. `<entity>_write_service.py` (schreiben) |
 | neue Rückgabestruktur eines Services | `service/<entity>_dto.py`, Export in `service/__init__.py` |
+| neuer GitLab-Aufruf | Methode in `gitlab/client.py` (Fehler nur als `GitLabError` mit Schritt und Status, nie mit Header oder Antworttext), Test gegen `tests/fakes/fake_gitlab.py` |
 | neue fachliche Exception | `service/exceptions.py` und Statuscode in `web/errors.py` (`SERVICE_ERROR_STATUS`) |
 | neue App im Menü | lokal `dev/manifests/<slug>.json`, Status in `dev/state.yml`; auf der VM per `scp` kopiert und mit `sudo portal-deploy register` abgelegt (`python -m portal.registry`), der Prober setzt den Status |
 | App auf der VM anzeigen oder entfernen | `sudo portal-deploy list` bzw. `remove <slug> --owner <owner/repo>` (`registry/registration.py`, Klasse `Registrar`); Status aus `registry.status_file`, die der Prober schreibt (`registry/status_file.py`) |
@@ -67,6 +69,8 @@ docs/              diese Dokumentation (Markdown); docs/api/ = Sphinx-Konfigurat
 | `/_portal/docs` | Session (`docs.read_roles: all`); bearbeiten: Rolle `maintainer` oder Freigabe auf der Verwaltungsseite | AWP-Dokumentation mit Editor, Versionsverlauf und Seite „Letzte Änderungen“ ([06](06-oberflaeche.md#dokumentation-_portaldocs)) |
 | `/_portal/docs/api/…` | wie oben; ändern nur Maintainer, mit `X-CSRF-Token` | JSON: Seiten, Versionen, Wiederherstellen, Löschen, Hochladen von Bildern und PDFs |
 | `/_portal/docs/assets/<datei>` | wie `/_portal/docs` | Hochgeladene Bilder und PDFs |
+| `/_portal/neue-app` | Rolle aus `app_creation.creator_roles` | Neue App anlegen (Formular, POST legt an); 404, wenn `app_creation` fehlt |
+| `/_portal/api/apps` | Session + Rolle + `X-CSRF-Token` | Neue App anlegen als JSON (`docs/02-entwicklung.md`) |
 | `/_portal/error/{code}` | – | Fehlerseite (HTML) mit dem angefragten Status 400–599, für die `errors`-Middleware von Traefik |
 | `/nav` | Session (dev) bzw. Gateway-Assertion oder App-Token (`Authorization: Bearer`) | Menü-Fragment (ETag, `X-Portal-Kit`); ohne beides 401 als JSON für das SDK |
 | `/login` | – | nur `auth_mode: dev`: Testpersonen-Auswahl (im Gateway-Modus 404, Login macht das Gateway) |

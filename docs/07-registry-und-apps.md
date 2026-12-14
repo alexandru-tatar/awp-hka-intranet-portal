@@ -101,6 +101,13 @@ Exit-Codes: 0 in Ordnung, 1 abgelehnt, 2 falscher Aufruf, 3 Fehler im Betrieb (K
 Es gilt `PORTAL_LANG=de|en`, sonst die erste gesetzte Variable aus `LC_ALL`, `LC_MESSAGES`, `LANG` (beginnt sie mit `en`: Englisch), sonst Deutsch.
 `portal-deploy` liest `PORTAL_LANG` aus der Umgebung oder aus `/etc/portal/deploy.env` (sudo gibt die Umgebung nicht immer weiter) und gibt den Wert
 mit `-e PORTAL_LANG=…` an den Container. Beispiel: `sudo PORTAL_LANG=en portal-deploy list`.
+**Reservierung (HKA-82, HKA-177).** Legt das Portal eine App an, bindet es den Namen schon vor dem Anlegen des Projekts:
+`Registrar.reserve(slug, owner)` trägt `{slug: "<konto>/app-<slug>"}` in `owners.json` ein, ohne ein Manifest abzulegen (gleiche Sperre,
+gleiche Prüfung PF-202 wie `register`). Gleicher Besitzer: keine Änderung. Die spätere `register`-Prüfung desselben Repositorys
+gelingt, jedes andere Repository wird abgelehnt. `Registrar.release(slug, owner)` hebt eine Reservierung auf, solange noch kein
+Manifest zum Namen gehört. Die Verwaltungsseite zeigt reservierte Namen erst, wenn ein Manifest registriert ist.
+In der SQLite-Registry (`registry.db`) liegen Reservierungen in der Tabelle `reservations` (Migration 2); die erste Registrierung
+desselben Projekts löst sie ab, `DbRegistrar.reserve`/`release` schreiben je eine Zeile in `audit`.
 
 **Nachladen:** Eine Hintergrundaufgabe des Portals ruft alle `registry.refresh_seconds` (Standard 5) `Registry.refresh()` auf, in jeder
 Umgebung. Wird dieselbe Datei neu geschrieben (anderer Inhalt oder neue Änderungszeit), gilt das als neue Registrierung, und die App
