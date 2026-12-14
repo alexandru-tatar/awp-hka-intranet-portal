@@ -21,9 +21,9 @@ from pathlib import Path
 
 from .engine import BackupError, RestoreIncompleteError, latest_archive, read_archive_info, restore_volume, \
     run_backup, run_dirs, scan_for_secrets, secret_patterns, summarize, verify_archive
+from .status import slug_of_volume
 
 EXIT_RESTORE_INCOMPLETE = 3
-from .status import slug_of_volume
 
 
 def _archives(out: Path, run: str | None) -> list[Path]:
