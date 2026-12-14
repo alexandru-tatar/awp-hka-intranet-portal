@@ -9,7 +9,7 @@ schema_path: ../schemas/manifest.schema.json
 kit_dist: ../kit/dist
 session_cookie: portal_sid
 role_vocabulary: [student, employee, professor, lecturer, platform-admin, maintainer, pilot-tester]   # = roles.yml + grants.yml (02 §8)
-adapter_scopes: [noten:read, mail:send]                                         # later: x-required-scope from adapter OpenAPI (05)
+adapter_scopes: [noten:read, mail:send, raumzeit:read]                                       # later: x-required-scope from adapter OpenAPI (05)
 # Logging (core/log.py): Konsole immer, Logdatei optional. Level je Logger überschreiben die Mindestlevel.
 logging:
   console_level: DEBUG          # TRACE | DEBUG | INFO | SUCCESS | WARNING | ERROR | CRITICAL
@@ -26,9 +26,11 @@ logging:
 
 # Verwaltungsseite /_portal/admin (nur platform-admin): darf Manifeste im Ordner manifests/ löschen und ändern.
 # owners.json und retired.json entstehen dabei neben dieser Datei (in .gitignore); "git restore dev/manifests" stellt zurück.
+# audit.db: Änderungsprotokoll /_portal/admin/protokoll (HKA-141), entsteht beim Start neben dieser Datei (in .gitignore).
 registry:
   owners_file: owners.json
   admin_write: true
+  audit_db: audit.db
 
 # Dokumentation /_portal/docs (docs/06-oberflaeche.md): lesen alle Angemeldeten, bearbeiten Rolle maintainer und
 # Personen, die die Verwaltungsseite als Maintainer freigibt.

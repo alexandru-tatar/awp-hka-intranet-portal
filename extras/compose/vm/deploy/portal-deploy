@@ -1,14 +1,18 @@
 #!/bin/bash
-# Manuelle Registrierung und Verwaltung von Apps auf der Test-VM (HKA-53, HKA-56).
+# Manuelle Registrierung und Verwaltung von Apps auf der Test-VM (HKA-53, HKA-56), Registry in SQLite (HKA-74).
 #
 # Aufruf als sadmin, nachdem das Manifest per scp auf die VM kopiert wurde (README.md in diesem Ordner):
 #   sudo portal-deploy check    --owner <owner/repo> < ~/manifests/<slug>.json   # prüft nur, schreibt nichts
 #   sudo portal-deploy register --owner <owner/repo> < ~/manifests/<slug>.json   # legt das Manifest im Portal ab
 #   sudo portal-deploy list                                                       # alle Apps mit Besitzer und Status
 #   sudo portal-deploy remove <slug> --owner <owner/repo>                         # legt die App still
+#   sudo portal-deploy migrate                                                    # alten Manifest-Ordner einmal übernehmen
+#   sudo portal-deploy backup                                                     # Kopie nach REGISTRY_BACKUP_DIR
 #
 # Das Skript startet das Portal-Image mit festen Argumenten: ohne Netz, schreibgeschützt, ohne Capabilities. Prüfung und
-# Ablage macht "python -m portal.registry" im Container (PF-104, PF-202, PF-204).
+# Ablage macht "python -m portal.registry" im Container (PF-104, PF-202, PF-204). Die Registry ist eine SQLite-Datei in
+# REGISTRY_DIR; auch Lesen braucht dort Schreibrecht (WAL-Modus), deshalb ist der Ordner immer :rw. Der alte
+# Manifest-Ordner wird nur noch gelesen (migrate).
 #
 # Installation: sudo install -m 0755 -o root -g root portal-deploy /usr/local/sbin/portal-deploy
 # Einstellungen: /etc/portal/deploy.env (README.md in diesem Ordner)
@@ -47,17 +51,17 @@ LANG_CODE=$(pick_lang)
 
 if [ "$LANG_CODE" = en ]; then
   usage="Usage: sudo portal-deploy check|register --owner <owner/repo> < manifest.json
-       sudo portal-deploy list
+       sudo portal-deploy list | migrate | backup
        sudo portal-deploy remove <slug> --owner <owner/repo>"
   M_REFUSED="refused"; M_ARGS="wrong number of arguments"; M_NO_OWNER="call without --owner"
-  M_BAD_SLUG="invalid app name"; M_ONLY="only check, register, list or remove allowed"; M_BAD_OWNER="invalid owner"
+  M_BAD_SLUG="invalid app name"; M_ONLY="only check, register, list, remove, migrate or backup allowed"; M_BAD_OWNER="invalid owner"
   M_NO_STDIN="manifest missing on standard input"; M_MISSING="is missing in"
 else
   usage="Aufruf: sudo portal-deploy check|register --owner <owner/repo> < manifest.json
-        sudo portal-deploy list
+        sudo portal-deploy list | migrate | backup
         sudo portal-deploy remove <slug> --owner <owner/repo>"
   M_REFUSED="abgelehnt"; M_ARGS="falsche Anzahl Argumente"; M_NO_OWNER="Aufruf ohne --owner"
-  M_BAD_SLUG="ungültiger Name der App"; M_ONLY="nur check, register, list oder remove erlaubt"; M_BAD_OWNER="ungültiger Besitzer"
+  M_BAD_SLUG="ungültiger Name der App"; M_ONLY="nur check, register, list, remove, migrate oder backup erlaubt"; M_BAD_OWNER="ungültiger Besitzer"
   M_NO_STDIN="Manifest fehlt auf der Standardeingabe"; M_MISSING="fehlt in"
 fi
 log() { command -v logger >/dev/null 2>&1 && logger -t portal-deploy -- "$*" || true; }
@@ -71,7 +75,7 @@ case "$COMMAND" in
     if [ "$#" -ne 3 ]; then refuse "$M_ARGS"; fi
     if [ "$2" != "--owner" ]; then refuse "$M_NO_OWNER"; fi
     OWNER=$3 ;;
-  list)
+  list|migrate|backup)
     if [ "$#" -ne 1 ]; then refuse "$M_ARGS"; fi ;;
   remove)
     if [ "$#" -ne 4 ]; then refuse "$M_ARGS"; fi
@@ -83,17 +87,13 @@ case "$COMMAND" in
     if [ "$#" -lt 1 ] || [ "$#" -gt 4 ]; then refuse "$M_ARGS"; fi
     refuse "$M_ONLY" ;;
 esac
-if [ "$COMMAND" != list ]; then
-  if ! [[ "$OWNER" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9._-]+$ ]]; then refuse "$M_BAD_OWNER"; fi
-fi
+case "$COMMAND" in
+  check|register|remove)
+    if ! [[ "$OWNER" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9._-]+$ ]]; then refuse "$M_BAD_OWNER"; fi ;;
+esac
 case "$COMMAND" in
   check|register) if [ -t 0 ]; then refuse "$M_NO_STDIN"; fi ;;
 esac
-case "$COMMAND" in
-  register|remove) WRITABLE=rw ;;
-  *) WRITABLE=ro ;;
-esac
-
 # shellcheck source=/dev/null
 . "$ENV_FILE"
 : "${PORTAL_IMAGE:?PORTAL_IMAGE $M_MISSING $ENV_FILE}"
@@ -102,12 +102,18 @@ esac
 PORTAL_CONFIG_IN_IMAGE=${PORTAL_CONFIG_IN_IMAGE:-/opt/app/dev/gateway.vm.yml}
 
 # Statusdatei des Portals (HKA-56): nur lesen, nur für list. Ohne STATUS_DIR zeigt list den Status als unbekannt.
-STATUS_MOUNT=()
+EXTRA_MOUNTS=()
 if [ "$COMMAND" = list ] && [ -n "${STATUS_DIR:-}" ]; then
-  STATUS_MOUNT=(-v "$STATUS_DIR:/var/lib/portal/status:ro")
+  EXTRA_MOUNTS=(-v "$STATUS_DIR:/var/lib/portal/status:ro")
 fi
 ARGS=("$COMMAND")
 if [ -n "$SLUG" ]; then ARGS+=("$SLUG"); fi
+# Backup (HKA-74): eine Datei je Tag in REGISTRY_BACKUP_DIR, ein zweiter Lauf am selben Tag ersetzt sie.
+if [ "$COMMAND" = backup ]; then
+  : "${REGISTRY_BACKUP_DIR:?REGISTRY_BACKUP_DIR $M_MISSING $ENV_FILE}"
+  EXTRA_MOUNTS=(-v "$REGISTRY_BACKUP_DIR:/var/backups/portal:rw")
+  ARGS+=("/var/backups/portal/registry-$(date +%F).db")
+fi
 ARGS+=(--config "$PORTAL_CONFIG_IN_IMAGE")
 if [ -n "$OWNER" ]; then ARGS+=(--owner "$OWNER"); fi
 
@@ -117,9 +123,9 @@ exec docker run --rm -i \
   --cap-drop ALL --security-opt no-new-privileges \
   -e "PORTAL_LANG=$LANG_CODE" \
   --memory 256m --pids-limit 64 \
-  -v "$MANIFESTS_DIR:/var/lib/portal/manifests:$WRITABLE" \
-  -v "$REGISTRY_DIR:/var/lib/portal/registry:$WRITABLE" \
-  ${STATUS_MOUNT[@]+"${STATUS_MOUNT[@]}"} \
+  -v "$MANIFESTS_DIR:/var/lib/portal/manifests:ro" \
+  -v "$REGISTRY_DIR:/var/lib/portal/registry:rw" \
+  ${EXTRA_MOUNTS[@]+"${EXTRA_MOUNTS[@]}"} \
   --entrypoint python \
   "$PORTAL_IMAGE" \
   -m portal.registry "${ARGS[@]}"

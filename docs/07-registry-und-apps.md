@@ -170,9 +170,44 @@ Menü läuft weiter.
 Reihenfolge beim Stilllegen: erst das Manifest löschen, dann `retired.json` schreiben. Scheitert das Schreiben, ist die App trotzdem aus
 dem Menü, und der Name bleibt an den Besitzer gebunden; nur die Sperrfrist fehlt dann.
 
-**Abweichungen von 03 §3 bis §6:** Dateien statt SQLite, kein Löschen nach der Sperrfrist (`purge`), keine Zuweisung durch einen Operator.
-Alle Zugriffe auf Manifest-Ordner, `owners.json` und `retired.json` laufen über `Registrar`; für die SQLite-Registry wird nur diese Klasse
-ersetzt, Befehle und Fehlercodes bleiben gleich.
+**Abweichungen von 03 §3 bis §6:** kein Löschen nach der Sperrfrist (`purge`), keine Zuweisung durch einen Operator. Ohne
+`registry.db` liegen die Daten in Dateien (Manifest-Ordner, `owners.json`, `retired.json`, Klasse `Registrar`); mit `registry.db` in SQLite
+(Klasse `DbRegistrar`, nächster Abschnitt). Befehle und Fehlercodes sind in beiden Fällen gleich.
+
+## Registry in SQLite (HKA-74)
+
+Auf der VM hält die Registry ihre Daten in `/var/lib/portal/registry/registry.db` (Schlüssel `registry.db`, `registry/db.py`). So gehen
+Registrierungen bei einem Neustart nicht verloren, und zwei gleichzeitige Registrierungen schreiben nicht übereinander. Lokal bleibt es beim
+Manifest-Ordner, solange `registry.db` fehlt; neue Test-Apps also weiter als `dev/manifests/<slug>.json`.
+
+| Thema | Umsetzung |
+|---|---|
+| Datei | SQLite im WAL-Modus, Fremdschlüssel an, Migrationen über `PRAGMA user_version`. Ist die Datei neuer als der Code, startet nichts. |
+| Schreiben | eine Transaktion je Vorgang mit `BEGIN IMMEDIATE`. Hält ein anderer Schreiber die Sperre länger als 10 s: **PF-204**. |
+| Ablehnung | Ein ungültiges Manifest (**PF-104**) wird geprüft, bevor die Datenbank geöffnet wird. Ein belegter Name (**PF-202**) bricht die Transaktion ab. Die Datenbank bleibt in beiden Fällen unverändert. |
+| Nachladen | Jeder Schreibvorgang hängt eine Zeile an `audit` an. Das Portal vergleicht alle `refresh_seconds` die höchste `audit.id` und lädt bei einer Änderung neu (`SqliteSource`). |
+| Stilllegen | Die Zeile bleibt mit Besitzer, Manifest und `retired_at`; Sperrfrist und Rückkehr wie oben. |
+| Status | weiter beim Prober (`status.json`, `monitor.db`), nicht in der Datenbank. |
+
+Tabellen (Migration 1):
+
+- `apps`: `slug`, `manifest_json`, `version`, `owner_repo` (leer bei von Hand eingerichteten Apps aus dem alten Ordner),
+  `registered_at`, `updated_at`, `retired_at`. `slug` mit derselben Prüfung wie in 03 §2.1.
+- `audit`: `id`, `ts`, `actor`, `action` (`app_put`, `app_retire`, `roles_set`, `migrate`), `slug`, `detail`. Nur anhängbar,
+  `UPDATE` und `DELETE` brechen per Trigger ab.
+
+**Abweichung von 03 §2.1 (im Team entschieden, HKA-74):** Ohne `image_digest`, `status`, Prüffelder und Tabelle `deployments`.
+`portal-deploy` kennt keinen Image-Digest, und den Status setzt der Prober im Speicher. Das kommt mit einem eigenen Ticket.
+
+Befehle (auf der VM über `portal-deploy`, lokal mit `uv run python -m portal.registry … --config <yml>`):
+
+| Befehl | Wirkung |
+|---|---|
+| `migrate` | übernimmt einmal den alten Stand: gültige Manifeste mit Besitzer aus `owners.json`, stillgelegte Namen aus `retired.json` mit Zeitpunkt. Ungültige und doppelte Dateien werden genannt und übersprungen. Was schon in der Datenbank steht, bleibt; ein zweiter Lauf ändert nichts. |
+| `backup <path>` | konsistente Kopie der laufenden Datenbank (`sqlite3.Connection.backup`), geprüft mit `PRAGMA integrity_check`, erst dann unter `<path>` abgelegt. |
+
+**Wiederherstellen:** Portal stoppen, die Kopie als `registry.db` in den Ordner legen (vorher `registry.db-wal` und `registry.db-shm`
+löschen), Portal starten. Menü und Routen entstehen daraus neu.
 
 Einrichtung auf der VM, Ablauf je App und Testanleitungen: [`extras/compose/vm/deploy/README.md`](../extras/compose/vm/deploy/README.md).
 
@@ -192,7 +227,8 @@ Eine Quelle erfüllt das Protocol `RegistrySource` (`registry/sources.py`):
 - `load() -> dict[str, AppView]`: alle Apps laden,
 - `fingerprint() -> Hashable`: ändert sich, sobald `load()` etwas anderes liefern würde.
 
-`ManifestDirectorySource` (Ordner mit JSON-Dateien plus `state.yml`, oder mit `probe` plus Prober) ist der Ersatz für die SQLite-Registry. Eine neue Quelle wird in
+`SqliteSource` (`registry/db.py`, mit `registry.db`) liest die SQLite-Registry, `ManifestDirectorySource` (Ordner mit JSON-Dateien plus
+`state.yml`, oder mit `probe` plus Prober) den Manifest-Ordner. Eine neue Quelle wird in
 `context.py` (`_build_registry`) verdrahtet; Menü, Zugriff und Statusseite ändern sich dadurch nicht.
 
 ## Snapshot
@@ -276,6 +312,36 @@ Entfernen löscht die Datei in `dev/manifests/`; `git restore dev/manifests` und
 Die Grants wirken nur, wo das Anmeldesystem sie liest: in dev kommen die Rollen aus `users.yml`, und das Security-Gateway liest
 `grants.yml` nur mit gesetztem `GW_GRANTS_FILE` (auf der VM derzeit nicht gesetzt). Die Maintainer der Dokumentation wirken dagegen
 überall, weil das Portal sie selbst prüft.
+
+### Änderungsprotokoll (`/_portal/admin/protokoll`, HKA-141)
+
+Jede erfolgreiche Änderung aus der Tabelle oben kommt ins Änderungsprotokoll: Zeitpunkt, Person (Name und Subject), Art der Änderung,
+Objekt (App oder Person) sowie Wert vorher und nachher. Die Seite ist nur für `platform-admin` (Menü „Plattform“ → „Änderungsprotokoll“
+und Link auf der Verwaltungsseite), zeigt die neuesten 100 Einträge und darunter „Ältere Einträge“. Andere Rollen bekommen 403.
+
+| Art (`action`) | Objekt | Vorher | Nachher |
+|---|---|---|---|
+| `app_remove` | App | Rollen der App | – |
+| `app_roles` | App | Rollen vorher | Rollen nachher |
+| `grant_set` | Person (Subject) | zusätzliche Rollen vorher, „–“ ohne Eintrag | zusätzliche Rollen nachher |
+| `grant_delete` | Person | zusätzliche Rollen vorher | – (auch beim Speichern ohne Rolle) |
+| `maintainer_add` / `maintainer_remove` | Person | – / `maintainer` | `maintainer` / – |
+
+Ändert sich nichts (gleiche Rollen gespeichert, Maintainer schon freigegeben, Fehler oder abgelehnte Eingabe), gibt es keinen Eintrag.
+
+- **Speicher:** SQLite-Datei `registry.audit_db` (`registry/audit.py`, Klasse `AuditLog`), Schema über Migrationen mit `PRAGMA user_version`
+  wie beim Monitor. Auf der VM und im Compose-Stack `/var/lib/portal/registry/audit.db` im beschreibbaren Registry-Ordner, lokal
+  `dev/audit.db` (in `.gitignore`; löschen setzt das Protokoll zurück). Ohne `audit_db` sagt die Seite „nicht eingerichtet“; lässt sich
+  die Datei nicht öffnen, startet das Portal trotzdem ohne Protokoll (`audit_db_unavailable` im Log).
+- **Nicht änderbar:** Es gibt keine Route zum Ändern oder Löschen (POST, PUT, PATCH und DELETE auf die Seite ergeben 405), `AuditLog`
+  kann nur anhängen, und Trigger in der Datenbank lehnen `UPDATE` und `DELETE` ab. Wer Zugriff auf die Datei hat, kann sie natürlich
+  trotzdem löschen oder ersetzen; dagegen hilft nur die Datensicherung.
+- **Schreibfehler:** Die Änderung ist dann schon geschehen und bleibt; der Eintrag steht vollständig als `audit_write_failed` im Log,
+  zusätzlich zur Zeile `admin_action`.
+- **Nicht im Protokoll:** Registrieren und Entfernen über `python -m portal.registry` (Pipeline, `portal-deploy`), von Hand bearbeitete
+  Dateien (`grants.yml`, Manifeste, `editors.json`) und Änderungen an der Dokumentation selbst (die stehen in `changes.jsonl`, siehe
+  [06](06-oberflaeche.md#dokumentation-_portaldocs)). Export und Löschfristen gibt es nicht; die Datei wächst mit jeder Änderung
+  (ein Eintrag braucht etwa 200 Byte).
 
 
 ## Interne lesende API für den separaten Gateway
