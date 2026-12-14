@@ -271,11 +271,13 @@ class DbRegistrar:
         """
         self._retire(slug, None)
 
-    def set_roles(self, slug: str, roles: list[str] | tuple[str, ...] | frozenset[str]) -> None:
+    def set_roles(self, slug: str, roles: list[str] | tuple[str, ...] | frozenset[str]) -> list[str]:
         """Die Rollen einer aktiven App ändern: ``roles`` im Manifest ersetzen und erneut prüfen.
 
         :param slug: Name der App
         :param roles: Neue Rollen, mindestens eine, alle aus dem Vokabular
+        :return: Die Rollen vorher, sortiert (für das Änderungsprotokoll, HKA-141)
+        :rtype: list[str]
         :raises NotRegistered: Falls es zu dem Namen keine aktive App gibt
         :raises InvalidRoles: Falls keine oder eine unbekannte Rolle übergeben wird
         :raises Rejected: PF-204 bei laufendem Schreibvorgang
@@ -290,6 +292,7 @@ class DbRegistrar:
             if row is None or row["retired_at"] is not None:
                 raise NotRegistered(slug)
             manifest = json.loads(row["manifest_json"])
+            before = manifest.get("roles")
             manifest["roles"] = wanted
             try:
                 # lenient: nur die Rollen ändern sich, ältere Manifeste ohne englische Felder bleiben änderbar (HKA-101)
@@ -299,6 +302,7 @@ class DbRegistrar:
             conn.execute("UPDATE apps SET manifest_json = ? WHERE slug = ?",
                          (json.dumps(manifest, ensure_ascii=False), slug))
             self._audit(conn, ADMIN_ACTOR, "roles_set", slug, {"roles": wanted})
+        return sorted(role for role in before if isinstance(role, str)) if isinstance(before, list) else []
 
     def _retire(self, slug: str, owner: str | None) -> None:
         """Eine App stilllegen, mit Besitzerprüfung (``owner``) oder ohne (``None``, Plattform-Admin).

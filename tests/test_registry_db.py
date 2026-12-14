@@ -263,7 +263,7 @@ def test_other_owner_may_take_the_name_after_the_cooldown(cfg_path):
 def test_admin_sets_roles_and_removes(cfg_path, db):
     reg = registrar(cfg_path)
     reg.register(json.dumps(GOOD).encode(), OWNER)
-    reg.set_roles("pruefung", ["employee", "student"])
+    assert reg.set_roles("pruefung", ["employee", "student"]) == ["student"]     # Rollen vorher, fürs Protokoll
     assert json.loads(rows(db)["apps"][0][1])["roles"] == ["employee", "student"]
     reg.remove_as_admin("pruefung")
     with pytest.raises(NotRegistered):
@@ -276,6 +276,20 @@ def test_admin_page_uses_the_database(cfg_path):
     client = login(TestClient(create_app(cfg_path), follow_redirects=False), "admin")
     page = client.get("/_portal/admin")
     assert page.status_code == 200 and "pruefung" in page.text and OWNER in page.text
+
+
+
+def test_admin_change_with_database_lands_in_the_audit_log(cfg_path):
+    """Mit ``registry.db`` stehen im Änderungsprotokoll (HKA-141) die alten Rollen, nicht „gab es nicht“."""
+    cfg_path.write_text(cfg_path.read_text(encoding="utf-8") + "  audit_db: registry/audit.db\n", encoding="utf-8")
+    registrar(cfg_path).register(json.dumps(GOOD).encode(), OWNER)
+    client = login(TestClient(create_app(cfg_path), follow_redirects=False), "admin")
+    csrf = client.get("/_portal/admin").text.split('name="csrf" value="', 1)[1].split('"', 1)[0]
+    r = client.post("/_portal/admin/apps/pruefung/roles", data={"csrf": csrf, "roles": ["student", "employee"]})
+    assert r.status_code == 303
+    [entry] = client.app.state.portal.audit.entries()
+    assert (entry.action, entry.object, entry.old_value, entry.new_value) == (
+        "app_roles", "pruefung", ("student",), ("employee", "student"))
 
 
 # --- AK4: Backup ---
