@@ -1,6 +1,7 @@
 """Real portal + standalone gateway + supplied SyncShare SDK app (bwSync explorer), in-process only."""
 from dataclasses import replace
 import importlib
+import importlib.util
 import json
 from pathlib import Path
 import shutil
@@ -88,9 +89,11 @@ def test_complete_portal_app_flow(env, tmp_path, monkeypatch):
         for name in ('platform_sdk.jwks', 'platform_sdk.layout'):
             module = importlib.import_module(name)
             monkeypatch.setattr(module, 'httpx', SimpleNamespace(AsyncClient=sdk_client, HTTPError=httpx.HTTPError))
-        # Den gemeinsamen Client zum Portal (Menü, JWKS) legt seit HKA-162 platform_sdk.httpclient an.
-        monkeypatch.setattr(importlib.import_module('platform_sdk.httpclient'), 'httpx',
-                            SimpleNamespace(AsyncClient=sdk_client))
+        # Den gemeinsamen Client zum Portal (Menü, JWKS) legt seit HKA-162 (SDK 1.6.0-dev) platform_sdk.httpclient an.
+        # Die Test-App kann noch eine ältere SDK-Kopie ohne dieses Modul haben; dann reicht das Ersetzen oben.
+        if importlib.util.find_spec('platform_sdk.httpclient') is not None:
+            monkeypatch.setattr(importlib.import_module('platform_sdk.httpclient'), 'httpx',
+                                SimpleNamespace(AsyncClient=sdk_client))
         # Exercise the real SDK file transport; only the external adapter (bwSync account) is simulated.
         adapter_files = {}
         adapter_folders = set()
