@@ -24,12 +24,18 @@ Portal-Registry und `hka-adapter-data` (Ticket: nicht im Umfang; gespeicherte bw
 - **SQLite konsistent (AK3):** Datenbanken werden mit der Online-Backup-API von SQLite kopiert, nicht als Datei. Die
   Kopie ist auch vollständig, wenn die App gerade schreibt (WAL-Modus). Danach muss jede Kopie `PRAGMA integrity_check`
   bestehen, sonst gilt die Sicherung des Volumes als fehlgeschlagen und es entsteht kein Archiv.
+- **`verify` auch für große Archive (HKA-155):** Es entpackt immer nur eine Datenbank auf einmal nach `/tmp` (tmpfs mit
+  512 MiB, zählt zum Speicherlimit), prüft sie und löscht sie wieder. Alle anderen Dateien werden nur gelesen. Das Archiv
+  darf also größer als 512 MiB sein; passt eine einzelne Datenbank nicht, steht „zu groß zum Prüfen“ da.
 - **Keine Secrets (AK4):** Eingehängt werden nur die App-Volumes, nie `/srv/portal/gateway/secrets`.
   `hka-app-backup check-secrets` prüft das nach und gibt nur Trefferzahlen aus, nie Inhalte.
 - **Portal ohne Docker:** Das Portal liest nur `status.json` und legt für „Jetzt sichern“ eine leere Datei
   `requests/<slug>` an (`_all` für alle Apps). `hka-app-backup-request.path` startet dann
   `hka-app-backup requests`. Das Skript prüft den Namen noch einmal und liest den Inhalt der Datei nicht.
-- Besitzer und Rechte der Dateien bleiben im Archiv erhalten. Nach dem Wiederherstellen kann die App wieder schreiben.
+- Besitzer und Rechte der Dateien bleiben im Archiv erhalten. Den Wurzelordner `/data` selbst enthält das Archiv nicht;
+  sein Besitzer und seine Rechte stehen seit HKA-156 in der `<volume>.json` neben dem Archiv, und `restore` setzt sie
+  wieder. So kann die App auch in einem **neu angelegten** Volume schreiben. In einem vorhandenen Volume bleibt der
+  Besitzer ohnehin. Archive von vor HKA-156 haben diese Angabe nicht (siehe „Volume ganz verloren“).
 
 ## Einrichten (einmalig, als sadmin)
 
@@ -91,8 +97,35 @@ Das Skript stoppt alle Container, die ein Volume der App benutzen (auch abgestü
 Volumes, spielt das Archiv zurück, prüft jede Datenbank mit `PRAGMA integrity_check` und startet die Container wieder.
 Danach im Portal unter `/_portal/status` prüfen, ob die App wieder „in Betrieb“ ist, und die Daten in der App ansehen.
 
+Das Archiv wird **vor** dem Löschen einmal ganz gelesen. Ist es kaputt (falsche Prüfsumme, `.json` fehlt oder ist kaputt,
+Archiv abgeschnitten), bleibt das Volume unverändert, das Skript meldet den Fehler (Exit 1) und startet die App wieder.
+Scheitert das Zurückspielen erst **nach** dem Löschen (zum Beispiel Platte voll), ist das Volume unvollständig: Die App
+bleibt gestoppt, das Skript sagt es, und der Weg ist ein älterer Lauf:
+`sudo hka-app-backup restore <slug> --run <älterer Lauf>` (Läufe mit `list`). Erst nach einem erfolgreichen Lauf startet
+das Skript die App wieder.
+
 Wiederherstellen gibt es bewusst **nicht** im Portal: Es überschreibt Daten und gehört auf die Kommandozeile mit
 Bestätigung.
+
+## Volume ganz verloren
+
+`restore` legt weder das Volume noch den Container der App an und meldet sonst „kein Volume gefunden“. Reihenfolge:
+
+```bash
+sudo docker volume create app-noten-data                 # Name wie vorher; bei Volumes mit eigener compose.yml: app-<slug>_<name>
+sudo hka-app-backup restore noten                        # fragt nach dem Namen der App
+# danach den Container der App neu anlegen (tools/deploy.sh der App bzw. ihre compose.yml)
+```
+
+`restore` setzt Besitzer und Rechte von `/data` aus der `.json`, die App kann danach schreiben. Bei einem **alten Archiv**
+(ohne `root_uid` in der `.json`) gehört `/data` nach dem Zurückspielen in ein neues Volume `root`, und die App meldet
+„attempt to write a readonly database“. Zwei Wege: den Container der App **vor** `restore` anlegen (Docker übernimmt beim
+ersten Einhängen eines leeren Volumes den Besitzer des Ordners aus dem Image, `restore` überschreibt nur den Inhalt), oder
+nach `restore` den Besitzer von Hand setzen:
+
+```bash
+sudo docker run --rm -v app-noten-data:/data alpine chown 10001:10001 /data
+```
 
 ## Archive außerhalb der VM (offen)
 
