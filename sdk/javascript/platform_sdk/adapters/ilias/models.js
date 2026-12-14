@@ -88,6 +88,32 @@ function newFiles(data) {
   });
 }
 
+const PROBLEM_RE = /^[a-z][a-z0-9-]{0,63}$/;
+
+/**
+ * Ein Kurs der Übersicht mit seinen neuen Dateien: `{course, files, problem}`. `problem`: warum es für diesen Kurs
+ * keine Liste gibt, sonst `null`. Bekannt: `ilias-forbidden`, `ilias-not-found`, `technical` (Konstanten in
+ * `errors`); einen anderen Wert wie `technical` behandeln. Ein Problem betrifft nur diesen Kurs.
+ */
+function courseNews(item) {
+  plain(item, "Kurs der Übersicht");
+  onlyKeys(item, new Set(["course", "files", "problem"]));
+  if (!Array.isArray(item.files) || item.files.length > 2000) throw new ContractError("files");
+  if (item.problem !== null && (typeof item.problem !== "string" || !PROBLEM_RE.test(item.problem))) {
+    throw new ContractError("problem");
+  }
+  return Object.freeze({ course: course(item.course), files: Object.freeze(item.files.map(newFile)), problem: item.problem });
+}
+
+/** Alle eigenen Kurse mit ihren neuen Dateien der letzten `days` Tage, in einem Aufruf, Kurse nach Titel. */
+function overview(data) {
+  plain(data, "Übersicht");
+  onlyKeys(data, new Set(["days", "items"]));
+  if (!(Number.isInteger(data.days) && data.days >= 1 && data.days <= 90)) throw new ContractError("days");
+  if (!Array.isArray(data.items) || data.items.length > 500) throw new ContractError("items");
+  return Object.freeze({ days: data.days, items: Object.freeze(data.items.map(courseNews)) });
+}
+
 const TYPE_RE = /^[a-z]{2,10}$/;
 const MEDIA_RE = /^[a-z]+\/[a-z0-9.+-]+$/;
 const OBJECT_KEYS = new Set(["ref_id", "type", "title", "description", "created", "updated", "size", "extension", "link"]);
@@ -157,4 +183,4 @@ function fileInfo(data) {
   });
 }
 
-module.exports = { ContractError, course, courseList, newFile, newFiles, recentFiles, iliasObject, objectList, fileInfo };
+module.exports = { ContractError, course, courseList, newFile, newFiles, courseNews, overview, recentFiles, iliasObject, objectList, fileInfo };

@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from ...errors import AdapterError
 from ..transport import CONTRACT_VIOLATION, Transport
-from .models import CourseList, FileInfo, NewFiles, ObjectList, RecentFiles
+from .models import CourseList, FileInfo, NewFiles, ObjectList, Overview, RecentFiles
 
 MAX_DOWNLOAD = 10 * 1024 * 1024  # Grenze des Adapters; mehr liefert er nie (ilias-too-large)
 
@@ -29,8 +29,8 @@ def _checked(model, data):
 
 
 class IliasClient:
-    """ILIAS der angemeldeten Person (über den ILIAS-Adapter, Recht ``ilias:read``): Kurse, Inhalt von Kursen, Gruppen
-    und Ordnern, neue Dateien, Datei-Infos und Download.
+    """ILIAS der angemeldeten Person (über den ILIAS-Adapter, Recht ``ilias:read``): Kurse, Übersicht mit neuen
+    Dateien, Inhalt von Kursen, Gruppen und Ordnern, neue Dateien, Datei-Infos und Download.
 
     Die Person bestimmt der Adapter aus dem Ausweis, nie die App. Grenze ist ihr Leserecht in ILIAS. Fehler kommen als
     :class:`AdapterError`; ``type`` nennt den Fall, z. B. ``ilias-no-account``, ``ilias-not-found``,
@@ -47,6 +47,13 @@ class IliasClient:
             return CourseList.model_validate(data)
         except ValidationError:
             raise AdapterError(502, CONTRACT_VIOLATION, "") from None
+
+    async def overview(self, days: int = 7) -> Overview:
+        """Alle eigenen Kurse mit ihren neuen Dateien der letzten ``days`` Tage (1–90) in einem Aufruf, Kurse nach Titel.
+        Statt ``courses()`` und je Kurs ``new_files()``. Scheitert nur ein Kurs, gelingt der Aufruf trotzdem: Der Kurs
+        hat dann ``problem`` und keine Dateien."""
+        _days(days)
+        return _checked(Overview, await self._t.get("/ilias/uebersicht", {"tage": str(days)}))
 
     async def new_files(self, ref_id: int, *, days: int = 7) -> NewFiles:
         """Dateien eines eigenen Kurses, in den letzten ``days`` Tagen (1–90) angelegt oder geändert, neueste zuerst."""

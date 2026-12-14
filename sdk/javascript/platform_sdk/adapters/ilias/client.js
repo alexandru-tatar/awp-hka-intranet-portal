@@ -4,7 +4,7 @@
 
 const { AdapterError } = require("../../errors");
 const { CONTRACT_VIOLATION } = require("../transport");
-const { ContractError, courseList, fileInfo, newFiles, objectList, recentFiles } = require("./models");
+const { ContractError, courseList, fileInfo, newFiles, objectList, overview, recentFiles } = require("./models");
 
 const MAX_DOWNLOAD = 10 * 1024 * 1024; // Grenze des Adapters; mehr liefert er nie (ilias-too-large)
 
@@ -26,8 +26,8 @@ function checked(parse, data) {
 }
 
 /**
- * ILIAS der angemeldeten Person (über den ILIAS-Adapter, Recht `ilias:read`): Kurse, Inhalt von Kursen, Gruppen und
- * Ordnern, neue Dateien, Datei-Infos und Download.
+ * ILIAS der angemeldeten Person (über den ILIAS-Adapter, Recht `ilias:read`): Kurse, Übersicht mit neuen Dateien,
+ * Inhalt von Kursen, Gruppen und Ordnern, neue Dateien, Datei-Infos und Download.
  *
  * Die Person bestimmt der Adapter aus dem Ausweis, nie die App. Grenze ist ihr Leserecht in ILIAS. Fehler kommen als
  * `AdapterError`; `type` nennt den Fall, z. B. `ilias-no-account`, `ilias-not-found`, `ilias-forbidden`,
@@ -41,6 +41,16 @@ class IliasClient {
   /** Eigene Kurse, nach Titel sortiert. */
   async courses(req) {
     return checked(courseList, await this._t.get(req, "/ilias/kurse", null));
+  }
+
+  /**
+   * Alle eigenen Kurse mit ihren neuen Dateien der letzten `days` Tage (1–90) in einem Aufruf, Kurse nach Titel. Statt
+   * `courses()` und je Kurs `newFiles()`. Scheitert nur ein Kurs, gelingt der Aufruf trotzdem: Der Kurs hat dann
+   * `problem` und keine Dateien.
+   */
+  async overview(req, { days = 7 } = {}) {
+    checkDays(days);
+    return checked(overview, await this._t.get(req, "/ilias/uebersicht", { tage: String(days) }));
   }
 
   /** Dateien eines eigenen Kurses, in den letzten `days` Tagen (1–90) angelegt oder geändert, neueste zuerst. */

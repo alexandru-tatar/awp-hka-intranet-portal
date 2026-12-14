@@ -1,0 +1,48 @@
+{
+  "_zweck": "Übersicht (ilias-lokal): gleiche Fälle für Python (test_ilias_uebersicht.py) und JavaScript (ilias-uebersicht.test.js). Nur erfundene Daten.",
+  "gueltig": {
+    "days": 14,
+    "items": [
+      {"course": {"ref_id": 102, "title": "Betriebssysteme", "link": "https://ilias.example.test/goto.php?target=crs_102&client_id=HSKA"},
+       "files": [], "problem": "ilias-forbidden"},
+      {"course": {"ref_id": 103, "title": "Chemie", "link": "https://ilias.example.test/goto.php?target=crs_103&client_id=HSKA"},
+       "files": [], "problem": "technical"},
+      {"course": {"ref_id": 101, "title": "Mathematik 1", "link": "https://ilias.example.test/goto.php?target=crs_101&client_id=HSKA"},
+       "files": [{"ref_id": 201, "title": "Blatt 1.pdf", "folder": ["Übungen"], "created": "2026-12-07T10:00:00+01:00",
+                  "updated": "2026-12-07T10:00:00+01:00", "size": 2048, "extension": "pdf",
+                  "link": "https://ilias.example.test/goto.php?target=file_201&client_id=HSKA"}],
+       "problem": null},
+      {"course": {"ref_id": 104, "title": "Physik", "link": "https://ilias.example.test/goto.php?target=crs_104&client_id=HSKA"},
+       "files": [], "problem": "ilias-neuer-fall"}
+    ]
+  },
+  "ungueltig": [
+    {"warum": "unbekanntes Feld oben", "antwort": {"days": 14, "items": [], "neu": 1}},
+    {"warum": "days fehlt", "antwort": {"items": []}},
+    {"warum": "days zu groß", "antwort": {"days": 91, "items": []}},
+    {"warum": "items keine Liste", "antwort": {"days": 14, "items": {}}},
+    {"warum": "problem fehlt", "antwort": {"days": 14, "items": [
+      {"course": {"ref_id": 101, "title": "M", "link": "https://ilias.example.test/x"}, "files": []}]}},
+    {"warum": "problem mit Großbuchstaben", "antwort": {"days": 14, "items": [
+      {"course": {"ref_id": 101, "title": "M", "link": "https://ilias.example.test/x"}, "files": [], "problem": "Technical"}]}},
+    {"warum": "problem keine Zeichenkette", "antwort": {"days": 14, "items": [
+      {"course": {"ref_id": 101, "title": "M", "link": "https://ilias.example.test/x"}, "files": [], "problem": 1}]}},
+    {"warum": "Kurs ohne https", "antwort": {"days": 14, "items": [
+      {"course": {"ref_id": 101, "title": "M", "link": "http://ilias.example.test/x"}, "files": [], "problem": null}]}},
+    {"warum": "unbekanntes Feld im Kurs der Übersicht", "antwort": {"days": 14, "items": [
+      {"course": {"ref_id": 101, "title": "M", "link": "https://ilias.example.test/x"}, "files": [], "problem": null, "neu": 0}]}},
+    {"warum": "Datei ohne Zeitzone", "antwort": {"days": 14, "items": [
+      {"course": {"ref_id": 101, "title": "M", "link": "https://ilias.example.test/x"}, "problem": null,
+       "files": [{"ref_id": 201, "title": "a", "folder": [], "created": "2026-12-07T10:00:00", "updated": "2026-12-07T10:00:00",
+                  "size": 1, "extension": null, "link": "https://ilias.example.test/f"}]}]}},
+    {"warum": "Liste statt Objekt", "antwort": []}
+  ],
+  "fake": {
+    "tage": 14,
+    "erwartet": [
+      {"ref_id": 102, "title": "Betriebssysteme", "problem": "ilias-forbidden", "dateien": []},
+      {"ref_id": 103, "title": "Chemie", "problem": "technical", "dateien": []},
+      {"ref_id": 101, "title": "Mathematik 1", "problem": null, "dateien": [202, 201]}
+    ]
+  }
+}

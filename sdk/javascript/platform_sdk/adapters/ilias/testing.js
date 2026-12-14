@@ -12,7 +12,7 @@
  */
 
 const { AdapterError } = require("../../errors");
-const { BACKEND_UNAVAILABLE, DOWNLOAD_TOO_LARGE, NO_USER_CONTEXT } = require("../transport");
+const { BACKEND_TIMEOUT, BACKEND_UNAVAILABLE, DOWNLOAD_TOO_LARGE, NO_USER_CONTEXT } = require("../transport");
 const errors = require("./errors");
 const { IliasClient, MAX_DOWNLOAD } = require("./client");
 
@@ -43,6 +43,8 @@ const MEDIA_TYPES = {
  * - `accounts`: Personen (`sub`) mit verbundenem Konto; `null` (Standard): jede Person. Sonst `ilias-no-account`.
  * - `forbidden`: Kurse, Ordner oder Dateien (ref_id), die ILIAS verweigert (`ilias-forbidden`). Wie im Adapter (und in
  *   ILIAS 9) nur genau diese Objekte, nicht, was darunter liegt; in Listen fehlen sie.
+ * - `broken`: Kurse (ref_id), deren neue Dateien technisch scheitern (`backend-timeout`); in der Übersicht steht bei
+ *   ihnen `problem = "technical"`, die anderen Kurse bleiben.
  * - `calls`: jeder Aufruf als `[methode, pfad, params]`.
  * - `fail = [status, type]`: jeder folgende Aufruf scheitert so (`type` null → `backend-unavailable`).
  */
@@ -54,6 +56,7 @@ class FakeIlias {
     this.folders = new Map();
     this.accounts = null;
     this.forbidden = new Set();
+    this.broken = new Set();
     this.calls = [];
     this.fail = null;
     this._installed = null;
@@ -128,6 +131,7 @@ class FakeIlias {
       const items = [...this.courses].sort((a, b) => a[1].toLowerCase().localeCompare(b[1].toLowerCase()));
       return { items: items.map(([refId, title]) => ({ ref_id: refId, title, link: link(`crs_${refId}`) })) };
     }
+    if (pathName === "/ilias/uebersicht") return this._overview(Number(params?.tage ?? "7"));
     const match = /^\/ilias\/kurse\/(\d+)\/neue-dateien$/.exec(pathName);
     if (match) return this._newFiles(Number(match[1]), Number(params?.tage ?? "7"));
     const object = /^\/ilias\/objekte\/(\d+)\/(inhalt|neue-dateien)$/.exec(pathName);
@@ -232,6 +236,7 @@ class FakeIlias {
   _newFiles(course, days) {
     if (!this.courses.has(course)) throw new AdapterError(404, errors.NOT_FOUND, "Fake");
     if (this.forbidden.has(course)) throw new AdapterError(403, errors.FORBIDDEN, "Fake");
+    if (this.broken.has(course)) throw new AdapterError(504, BACKEND_TIMEOUT, "Fake");
     const since = this.now.getTime() - days * DAY;
     const recent = this.files.get(course).filter((f) => newest(f) >= since);
     recent.sort((a, b) => newest(b) - newest(a) || b.ref_id - a.ref_id);
@@ -240,6 +245,22 @@ class FakeIlias {
       days,
       items: recent.map((f) => this._item(f, f.folder)),
     };
+  }
+
+  /** Wie der Adapter: Kurse nach Titel, je Kurs die neuen Dateien; ein Problem steht nur bei diesem Kurs. */
+  _overview(days) {
+    const courses = [...this.courses].sort((a, b) => a[1].toLowerCase().localeCompare(b[1].toLowerCase()));
+    const items = courses.map(([refId, title]) => {
+      const course = { ref_id: refId, title, link: link(`crs_${refId}`) };
+      try {
+        return { course, files: this._newFiles(refId, days).items, problem: null };
+      } catch (err) {
+        if (!(err instanceof AdapterError)) throw err;
+        const known = err.type === errors.FORBIDDEN || err.type === errors.NOT_FOUND;
+        return { course, files: [], problem: known ? err.type : errors.TECHNICAL };
+      }
+    });
+    return { days, items };
   }
 }
 

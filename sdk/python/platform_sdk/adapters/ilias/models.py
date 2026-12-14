@@ -42,6 +42,24 @@ class NewFiles(_Strict):
     items: list[NewFile] = Field(max_length=2000)
 
 
+PROBLEM = r"^[a-z][a-z0-9-]{0,63}$"
+
+
+class CourseNews(_Strict):
+    """Ein Kurs der Übersicht mit seinen neuen Dateien. ``problem``: warum es für diesen Kurs keine Liste gibt, sonst
+    ``None``. Bekannt: ``ilias-forbidden``, ``ilias-not-found``, ``technical`` (Konstanten in ``errors``); einen
+    anderen Wert wie ``technical`` behandeln. Ein Problem betrifft nur diesen Kurs."""
+    course: Course
+    files: list[NewFile] = Field(max_length=2000)
+    problem: str | None = Field(pattern=PROBLEM)
+
+
+class Overview(_Strict):
+    """Alle eigenen Kurse mit ihren neuen Dateien der letzten ``days`` Tage, in einem Aufruf, Kurse nach Titel."""
+    days: int = Field(ge=1, le=90)
+    items: list[CourseNews] = Field(max_length=500)
+
+
 TYPE = r"^[a-z]{2,10}$"
 MEDIA = r"^[a-z]+/[a-z0-9.+-]+$"
 

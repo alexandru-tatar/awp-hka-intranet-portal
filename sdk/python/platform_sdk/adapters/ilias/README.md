@@ -19,6 +19,7 @@ der Person in ILIAS: Was sie dort nicht lesen darf, liefert auch der Adapter nic
 | Python | JavaScript | Recht | Rückgabe |
 |---|---|---|---|
 | `await portal.adapters.ilias.courses()` | `await portal.adapters.ilias.courses(req)` | read | `CourseList`, nach Titel sortiert |
+| `await portal.adapters.ilias.overview(days=7)` | `await portal.adapters.ilias.overview(req, { days: 7 })` | read | `Overview`: alle eigenen Kurse mit ihren neuen Dateien in einem Aufruf |
 | `await portal.adapters.ilias.new_files(ref_id, days=7)` | `await portal.adapters.ilias.newFiles(req, refId, { days: 7 })` | read | `NewFiles`, neueste zuerst (nur eigene Kurse) |
 | `await portal.adapters.ilias.contents(ref_id)` | `await portal.adapters.ilias.contents(req, refId)` | read | `ObjectList`: Inhalt eines Kurses, einer Gruppe oder eines Ordners, eine Ebene |
 | `await portal.adapters.ilias.recent_files(ref_id, days=7)` | `await portal.adapters.ilias.recentFiles(req, refId, { days: 7 })` | read | `RecentFiles`: neue Dateien unterhalb eines Kurses, einer Gruppe oder eines Ordners |
@@ -27,6 +28,11 @@ der Person in ILIAS: Was sie dort nicht lesen darf, liefert auch der Adapter nic
 
 `ref_id` ist eine positive ganze Zahl (aus `courses()`, `contents()` oder einer Dateiliste), `days` liegt zwischen 1
 und 90 (sonst `ValueError` bzw. `TypeError`/`RangeError`, ohne Aufruf des Adapters).
+
+**Übersicht:** Für eine Startseite mit allen Kursen und ihren neuen Dateien reicht `overview()`: ein Aufruf statt
+`courses()` und je Kurs `new_files()`. Scheitert nur ein Kurs, gelingt der Aufruf trotzdem; der Kurs hat dann
+`problem` und keine Dateien. Die App zeigt dann nur bei diesem Kurs einen kurzen Hinweis, der Rest bleibt sichtbar.
+Scheitert die Kursliste selbst, kommt ein Fehler wie bei `courses()`.
 
 **Download:** wie `bwsync.download` nur die Bytes. Dateiname und Typ kommen aus `file_info`; die App antwortet mit
 `download_headers(info.filename)` aus `platform_sdk.common.downloads` und `media_type=info.media_type`. Der Adapter
@@ -45,6 +51,13 @@ letzten `days` Tagen angelegt oder geändert wurden.
 `NewFile`: `ref_id` (int ≥ 1), `title` (str), `folder` (Liste str: Ordner unterhalb des Kurses, von oben nach unten;
 leer = direkt im Kurs), `created` und `updated` (Zeit mit Zeitzone; JavaScript: `Date`), `size` (Bytes oder
 `None`/`null`), `extension` (z. B. `"pdf"` oder `None`/`null`), `link` (https-Adresse nach ILIAS).
+
+`Overview`: `days` (int 1–90), `items` (Liste `CourseNews`, höchstens 500, Kurse nach Titel).
+
+`CourseNews`: `course` (`Course`), `files` (Liste `NewFile`, höchstens 2000, neueste zuerst), `problem` (str oder
+`None`/`null`): warum es für diesen Kurs keine Liste gibt. Bekannt sind `ilias-forbidden` (kein Zugriff),
+`ilias-not-found` (Kurs weg oder nicht mehr Mitglied) und `technical` (technisch nicht abrufbar, z. B. zu langsam);
+Konstanten `errors.FORBIDDEN`, `errors.NOT_FOUND`, `errors.TECHNICAL`. Einen anderen Wert wie `technical` behandeln.
 
 `RecentFiles`: `ref_id` (int), `days` (int 1–90), `items` (Liste `NewFile`, höchstens 2000); `folder` ist hier der
 Pfad unterhalb des gefragten Objekts.
@@ -87,7 +100,8 @@ title)` und `add_file(course, ref_id, title, folder=[…], content=b"…", …)`
 `ilias-too-large`; `versions=n` (JavaScript: `versions: n`) mit zusammen zu großen Versionen (Schätzung wie im
 Adapter) ergibt `ilias-too-many-versions`. Dazu `accounts` (Personen mit Konto, Standard: alle), `forbidden`
 (verweigerte Kurse, Ordner oder Dateien; wie im Adapter und in ILIAS 9 nur genau diese Objekte, nicht, was darunter
-liegt; in Listen fehlen sie), `install(portal)`, `uninstall()`, `calls`, `fail = (status, type)` wie bei
+liegt; in Listen fehlen sie), `broken` (Kurse, deren neue Dateien technisch scheitern: `new_files` gibt
+`backend-timeout`, die Übersicht `problem = "technical"` nur bei diesen Kursen), `install(portal)`, `uninstall()`, `calls`, `fail = (status, type)` wie bei
 `FakeBwSync`.
 
 Bekannte Abweichung im Fake: `contents` sortiert in Python mit `casefold()`, in JavaScript mit `toLowerCase()`. Bei

@@ -11,3 +11,5 @@ NOT_FOUND = "ilias-not-found"  # 404: Kurs, Objekt oder Datei gibt es nicht (meh
 FORBIDDEN = "ilias-forbidden"  # 403: ILIAS verweigert den Zugriff auf den Kurs, das Objekt oder die Datei
 TOO_LARGE = "ilias-too-large"  # 413: Datei größer als 10 MB (Grenze des Adapters)
 TOO_MANY_VERSIONS = "ilias-too-many-versions"  # 413: Datei klein genug, aber alle Versionen zusammen zu groß
+# Kein AdapterError.type, nur in der Übersicht (CourseNews.problem): dieser eine Kurs war technisch nicht abrufbar.
+TECHNICAL = "technical"

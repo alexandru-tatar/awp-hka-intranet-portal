@@ -23,7 +23,7 @@ from urllib.parse import urlencode
 
 from ...context import current_user
 from ...errors import AdapterError
-from ..transport import BACKEND_UNAVAILABLE, DOWNLOAD_TOO_LARGE, NO_USER_CONTEXT
+from ..transport import BACKEND_TIMEOUT, BACKEND_UNAVAILABLE, DOWNLOAD_TOO_LARGE, NO_USER_CONTEXT
 from . import errors
 from .client import MAX_DOWNLOAD, IliasClient
 
@@ -51,6 +51,8 @@ class FakeIlias:
       ``ilias-no-account``.
     - ``forbidden``: Kurse, Ordner oder Dateien (ref_id), die ILIAS verweigert (``ilias-forbidden``). Wie im Adapter
       (und in ILIAS 9) nur genau diese Objekte, nicht, was darunter liegt; in Listen fehlen sie.
+    - ``broken``: Kurse (ref_id), deren neue Dateien technisch scheitern (``backend-timeout``); in der Übersicht steht
+      bei ihnen ``problem = "technical"``, die anderen Kurse bleiben.
     - ``calls``: jeder Aufruf als ``(methode, pfad, params)``.
     - ``fail = (status, type)``: jeder folgende Aufruf scheitert so (``type`` None → ``backend-unavailable``).
     """
@@ -62,6 +64,7 @@ class FakeIlias:
         self.folders: dict[int, dict[str, Any]] = {}
         self.accounts: set[str] | None = None
         self.forbidden: set[int] = set()
+        self.broken: set[int] = set()
         self.calls: list[tuple[str, str, Any]] = []
         self.fail: tuple[int, str | None] | None = None
         self._installed: tuple[Any, Any] | None = None
@@ -131,6 +134,8 @@ class FakeIlias:
             items = sorted(self.courses.items(), key=lambda course: course[1].casefold())
             return {"items": [{"ref_id": ref_id, "title": title, "link": _link(f"crs_{ref_id}")}
                               for ref_id, title in items]}
+        if path == "/ilias/uebersicht":
+            return self._overview(int((params or {}).get("tage", "7")))
         parts = path.split("/")
         if len(parts) == 5 and parts[1:3] == ["ilias", "kurse"] and parts[4] == "neue-dateien" and parts[3].isdigit():
             return self._new_files(int(parts[3]), int((params or {}).get("tage", "7")))
@@ -231,7 +236,22 @@ class FakeIlias:
             raise AdapterError(404, errors.NOT_FOUND, "Fake")
         if course in self.forbidden:
             raise AdapterError(403, errors.FORBIDDEN, "Fake")
+        if course in self.broken:
+            raise AdapterError(504, BACKEND_TIMEOUT, "Fake")
         since = self.now - timedelta(days=days)
         recent = [f for f in self.files[course] if max(f["created"], f["updated"]) >= since]
         recent.sort(key=lambda f: (max(f["created"], f["updated"]), f["ref_id"]), reverse=True)
         return {"course_ref_id": course, "days": days, "items": [self._item(f, f["folder"]) for f in recent]}
+
+    def _overview(self, days: int) -> dict[str, Any]:
+        """Wie der Adapter: Kurse nach Titel, je Kurs die neuen Dateien; ein Problem steht nur bei diesem Kurs."""
+        items = []
+        for ref_id, title in sorted(self.courses.items(), key=lambda course: course[1].casefold()):
+            course = {"ref_id": ref_id, "title": title, "link": _link(f"crs_{ref_id}")}
+            try:
+                files, problem = self._new_files(ref_id, days)["items"], None
+            except AdapterError as error:
+                files = []
+                problem = error.type if error.type in (errors.FORBIDDEN, errors.NOT_FOUND) else errors.TECHNICAL
+            items.append({"course": course, "files": files, "problem": problem})
+        return {"days": days, "items": items}
