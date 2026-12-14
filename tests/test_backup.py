@@ -1,7 +1,10 @@
 """Datensicherung der App-Volumes (HKA-85): Kern ``portal.backup`` ohne Docker."""
 
+import base64
+import hashlib
 import json
 import os
+import random
 import sqlite3
 import tarfile
 from datetime import datetime, timedelta, timezone
@@ -11,8 +14,9 @@ import pytest
 
 from portal.backup import ALL, BackupRequests, read_backup_status, slug_of_volume
 from portal.backup.__main__ import main
-from portal.backup.engine import BackupError, latest_archive, prune, restore_volume, run_backup, run_dirs, \
-    verify_archive
+from portal.backup import engine
+from portal.backup.engine import BackupError, RestoreIncompleteError, latest_archive, prune, restore_volume, \
+    run_backup, run_dirs, verify_archive
 
 T0 = datetime(2026, 12, 1, 1, 30, tzinfo=timezone.utc)
 
@@ -116,6 +120,190 @@ def test_tampered_archive_is_refused_on_restore(vm, tmp_path):
     archive.write_bytes(archive.read_bytes() + b"x")
     with pytest.raises(BackupError, match="Prüfsumme"):
         restore_volume(archive, tmp_path)
+
+
+def broken_archive(vm, how: str) -> Path:
+    """Echte Sicherung, danach beschädigt, mit neu geschriebener Prüfsumme (die Prüfsumme meldet also nichts).
+
+    ``truncated`` wirft beim Entpacken ``EOFError``, ``flipped`` (4 KiB mitten im gepackten Strom gedreht) in der Regel
+    ``zlib.error``; beide sind weder ``OSError`` noch ``tarfile.TarError``.
+    """
+    volume = vm.volume("app-noten-data")
+    make_db(volume / "app.db").close()
+    # Packbar, aber nicht winzig: Base64 von festen Zufallsbytes (gleiche Daten bei jedem Lauf).
+    (volume / "daten.txt").write_bytes(base64.b64encode(random.Random(7).randbytes(300_000)))
+    vm.run()
+    archive = latest_archive(vm.out, "app-noten-data")
+    data = bytearray(archive.read_bytes())
+    if how == "truncated":
+        data = data[: len(data) // 2]
+    else:
+        start = len(data) // 3
+        for i in range(start, start + 4096):
+            data[i] ^= 0xFF
+    archive.write_bytes(bytes(data))
+    meta = archive.with_name("app-noten-data.json")
+    info = json.loads(meta.read_text(encoding="utf-8"))
+    info["sha256"] = hashlib.sha256(archive.read_bytes()).hexdigest()
+    meta.write_text(json.dumps(info), encoding="utf-8")
+    return archive
+
+
+@pytest.mark.parametrize("how", ["truncated", "flipped"])
+def test_broken_archive_with_matching_checksum_raises_backup_error(vm, tmp_path, how):
+    archive = broken_archive(vm, how)
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    with pytest.raises(BackupError, match="entpacken nicht möglich"):
+        restore_volume(archive, dest)
+    with pytest.raises(BackupError, match="entpacken nicht möglich"):
+        verify_archive(archive)
+
+
+@pytest.mark.parametrize("how", ["truncated", "flipped"])
+def test_cli_reports_a_broken_archive_in_german_without_traceback(vm, tmp_path, capsys, how):
+    broken_archive(vm, how)
+    assert main(["verify", "--out", str(vm.out)]) == 1
+    out = capsys.readouterr()
+    assert "FEHLER entpacken nicht möglich" in out.out
+    assert "Traceback" not in out.out + out.err
+
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    assert main(["restore", "--out", str(vm.out), "--volume", "app-noten-data", "--dest", str(dest)]) == 1
+    out = capsys.readouterr()
+    assert "app-noten-data: entpacken nicht möglich" in out.err
+    assert "Traceback" not in out.out + out.err
+
+
+@pytest.mark.parametrize("how", ["truncated", "flipped"])
+def test_restore_of_an_unreadable_archive_leaves_the_volume_untouched(vm, tmp_path, how):
+    """HKA-154 AK1: Prüfsumme passt, Archiv ist kaputt. Das Archiv wird vor dem Löschen gelesen, nichts geht verloren."""
+    archive = broken_archive(vm, how)
+    dest = tmp_path / "dest"
+    (dest / "dateien").mkdir(parents=True)
+    (dest / "app.db").write_text("alt")
+    (dest / "dateien" / "a.txt").write_text("noch da")
+
+    with pytest.raises(BackupError, match="entpacken nicht möglich") as caught:
+        restore_volume(archive, dest)
+
+    assert not isinstance(caught.value, RestoreIncompleteError)
+    assert (dest / "app.db").read_text() == "alt"
+    assert (dest / "dateien" / "a.txt").read_text() == "noch da"
+
+
+def test_failure_after_the_delete_is_reported_as_incomplete(vm, tmp_path, monkeypatch, capsys):
+    """HKA-154 AK2: Platte voll beim Entpacken. Eigene Fehlerart und eigener Exit-Code, damit die App gestoppt bleibt."""
+    make_db(vm.volume("app-noten-data") / "app.db").close()
+    vm.run()
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    (dest / "alt.txt").write_text("wird gelöscht")
+
+    def disk_full(*_args, **_kwargs):
+        raise BackupError("entpacken nicht möglich: [Errno 28] No space left on device")
+
+    monkeypatch.setattr(engine, "_extract", disk_full)
+    with pytest.raises(RestoreIncompleteError, match="unvollständig"):
+        restore_volume(latest_archive(vm.out, "app-noten-data"), dest)
+    assert not (dest / "alt.txt").exists()
+
+    assert main(["restore", "--out", str(vm.out), "--volume", "app-noten-data", "--dest", str(dest)]) == 3
+    assert "unvollständig" in capsys.readouterr().err
+
+
+def test_restore_exit_codes_differ_before_and_after_the_delete(vm, tmp_path, capsys):
+    """Fehler vor dem Löschen bleiben Exit 1 (das Skript startet die App), nur nach dem Löschen gilt Exit 3."""
+    broken_archive(vm, "truncated")
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    assert main(["restore", "--out", str(vm.out), "--volume", "app-noten-data", "--dest", str(dest)]) == 1
+    assert "unvollständig" not in capsys.readouterr().err
+
+
+def test_archive_description_records_owner_and_mode_of_the_root_folder(vm):
+    """HKA-156: der Wurzelordner steht nicht im Archiv, sein Besitzer und seine Rechte stehen in der ``.json``."""
+    volume = vm.volume("app-noten-data")
+    make_db(volume / "app.db").close()
+    os.chmod(volume, 0o750)
+    vm.run()
+    meta = json.loads(latest_archive(vm.out, "app-noten-data").with_name("app-noten-data.json").read_text("utf-8"))
+    assert (meta["root_uid"], meta["root_gid"], meta["root_mode"]) == (os.getuid(), os.getgid(), 0o750)
+
+
+def set_root_fields(vm, **fields):
+    meta = latest_archive(vm.out, "app-noten-data").with_name("app-noten-data.json")
+    info = json.loads(meta.read_text("utf-8"))
+    for key in ("root_uid", "root_gid", "root_mode"):
+        info.pop(key, None)
+    info.update(fields)
+    meta.write_text(json.dumps(info), encoding="utf-8")
+
+
+def spy_on_root(monkeypatch, dest: Path, *, chown_error: Exception | None = None) -> list[tuple]:
+    """``os.chown`` und ``os.chmod`` nur für den Wurzelordner ``dest`` abfangen (tarfile ruft beide für jeden Eintrag auf)."""
+    calls: list[tuple] = []
+    real_chown, real_chmod = os.chown, os.chmod
+
+    def chown(path, uid, gid, *args, **kwargs):
+        if Path(path) != dest:
+            return real_chown(path, uid, gid, *args, **kwargs)
+        calls.append(("chown", dest, uid, gid))
+        if chown_error is not None:
+            raise chown_error
+
+    def chmod(path, mode, *args, **kwargs):
+        if Path(path) != dest:
+            return real_chmod(path, mode, *args, **kwargs)
+        calls.append(("chmod", dest, mode))
+
+    monkeypatch.setattr(engine.os, "chown", chown)
+    monkeypatch.setattr(engine.os, "chmod", chmod)
+    return calls
+
+
+def test_restore_applies_owner_and_mode_to_the_root_folder(vm, tmp_path, monkeypatch):
+    """HKA-156 AK1: ein neues Volume gehört root; nach dem Zurückspielen gehört ``/data`` wieder der App (10001)."""
+    make_db(vm.volume("app-noten-data") / "app.db").close()
+    vm.run()
+    set_root_fields(vm, root_uid=10001, root_gid=10001, root_mode=0o755)
+    dest = tmp_path / "neu"
+    dest.mkdir()
+    calls = spy_on_root(monkeypatch, dest)
+
+    assert restore_volume(latest_archive(vm.out, "app-noten-data"), dest) == {"app.db": "ok"}
+
+    assert ("chown", dest, 10001, 10001) in calls and ("chmod", dest, 0o755) in calls
+
+
+def test_restore_of_an_old_archive_without_the_new_fields_works_as_before(vm, tmp_path, monkeypatch):
+    """HKA-156 AK2: ``.json`` von vor diesem Ticket (so liegen sie schon auf der VM): kein chown, kein chmod, kein Fehler."""
+    make_db(vm.volume("app-noten-data") / "app.db", rows=4).close()
+    vm.run()
+    set_root_fields(vm)
+    dest = tmp_path / "alt"
+    dest.mkdir()
+
+    calls = spy_on_root(monkeypatch, dest)
+
+    assert restore_volume(latest_archive(vm.out, "app-noten-data"), dest) == {"app.db": "ok"}
+    assert calls == []      # ohne Angaben in der .json bleibt der Ordner unverändert
+    with sqlite3.connect(dest / "app.db") as conn:
+        assert conn.execute("SELECT count(*) FROM note").fetchone()[0] == 4
+
+
+def test_failing_chown_is_reported_as_incomplete(vm, tmp_path, monkeypatch):
+    """Kann der Besitzer nicht gesetzt werden, kann die App evtl. nicht schreiben: Fehler, App bleibt gestoppt."""
+    make_db(vm.volume("app-noten-data") / "app.db").close()
+    vm.run()
+    set_root_fields(vm, root_uid=10001, root_gid=10001, root_mode=0o755)
+    dest = tmp_path / "neu"
+    dest.mkdir()
+
+    spy_on_root(monkeypatch, dest, chown_error=PermissionError(1, "Operation not permitted"))
+    with pytest.raises(RestoreIncompleteError, match="Operation not permitted"):
+        restore_volume(latest_archive(vm.out, "app-noten-data"), dest)
 
 
 def test_ak1_retention_deletes_old_runs_but_keeps_the_last_backup_of_each_volume(vm):
@@ -233,6 +421,78 @@ def test_cli_run_verify_restore_list(vm, tmp_path, capsys):
 
     assert main(["list", "--out", str(vm.out)]) == 0
     assert "app-noten-data.tar.gz" in capsys.readouterr().out
+
+
+def big_volume(vm, *, big_bytes: int = 3_000_000) -> None:
+    """Volume mit kleiner Datenbank und einer großen, nicht packbaren Datei (steht für „Archiv größer als /tmp“)."""
+    volume = vm.volume("app-gross-data")
+    make_db(volume / "app.db").close()
+    (volume / "dateien").mkdir()
+    (volume / "dateien" / "gross.bin").write_bytes(random.Random(11).randbytes(big_bytes))
+
+
+def test_verify_extracts_only_the_databases_and_reads_everything_else(vm, monkeypatch):
+    """HKA-155 AK1: große Dateien im Archiv füllen /tmp nicht; nur die Datenbank wird entpackt."""
+    big_volume(vm)
+    vm.run()
+    archive = latest_archive(vm.out, "app-gross-data")
+    extracted: list[str] = []
+    original = tarfile.TarFile.extract
+
+    def recording_extract(self, member, *args, **kwargs):
+        extracted.append(getattr(member, "name", member))
+        return original(self, member, *args, **kwargs)
+
+    def forbidden(*_args, **_kwargs):
+        raise AssertionError("extractall darf bei verify nicht laufen")
+
+    monkeypatch.setattr(tarfile.TarFile, "extract", recording_extract)
+    monkeypatch.setattr(tarfile.TarFile, "extractall", forbidden)
+
+    assert verify_archive(archive) == {"app.db": "ok"}
+    assert extracted == ["app.db"]
+
+
+def test_verify_reads_the_whole_stream_so_a_flipped_byte_in_a_big_file_is_found(vm, tmp_path):
+    """Die Datei wird nicht entpackt, aber gelesen: ein kaputter Strom fällt trotzdem auf."""
+    archive = broken_archive(vm, "flipped")
+    with pytest.raises(BackupError, match="entpacken nicht möglich"):
+        verify_archive(archive, work_dir=tmp_path)
+
+
+def test_verify_says_so_when_one_database_does_not_fit(vm, tmp_path):
+    """HKA-155 AK2: eine einzelne Datenbank, die nicht passt: „zu groß zum Prüfen“ statt „No space left“."""
+    big_volume(vm)
+    vm.run()
+    archive = latest_archive(vm.out, "app-gross-data")
+    size = (vm.volume("app-gross-data") / "app.db").stat().st_size
+    with pytest.raises(BackupError, match="zu groß zum Prüfen") as caught:
+        verify_archive(archive, work_dir=tmp_path, max_database_bytes=size - 1)
+    assert "No space left" not in str(caught.value)
+    assert verify_archive(archive, work_dir=tmp_path, max_database_bytes=size + 1) == {"app.db": "ok"}
+
+
+def test_verify_turns_a_full_disk_into_the_same_message(vm, tmp_path, monkeypatch):
+    """Ist der Platz zwischen Prüfung und Entpacken weg, kommt trotzdem die verständliche Meldung."""
+    big_volume(vm)
+    vm.run()
+    archive = latest_archive(vm.out, "app-gross-data")
+
+    def disk_full(self, *_args, **_kwargs):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(tarfile.TarFile, "extract", disk_full)
+    with pytest.raises(BackupError, match="zu groß zum Prüfen"):
+        verify_archive(archive, work_dir=tmp_path)
+
+
+def test_verify_checks_each_database_of_a_volume_one_by_one(vm, tmp_path):
+    volume = vm.volume("app-zwei-data")
+    make_db(volume / "app.db", rows=5).close()
+    make_db(volume / "unter" / "zweite.db", rows=2, wal=False).close()
+    vm.run()
+    assert verify_archive(latest_archive(vm.out, "app-zwei-data"), work_dir=tmp_path) == {
+        "app.db": "ok", "unter/zweite.db": "ok"}
 
 
 def test_broken_status_file_reads_as_empty(tmp_path):
