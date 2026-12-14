@@ -94,5 +94,13 @@
       1
     ],
     "released": "2026-11-30"
+  },
+  "1.6.0-dev": {
+    "python": "sha256:bf5ae5fef3c48444339d3a9ef11801309104a51963d387f9ddc49c8cd7f1fae9",
+    "javascript": "sha256:d0d87c3f29b8b286483cc4dcdb4f599c73368c0cf7d5f1ea91229df0767bcdeb",
+    "assertion_versions": [
+      1
+    ],
+    "released": "2026-12-14"
   }
 }

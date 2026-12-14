@@ -88,6 +88,9 @@ def test_complete_portal_app_flow(env, tmp_path, monkeypatch):
         for name in ('platform_sdk.jwks', 'platform_sdk.layout'):
             module = importlib.import_module(name)
             monkeypatch.setattr(module, 'httpx', SimpleNamespace(AsyncClient=sdk_client, HTTPError=httpx.HTTPError))
+        # Den gemeinsamen Client zum Portal (Menü, JWKS) legt seit HKA-162 platform_sdk.httpclient an.
+        monkeypatch.setattr(importlib.import_module('platform_sdk.httpclient'), 'httpx',
+                            SimpleNamespace(AsyncClient=sdk_client))
         # Exercise the real SDK file transport; only the external adapter (bwSync account) is simulated.
         adapter_files = {}
         adapter_folders = set()
