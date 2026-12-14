@@ -44,6 +44,8 @@ jobs:
 
       # Läuft zuerst und bricht die Prüfung nicht ab: das Ergebnis wird erst am Ende ausgewertet,
       # damit Lint und Tests auch bei einem Fund laufen.
+      # Ausnahmen (Funde, die sicher kein Geheimnis sind) stehen mit Begründung in .gitleaksignore im Repo-Wurzelordner;
+      # Gitleaks liest die Datei selbst.
       - name: Secret-Scan (Gitleaks)
         id: gitleaks
         continue-on-error: true

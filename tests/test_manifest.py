@@ -104,3 +104,14 @@ def test_bwsync_scopes_in_gateway_configs():
         v = ManifestValidator(ROOT / "schemas" / "manifest.schema.json", cfg["role_vocabulary"], cfg["adapter_scopes"])
         assert v.problems(mutate(adapters=["bwsync:read", "bwsync:write", "bwsync:delete"])) == [], name
         assert v.problems(mutate(adapters=["bwsync:link"])) == ["/adapters: unknown adapter scope 'bwsync:link'"], name
+
+
+def test_exchange_and_raumzeit_scopes_in_gateway_configs():
+    # Postfach-App auf der VM (postfach-test) und Raumzeit: fehlen die Scopes, fällt die App beim Laden aus dem Menü.
+    # Die Exchange-Scopes gingen mit dem Merge von HKA-LDAP (04.12.2026) verloren, aufgefallen beim VM-Test von HKA-74.
+    import yaml
+    scopes = ["exchange:mail-read", "exchange:mail-send", "exchange:calendar-read", "raumzeit:read"]
+    for name in ("gateway.compose.yml", "gateway.vm.yml"):
+        cfg = yaml.safe_load((ROOT / "dev" / name).read_text())
+        v = ManifestValidator(ROOT / "schemas" / "manifest.schema.json", cfg["role_vocabulary"], cfg["adapter_scopes"])
+        assert v.problems(mutate(adapters=scopes)) == [], name

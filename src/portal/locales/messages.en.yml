@@ -13,6 +13,7 @@ nav.unavailable: not available
 nav.platform: Platform
 nav.status: Operating status
 nav.admin: Administration
+nav.audit: Change log
 
 header.logout: Log out
 header.signed_in_as: Logged in as
@@ -283,6 +284,33 @@ admin.maintainers.seen: last {date}
 admin.maintainers.manual: Or enter a subject
 admin.maintainers.manual_hint: For people who are not in the list yet. The subject is shown in the login system.
 admin.maintainers.submit: Add as maintainer
+admin.audit_link: "Change log: who changed an app, role or permission, and when"
+
+audit.title: Change log
+audit.intro: This page lists every change made on the administration page, with time, person and the old and new value. Entries cannot be changed or deleted.
+audit.back: Back to administration
+audit.disabled: The change log is not set up here (registry.audit_db). Changes are only in the portal log.
+audit.empty: There are no changes yet.
+audit.no_older: There are no older entries.
+audit.caption: Changes on the administration page, newest first
+audit.col.time: Time
+audit.col.person: Changed by
+audit.col.action: Change
+audit.col.object: Object
+audit.col.old: Before
+audit.col.new: After
+audit.action.app_remove: App removed
+audit.action.app_roles: App roles changed
+audit.action.grant_set: Extra roles set
+audit.action.grant_delete: Extra roles deleted
+audit.action.maintainer_add: Made maintainer
+audit.action.maintainer_remove: Maintainer permission removed
+audit.kind.app: "App:"
+audit.kind.person: "Person:"
+audit.value.none: –
+audit.value.empty: no role
+audit.older: Older entries
+audit.newest: Back to the newest entries
 
 connections.title: My connections
 connections.intro: For some systems the portal needs your password once, so that apps can read there for you. The password is encrypted and stored only for this session.

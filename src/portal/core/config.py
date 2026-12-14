@@ -75,6 +75,9 @@ class RegistryConfig:
         Braucht ``owners_file`` und beschreibbare Ordner für Manifeste und Grants; sonst zeigt die Seite nur an.
     :ivar history_db: SQLite-Datei mit dem Verlauf der Prüfungen für den Monitor (HKA-85); braucht ``probe``
     :ivar history_days: Wie viele Tage der Verlauf aufbewahrt wird
+    :ivar db: SQLite-Datei der Registry (HKA-74). Gesetzt: Apps, Besitzer und Stilllegungen kommen aus der Datenbank,
+        ``owners_file`` dient nur noch als Quelle für ``migrate``. Nicht gesetzt: Manifest-Ordner wie bisher (Entwicklung)
+    :ivar audit_db: SQLite-Datei mit dem Änderungsprotokoll der Verwaltungsseite (HKA-141), ``None`` ohne Protokoll
     """
     refresh_seconds: float = 5.0
     probe: bool = False
@@ -83,6 +86,8 @@ class RegistryConfig:
     admin_write: bool = False
     history_db: Path | None = None
     history_days: int = 30
+    db: Path | None = None
+    audit_db: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -219,7 +224,8 @@ _KEYS = {
     "apps", "registry", "gateway", "docs", "language_switch", "kontakt_en", "backup",
 }
 _DOCS_KEYS = {"dir", "read_roles", "edit_roles", "max_upload_mb"}
-_REGISTRY_KEYS = {"refresh_seconds", "probe", "owners_file", "status_file", "admin_write", "history_db", "history_days"}
+_REGISTRY_KEYS = {"refresh_seconds", "probe", "owners_file", "status_file", "admin_write", "history_db", "history_days",
+                  "audit_db", "db"}
 _BACKUP_KEYS = {"dir", "stale_hours"}
 _APPS_KEYS = {"upstream", "connect_timeout_seconds", "read_timeout_seconds", "max_body_bytes"}
 
@@ -415,8 +421,8 @@ def _load_registry(path: Path, base: Path, raw: dict | None) -> RegistryConfig:
         raise ConfigError(f"{path}: registry probe must be true or false")
     if not isinstance(raw.get("admin_write", False), bool):
         raise ConfigError(f"{path}: registry admin_write must be true or false")
-    if raw.get("admin_write") and not raw.get("owners_file"):
-        raise ConfigError(f"{path}: registry admin_write needs owners_file")
+    if raw.get("admin_write") and not (raw.get("owners_file") or raw.get("db")):
+        raise ConfigError(f"{path}: registry admin_write needs owners_file or db")
     refresh = float(raw.get("refresh_seconds", 5))
     if refresh < 1:
         raise ConfigError(f"{path}: registry refresh_seconds must be at least 1")
@@ -431,6 +437,8 @@ def _load_registry(path: Path, base: Path, raw: dict | None) -> RegistryConfig:
         admin_write=bool(raw.get("admin_write", False)),
         history_db=(base / raw["history_db"]).resolve() if raw.get("history_db") else None,
         history_days=history_days,
+        db=(base / raw["db"]).resolve() if raw.get("db") else None,
+        audit_db=(base / raw["audit_db"]).resolve() if raw.get("audit_db") else None,
     )
 
 

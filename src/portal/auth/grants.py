@@ -48,36 +48,41 @@ class GrantStore(Mapping):
         self._refresh()
         return len(self._grants)
 
-    def set(self, sub: str, roles: frozenset[str]) -> None:
+    def set(self, sub: str, roles: frozenset[str]) -> frozenset[str] | None:
         """Die Rollen eines Subjects setzen; ohne Rollen entfällt der Eintrag.
 
         :param sub: Subject des IdP
         :param roles: Zusätzliche Rollen
+        :return: Die Rollen vorher, ``None`` ohne Eintrag (für das Protokoll, HKA-141)
+        :rtype: frozenset[str] | None
         :raises OSError: Falls die Datei nicht geschrieben werden kann
         """
         with self._lock:
             self._reload()
             grants = dict(self._grants)
+            before = grants.get(sub)
             if roles:
                 grants[sub] = frozenset(roles)
             else:
                 grants.pop(sub, None)
             self._write(grants)
+            return before
 
-    def delete(self, sub: str) -> bool:
+    def delete(self, sub: str) -> frozenset[str] | None:
         """Den Eintrag eines Subjects löschen.
 
         :param sub: Subject des IdP
-        :return: ``True``, falls es einen Eintrag gab
-        :rtype: bool
+        :return: Die Rollen vorher, ``None`` falls es keinen Eintrag gab
+        :rtype: frozenset[str] | None
         :raises OSError: Falls die Datei nicht geschrieben werden kann
         """
         with self._lock:
             self._reload()
-            if sub not in self._grants:
-                return False
+            before = self._grants.get(sub)
+            if before is None:
+                return None
             self._write({s: r for s, r in self._grants.items() if s != sub})
-            return True
+            return before
 
     def _refresh(self) -> None:
         """Neu lesen, falls sich die Datei geändert hat."""

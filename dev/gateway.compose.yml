@@ -10,7 +10,8 @@ manifests_dir: /var/lib/portal/manifests
 schema_path: ../schemas/manifest.schema.json
 kit_dist: ../kit/dist
 role_vocabulary: [student, employee, professor, lecturer, platform-admin, maintainer, pilot-tester]
-adapter_scopes: [noten:read, mail:send, bwsync:read, bwsync:write, bwsync:delete]
+adapter_scopes: [noten:read, mail:send, bwsync:read, bwsync:write, bwsync:delete,
+                 exchange:mail-read, exchange:mail-send, exchange:calendar-read, raumzeit:read]
 session_cookie: portal_sid
 cookie_secure: false            # lokal nur HTTP auf localhost
 
@@ -38,6 +39,8 @@ registry:
   # Verlauf der Prüfungen für den Monitor /_portal/status (HKA-85): Verfügbarkeit, Antwortzeit, Ereignisse; übersteht Neustarts
   history_db: /var/lib/portal/status/monitor.db
   history_days: 30
+  # Änderungsprotokoll der Verwaltungsseite /_portal/admin/protokoll (HKA-141): nur anhängen, keine Löschfrist
+  audit_db: /var/lib/portal/registry/audit.db
 
 # Datensicherung der App-Volumes im Monitor (HKA-85): status.json schreibt hka-app-backup auf der VM, requests/ schreibt das
 # Portal ("Jetzt sichern"). Fehlt der Ordner oder ist requests/ nicht beschreibbar, zeigt die Seite nur an.

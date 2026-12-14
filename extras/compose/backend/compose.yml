@@ -26,6 +26,15 @@ services:
       - ${PORTAL_BACKUP_SOURCE:-../../../.local/portal/backup}:/var/lib/portal/backup:rw
     secrets: [registry_service_token]
     networks: [portal, apps]
+    # HKA-161: "healthy" erst, wenn das Portal bedient. Ohne Prüfung gilt der Container nach docker start schon nach 0,2 s als
+    # "Up", bedient aber erst nach rund 5 s; das Gateway (depends_on) und docker ps sähen zu früh grün. /readyz ist von der
+    # Anmeldung ausgenommen, die Prüfung braucht kein Secret und keinen Port nach außen (Aufruf im Container, Loopback).
+    # Kein curl im Image: Python ist da (auch im gehärteten Image). Fehlschlag (Verbindung abgelehnt, 5xx) = Exit 1.
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
     read_only: true             # schreibt nur in die Volumes oben und nach /tmp
     tmpfs: [/tmp]
     cap_drop: [ALL]
