@@ -56,16 +56,16 @@ backup:
   stale_hours: 26
 
 # Neue Apps im lokalen GitLab auf iwi-hean-06 anlegen (HKA-177, Seite /_portal/neue-app).
-# Erst einschalten, wenn Token und Zertifikat auf der VM liegen: HKA_GITLAB_TOKEN_SOURCE und HKA_GITLAB_CA_SOURCE in vm/.env
-# (docs/05-compose.md). Ohne die Dateien startet das Portal mit diesem Abschnitt nicht.
-# app_creation:
-#   gitlab_url: https://iwi-hean-06.hs-karlsruhe.de
-#   token_file: /run/secrets/gitlab_token
-#   ca_file: /run/secrets/gitlab_ca
-#   namespace: apps
-#   templates: { python: vorlagen/awp-hka-gold-python, js: vorlagen/awp-hka-gold-js }
-#   visibility: private
-#   audit_file: /var/lib/portal/registry/app-creation.jsonl
+# Token und Zertifikat kommen als Docker-Secret: HKA_GITLAB_TOKEN_SOURCE und HKA_GITLAB_CA_SOURCE in vm/.env (docs/05-compose.md).
+# Fehlen die Dateien, startet das Portal nicht (ConfigError beim Start).
+app_creation:
+  gitlab_url: https://iwi-hean-06.hs-karlsruhe.de
+  token_file: /run/secrets/gitlab_token
+  ca_file: /run/secrets/gitlab_ca
+  namespace: apps
+  templates: { python: vorlagen/awp-hka-gold-python, js: vorlagen/awp-hka-gold-js }
+  visibility: private
+  audit_file: /var/lib/portal/registry/app-creation.jsonl
 
 # Der Prober fragt /healthz des Containers "app-<slug>" im selben Docker-Netz (HKA-52).
 apps:
