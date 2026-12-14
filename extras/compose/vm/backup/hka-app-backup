@@ -172,14 +172,28 @@ cmd_restore() {
   fi
   log "restore slug=$slug run=${RUN:-latest} user=${SUDO_USER:-$(id -un)}"
   [ "${#containers[@]}" -eq 0 ] || docker stop "${containers[@]}" >/dev/null
-  local rc=0 run_args=()
+  local rc=0 incomplete=0 vrc run_args=()
   [ -n "$RUN" ] && run_args=(--run "$RUN")
   for v in "${vols[@]}"; do
+    vrc=0
     docker "${DOCKER_BASE[@]}" --cap-add DAC_OVERRIDE --cap-add FOWNER \
       -v "$BACKUP_DIR:/backups:ro" -v "$v:/dest" \
       "$PORTAL_IMAGE" -m portal.backup restore --out /backups --volume "$v" --dest /dest \
-      ${run_args[@]+"${run_args[@]}"} || rc=1
+      ${run_args[@]+"${run_args[@]}"} || vrc=$?
+    # Exit 3 (HKA-154): Der Fehler kam NACH dem Löschen, das Volume ist unvollständig. Jeder andere Fehler kam davor,
+    # das Volume ist unverändert und die App darf wie bisher starten.
+    case "$vrc" in
+      0) ;;
+      3) incomplete=1; rc=1 ;;
+      *) rc=1 ;;
+    esac
   done
+  if [ "$incomplete" = 1 ]; then
+    log "restore slug=$slug beendet rc=$rc: Volume unvollständig, App bleibt gestoppt"
+    say "$slug: Das Volume ist UNVOLLSTÄNDIG (Fehler nach dem Löschen). Die App bleibt gestoppt."
+    say "Weiter mit einem älteren Lauf: sudo hka-app-backup list, dann sudo hka-app-backup restore $slug --run <älterer Lauf>"
+    return "$rc"
+  fi
   [ "${#containers[@]}" -eq 0 ] || docker start "${containers[@]}" >/dev/null
   log "restore slug=$slug beendet rc=$rc"
   return "$rc"
