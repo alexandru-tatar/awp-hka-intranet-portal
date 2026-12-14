@@ -199,7 +199,11 @@ class HttpTransport {
   }
 }
 
-/** Feste Testdaten aus `adapters/<system>/fixtures/<sub>.json`; unbekannte Person: leere Liste. */
+/**
+ * Feste Testdaten aus `adapters/<system>/fixtures/<sub>.json`; unbekannte Person: leere Liste.
+ *
+ * Raumzeit hat keine Daten je Person: dort gelten für alle `raumzeit/fixtures/testdaten.json` (wie `FakeRaumzeit`).
+ */
 class FixtureTransport {
   async get(req, pathName, params) {
     if (pathName.startsWith("/bwsync/")) throw new AdapterError(501, NOT_IMPLEMENTED, _DEV_ONLY);
@@ -210,6 +214,10 @@ class FixtureTransport {
       let data = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf-8")) : { items: [] };
       if (params?.semester) data = { items: data.items.filter((g) => g.semester === params.semester) };
       return data;
+    }
+    if (pathName.startsWith("/raumzeit/")) {
+      const { FakeRaumzeit } = require("./raumzeit/testing"); // erst hier: testing braucht diesen Transport
+      return new FakeRaumzeit().get(req, pathName, params); // Testdaten aus raumzeit/fixtures/testdaten.json
     }
     throw new AdapterError(501, NOT_IMPLEMENTED, _DEV_ONLY);
   }

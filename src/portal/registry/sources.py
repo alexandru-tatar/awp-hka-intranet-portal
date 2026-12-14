@@ -1,7 +1,7 @@
 """Woher die App-Daten kommen.
 
-``ManifestDirectorySource`` ist der Ersatz für die SQLite-Registry (03 §2) in Entwicklung und Pilot;
-die SQLite-Registry wird dasselbe ``RegistrySource`` erfüllen.
+``ManifestDirectorySource`` liest den Manifest-Ordner (Entwicklung, ohne ``registry.db``). Die SQLite-Registry
+(``db.SqliteSource``, HKA-74) erfüllt dasselbe ``RegistrySource``.
 """
 
 from __future__ import annotations
