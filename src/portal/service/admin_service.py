@@ -1,14 +1,18 @@
-"""AdminService: Geschäftslogik der Verwaltungsseite für Plattform-Admins (Apps, Rollen der Apps, Grants)."""
+"""AdminService: Geschäftslogik der Verwaltungsseite für Plattform-Admins (Apps, Rollen der Apps, Grants).
+
+Jede erfolgreiche Änderung kommt ins Änderungsprotokoll (HKA-141), sofern ``registry.audit_db`` eingerichtet ist.
+"""
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Final
 
 from loguru import logger
 
 from ..auth.grants import GrantStore
-from ..registry import Registry
+from ..registry import AuditLog, Registry
 from ..registry.registration import InvalidRoles, NotRegistered, Registrar, RegistryError
 from .exceptions import AdminReadOnlyError, InvalidInputError, NotFoundError
 from .session_dto import SessionDTO
@@ -52,7 +56,7 @@ class AdminService:
     """Liest alles für die Verwaltungsseite und ändert Apps, Rollen und Grants, wenn ``registry.admin_write`` gilt."""
 
     def __init__(self, registry: Registry, registrar: Registrar | None, grants: GrantStore | None,
-                 role_vocabulary: tuple[str, ...], *, writable: bool) -> None:
+                 role_vocabulary: tuple[str, ...], *, writable: bool, audit: AuditLog | None = None) -> None:
         """Konstruktor.
 
         :param registry: Registry mit dem Snapshot der aktiven Apps
@@ -60,10 +64,12 @@ class AdminService:
         :param grants: Grants je Subject, ``None`` ohne ``grants_file``
         :param role_vocabulary: Rollen, die vergeben werden dürfen
         :param writable: ``True``, wenn geschrieben werden darf (``registry.admin_write``)
+        :param audit: Änderungsprotokoll, ``None`` ohne ``registry.audit_db``
         """
         self._registry = registry
         self._registrar = registrar
         self._grants = grants
+        self._audit = audit
         self.role_vocabulary: Final = role_vocabulary
         self.writable: Final = writable
 
@@ -133,26 +139,29 @@ class AdminService:
         """Eine App stilllegen; das Portal nimmt sie sofort aus dem Menü.
 
         :param slug: Name der App
-        :param admin: Plattform-Admin, nur fürs Protokoll
+        :param admin: Plattform-Admin, für Log und Änderungsprotokoll
         :raises AdminReadOnlyError: Falls nicht geschrieben werden darf
         :raises NotFoundError: Falls es keine aktive App mit diesem Namen gibt
         :raises Rejected: PF-204 bei laufender Registrierung
         :raises RegistryError: Falls Dateien nicht geschrieben werden können
         """
         registrar = self._app_registrar()
+        app = self._registry.snapshot().apps.get(slug)
         try:
             registrar.remove_as_admin(slug)
         except NotRegistered:
             raise NotFoundError(slug) from None
         self._registry.reload()
         logger.info("admin_action action=remove_app slug={} admin={}", slug, admin.sub)
+        self._record(admin, "app_remove", slug, sorted(app.roles) if app else [], None,
+                     label=app.name if app else None)
 
     def set_app_roles(self, slug: str, roles: list[str], admin: SessionDTO) -> None:
         """Die Rollen einer App ändern; das Portal zeigt sie sofort.
 
         :param slug: Name der App
         :param roles: Neue Rollen, mindestens eine, alle aus dem Vokabular
-        :param admin: Plattform-Admin, nur fürs Protokoll
+        :param admin: Plattform-Admin, für Log und Änderungsprotokoll
         :raises AdminReadOnlyError: Falls nicht geschrieben werden darf
         :raises InvalidInputError: Falls keine oder eine unbekannte Rolle übergeben wird
         :raises NotFoundError: Falls es keine aktive App mit diesem Namen gibt
@@ -161,13 +170,15 @@ class AdminService:
         """
         registrar = self._app_registrar()
         try:
-            registrar.set_roles(slug, roles)
+            before = registrar.set_roles(slug, roles)
         except InvalidRoles as exc:
             raise InvalidInputError("app_roles_unknown" if exc.unknown != ["(keine Rolle)"] else "app_roles_empty") from exc
         except NotRegistered:
             raise NotFoundError(slug) from None
         self._registry.reload()
         logger.info("admin_action action=set_app_roles slug={} roles={} admin={}", slug, sorted(roles), admin.sub)
+        app = self._registry.snapshot().apps.get(slug)
+        self._record(admin, "app_roles", slug, before, sorted(set(roles)), label=app.name if app else None)
 
     def set_grant(self, sub: str, roles: list[str], admin: SessionDTO) -> None:
         """Die zusätzlichen Rollen eines Subjects setzen; ohne Rollen entfällt der Eintrag.
@@ -176,7 +187,7 @@ class AdminService:
 
         :param sub: Subject des IdP
         :param roles: Zusätzliche Rollen, alle aus dem Vokabular
-        :param admin: Plattform-Admin, nur fürs Protokoll
+        :param admin: Plattform-Admin, für Log und Änderungsprotokoll
         :raises AdminReadOnlyError: Falls nicht geschrieben werden darf
         :raises InvalidInputError: Falls das Subject leer ist oder eine Rolle unbekannt
         :raises RegistryError: Falls die Datei nicht geschrieben werden kann
@@ -188,28 +199,52 @@ class AdminService:
         if any(role not in self.role_vocabulary for role in roles):
             raise InvalidInputError("grant_roles_unknown")
         try:
-            grants.set(sub, frozenset(roles))
+            before = grants.set(sub, frozenset(roles))
         except OSError as exc:
             raise RegistryError(f"Schreiben nicht möglich: {exc}") from exc
         logger.info("admin_action action=set_grant sub={} roles={} admin={}", sub, sorted(roles), admin.sub)
+        if roles:
+            self._record(admin, "grant_set", sub, before, roles)
+        elif before is not None:  # ohne Rollen entfällt der Eintrag: wie Löschen
+            self._record(admin, "grant_delete", sub, before, None)
 
     def delete_grant(self, sub: str, admin: SessionDTO) -> None:
         """Den Grant eines Subjects löschen.
 
         :param sub: Subject des IdP
-        :param admin: Plattform-Admin, nur fürs Protokoll
+        :param admin: Plattform-Admin, für Log und Änderungsprotokoll
         :raises AdminReadOnlyError: Falls nicht geschrieben werden darf
         :raises NotFoundError: Falls es keinen Grant für das Subject gibt
         :raises RegistryError: Falls die Datei nicht geschrieben werden kann
         """
         grants = self._grant_store()
         try:
-            found = grants.delete(sub)
+            before = grants.delete(sub)
         except OSError as exc:
             raise RegistryError(f"Schreiben nicht möglich: {exc}") from exc
-        if not found:
+        if before is None:
             raise NotFoundError(sub)
         logger.info("admin_action action=delete_grant sub={} admin={}", sub, admin.sub)
+        self._record(admin, "grant_delete", sub, before, None)
+
+    def _record(self, admin: SessionDTO, action: str, obj: str, old: Collection[str] | None,
+                new: Collection[str] | None, *, label: str | None = None) -> None:
+        """Eine Änderung ins Protokoll schreiben; unveränderte Werte nicht.
+
+        :param admin: Plattform-Admin, der geändert hat
+        :param action: Art der Änderung (``AuditLog.ACTIONS``)
+        :param obj: Slug der App oder Subject der Person
+        :param old: Wert vorher, ``None`` falls es ihn nicht gab
+        :param new: Wert nachher, ``None`` falls es ihn nicht mehr gibt
+        :param label: Anzeigename des Objekts
+        """
+        if self._audit is None:
+            return
+        if old is not None and new is not None and sorted(old) == sorted(new):
+            return
+        self._audit.record(actor_sub=admin.sub, actor_name=admin.name, action=action, object=obj,
+                           object_label=label, old=None if old is None else sorted(old),
+                           new=None if new is None else sorted(new))
 
     def _app_registrar(self) -> Registrar:
         """Registrar, falls Apps geändert werden dürfen.

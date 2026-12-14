@@ -276,7 +276,7 @@ def test_page_in_english(admin, backup_env):
 ])
 def test_config_is_checked(env, snippet, message):
     path = env / "gateway.dev.yml"
-    path.write_text(path.read_text().replace("registry:\n  owners_file: owners.json\n  admin_write: true\n", "")
+    path.write_text(path.read_text().replace("registry:\n  owners_file: owners.json\n  admin_write: true\n  audit_db: audit.db\n", "")
                     + "\n" + snippet)
     with pytest.raises(ConfigError, match=message):
         load_config(path)

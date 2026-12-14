@@ -1,4 +1,7 @@
-"""AdminRouter: Verwaltungsseite für platform-admin: Apps ansehen, entfernen, Rollen der Apps und Grants ändern."""
+"""AdminRouter: Verwaltungsseite für platform-admin: Apps ansehen, entfernen, Rollen der Apps und Grants ändern.
+
+Dazu das Änderungsprotokoll ``/_portal/admin/protokoll`` (HKA-141): nur lesen, es gibt keine Route zum Ändern.
+"""
 
 from typing import Final
 
@@ -7,7 +10,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from loguru import logger
 
 from portal.service import DocsReadOnlyError, InvalidInputError
-from portal.web.deps import AdminServiceDep, AdminSession, PortalDep, check_csrf
+from portal.web.deps import AdminServiceDep, AdminSession, AuditServiceDep, PortalDep, check_csrf
 
 router: Final = APIRouter(prefix="/_portal/admin", tags=["Verwaltung"])
 
@@ -56,6 +59,26 @@ def admin(request: Request, portal: PortalDep, service: AdminServiceDep, session
     """
     logger.debug("sub={}", session.sub)
     return _page(request, portal, service, session, notice=notice)
+
+
+@router.get("/protokoll", response_class=HTMLResponse)
+def audit_log(request: Request, portal: PortalDep, service: AuditServiceDep, session: AdminSession,
+              vor: int | None = None) -> Response:
+    """Änderungsprotokoll: wer hat wann eine App, Rolle oder Freigabe geändert, neueste zuerst (HKA-141).
+
+    :param request: Injiziertes Request-Objekt
+    :param portal: Injizierter Portal-Kontext
+    :param service: Service des Protokolls
+    :param session: Session mit Rolle platform-admin
+    :param vor: Nur Einträge vor dieser laufenden Nummer (Link „Ältere Einträge“)
+    :return: Die Seite
+    :rtype: Response
+    """
+    logger.debug("sub={}", session.sub)
+    response = portal.views.page(request, "pages/audit.html", title=portal.t("audit.title"), session=session,
+                                 log=service.find_page(vor), first_page=vor is None)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @router.post("/apps/{slug}/remove")

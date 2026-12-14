@@ -277,6 +277,36 @@ Die Grants wirken nur, wo das Anmeldesystem sie liest: in dev kommen die Rollen 
 `grants.yml` nur mit gesetztem `GW_GRANTS_FILE` (auf der VM derzeit nicht gesetzt). Die Maintainer der Dokumentation wirken dagegen
 überall, weil das Portal sie selbst prüft.
 
+### Änderungsprotokoll (`/_portal/admin/protokoll`, HKA-141)
+
+Jede erfolgreiche Änderung aus der Tabelle oben kommt ins Änderungsprotokoll: Zeitpunkt, Person (Name und Subject), Art der Änderung,
+Objekt (App oder Person) sowie Wert vorher und nachher. Die Seite ist nur für `platform-admin` (Menü „Plattform“ → „Änderungsprotokoll“
+und Link auf der Verwaltungsseite), zeigt die neuesten 100 Einträge und darunter „Ältere Einträge“. Andere Rollen bekommen 403.
+
+| Art (`action`) | Objekt | Vorher | Nachher |
+|---|---|---|---|
+| `app_remove` | App | Rollen der App | – |
+| `app_roles` | App | Rollen vorher | Rollen nachher |
+| `grant_set` | Person (Subject) | zusätzliche Rollen vorher, „–“ ohne Eintrag | zusätzliche Rollen nachher |
+| `grant_delete` | Person | zusätzliche Rollen vorher | – (auch beim Speichern ohne Rolle) |
+| `maintainer_add` / `maintainer_remove` | Person | – / `maintainer` | `maintainer` / – |
+
+Ändert sich nichts (gleiche Rollen gespeichert, Maintainer schon freigegeben, Fehler oder abgelehnte Eingabe), gibt es keinen Eintrag.
+
+- **Speicher:** SQLite-Datei `registry.audit_db` (`registry/audit.py`, Klasse `AuditLog`), Schema über Migrationen mit `PRAGMA user_version`
+  wie beim Monitor. Auf der VM und im Compose-Stack `/var/lib/portal/registry/audit.db` im beschreibbaren Registry-Ordner, lokal
+  `dev/audit.db` (in `.gitignore`; löschen setzt das Protokoll zurück). Ohne `audit_db` sagt die Seite „nicht eingerichtet“; lässt sich
+  die Datei nicht öffnen, startet das Portal trotzdem ohne Protokoll (`audit_db_unavailable` im Log).
+- **Nicht änderbar:** Es gibt keine Route zum Ändern oder Löschen (POST, PUT, PATCH und DELETE auf die Seite ergeben 405), `AuditLog`
+  kann nur anhängen, und Trigger in der Datenbank lehnen `UPDATE` und `DELETE` ab. Wer Zugriff auf die Datei hat, kann sie natürlich
+  trotzdem löschen oder ersetzen; dagegen hilft nur die Datensicherung.
+- **Schreibfehler:** Die Änderung ist dann schon geschehen und bleibt; der Eintrag steht vollständig als `audit_write_failed` im Log,
+  zusätzlich zur Zeile `admin_action`.
+- **Nicht im Protokoll:** Registrieren und Entfernen über `python -m portal.registry` (Pipeline, `portal-deploy`), von Hand bearbeitete
+  Dateien (`grants.yml`, Manifeste, `editors.json`) und Änderungen an der Dokumentation selbst (die stehen in `changes.jsonl`, siehe
+  [06](06-oberflaeche.md#dokumentation-_portaldocs)). Export und Löschfristen gibt es nicht; die Datei wächst mit jeder Änderung
+  (ein Eintrag braucht etwa 200 Byte).
+
 
 ## Interne lesende API für den separaten Gateway
 

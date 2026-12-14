@@ -282,7 +282,7 @@ class Registrar:
         """
         self._retire(slug, None)
 
-    def set_roles(self, slug: str, roles: list[str] | tuple[str, ...] | frozenset[str]) -> None:
+    def set_roles(self, slug: str, roles: list[str] | tuple[str, ...] | frozenset[str]) -> list[str]:
         """Die Rollen einer aktiven App ändern: ``roles`` im Manifest ersetzen und erneut prüfen.
 
         Besitzer und alle anderen Felder bleiben. Registriert die Pipeline das Manifest danach erneut, gilt wieder
@@ -290,6 +290,8 @@ class Registrar:
 
         :param slug: Name der App
         :param roles: Neue Rollen, mindestens eine, alle aus dem Vokabular
+        :return: Die Rollen vorher, sortiert (für das Protokoll, HKA-141)
+        :rtype: list[str]
         :raises NotRegistered: Falls es zu dem Namen keine aktive App gibt
         :raises InvalidRoles: Falls keine oder eine unbekannte Rolle übergeben wird
         :raises Rejected: PF-204 bei laufender Registrierung
@@ -307,6 +309,7 @@ class Registrar:
             manifest = self._read_json(path)
             if not isinstance(manifest, dict):
                 raise RegistryError(say("reg.unreadable", path=path))
+            before = manifest.get("roles")
             manifest["roles"] = wanted
             try:
                 # lenient: nur die Rollen ändern sich, ältere Manifeste ohne englische Felder bleiben änderbar (HKA-101)
@@ -317,6 +320,7 @@ class Registrar:
                 atomic_write(path, json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
             except OSError as exc:
                 raise RegistryError(say("reg.write_failed", detail=exc)) from exc
+        return sorted(role for role in before if isinstance(role, str)) if isinstance(before, list) else []
 
     def _retire(self, slug: str, owner: str | None) -> None:
         """Eine App stilllegen, mit Besitzerprüfung (``owner``) oder ohne (``None``, Plattform-Admin).
