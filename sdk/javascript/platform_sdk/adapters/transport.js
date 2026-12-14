@@ -19,6 +19,11 @@ const SCOPE_NOT_GRANTED = "scope-not-granted"; // der App fehlt das Recht im Man
 
 // Arten (sdk/README.md, „Fehler: Standard“). Jeder andere type ist fachlich, auch ein unbekannter.
 const TECHNICAL_TYPES = Object.freeze(new Set([BACKEND_UNAVAILABLE, BACKEND_TIMEOUT, CONTRACT_VIOLATION]));
+
+// Wartezeiten auf den Adapter (HKA-172): länger als im Adapter (lesen 6 s, Dateien 25 s), damit dessen Fehler mit
+// Vorgangsnummer ankommt, und kürzer als im Gateway (30 s), damit die App ihre eigene Seite zeigen kann.
+const READ_TIMEOUT_MS = 8000; // get
+const FILE_TIMEOUT_MS = 28000; // send, putBytes, getBytes, openStream (z. B. ZIP)
 const CALL_TYPES = Object.freeze(new Set([NO_USER_CONTEXT, NOT_IMPLEMENTED, DOWNLOAD_TOO_LARGE, SCOPE_NOT_GRANTED]));
 
 /** Art eines Fehlers: "technical", "call" oder "domain" (fachlich). */
@@ -106,7 +111,8 @@ class HttpTransport {
   async get(req, pathName, params) {
     const { headers, requestId } = context(req);
     const query = params ? `?${new URLSearchParams(params)}` : "";
-    const { response, timer } = await this._fetch(this._base + pathName + query, { headers }, 8000, requestId);
+    const url = this._base + pathName + query;
+    const { response, timer } = await this._fetch(url, { headers }, READ_TIMEOUT_MS, requestId);
     try {
       if (!response.ok) throw await problem(response);
       try {
@@ -128,7 +134,7 @@ class HttpTransport {
       init.headers = { ...headers, "Content-Type": "application/json" };
       init.body = JSON.stringify(body);
     }
-    const { response, timer } = await this._fetch(this._base + pathName, init, 30000, requestId);
+    const { response, timer } = await this._fetch(this._base + pathName, init, FILE_TIMEOUT_MS, requestId);
     try {
       if (!response.ok) throw await problem(response);
       await response.body?.cancel();
@@ -143,7 +149,7 @@ class HttpTransport {
   async putBytes(req, pathName, data) {
     const { headers, requestId } = context(req);
     const init = { method: "PUT", headers: { ...headers, "Content-Type": "application/octet-stream" }, body: data };
-    const { response, timer } = await this._fetch(this._base + pathName, init, 30000, requestId);
+    const { response, timer } = await this._fetch(this._base + pathName, init, FILE_TIMEOUT_MS, requestId);
     try {
       if (!response.ok) throw await problem(response);
       await response.body?.cancel();
@@ -156,7 +162,7 @@ class HttpTransport {
   async getBytes(req, pathName, { maxBytes }) {
     if (!(maxBytes >= 0)) throw new RangeError("maxBytes muss nichtnegativ sein.");
     const { headers, requestId } = context(req);
-    const { response, controller, timer } = await this._fetch(this._base + pathName, { headers }, 30000, requestId);
+    const { response, controller, timer } = await this._fetch(this._base + pathName, { headers }, FILE_TIMEOUT_MS, requestId);
     try {
       if (!response.ok) throw await problem(response);
       if (response.status !== 200) {
@@ -185,10 +191,10 @@ class HttpTransport {
     }
   }
 
-  /** GET mit gestreamter Antwort (200), z. B. ZIP eines Ordners. Ohne Obergrenze; 60 s bis zur Antwort. */
+  /** GET mit gestreamter Antwort (200), z. B. ZIP eines Ordners. Ohne Obergrenze; 28 s bis zur Antwort. */
   async openStream(req, pathName) {
     const { headers, requestId } = context(req);
-    const { response, controller, timer } = await this._fetch(this._base + pathName, { headers }, 60000, requestId);
+    const { response, controller, timer } = await this._fetch(this._base + pathName, { headers }, FILE_TIMEOUT_MS, requestId);
     clearTimeout(timer);
     if (response.status !== 200) {
       const error = response.ok ? new AdapterError(502, CONTRACT_VIOLATION, "", requestId) : await problem(response);
@@ -262,10 +268,12 @@ module.exports = {
   CONTRACT_VIOLATION,
   ContractError,
   DOWNLOAD_TOO_LARGE,
+  FILE_TIMEOUT_MS,
   FixtureTransport,
   HttpTransport,
   NOT_IMPLEMENTED,
   NO_USER_CONTEXT,
+  READ_TIMEOUT_MS,
   SCOPE_NOT_GRANTED,
   TECHNICAL_TYPES,
   category,

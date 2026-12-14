@@ -26,6 +26,13 @@ SCOPE_NOT_GRANTED = "scope-not-granted"  # der App fehlt das Recht im Manifest (
 TECHNICAL_TYPES = frozenset({BACKEND_UNAVAILABLE, BACKEND_TIMEOUT, CONTRACT_VIOLATION})
 CALL_TYPES = frozenset({NO_USER_CONTEXT, NOT_IMPLEMENTED, DOWNLOAD_TOO_LARGE, SCOPE_NOT_GRANTED})
 
+# Wartezeiten auf den Adapter (HKA-172): länger als im Adapter (lesen 6 s, Dateien 25 s), damit dessen Fehler mit
+# Vorgangsnummer ankommt, und kürzer als im Gateway (30 s), damit die App ihre eigene Seite zeigen kann.
+# Jeder Aufruf gibt seine Zeitgrenze selbst mit (`timeout=`); der HTTP-Client ist geteilt (HKA-162).
+READ_TIMEOUT_SECONDS = 8.0  # get
+FILE_TIMEOUT_SECONDS = 28.0  # send, put_bytes, get_bytes, open_stream (z. B. ZIP)
+CONNECT_TIMEOUT_SECONDS = 5.0  # open_stream: Verbindungsaufbau
+
 
 def category(err: AdapterError) -> str:
     """Art eines Fehlers: ``"technical"``, ``"call"`` oder ``"domain"`` (fachlich)."""
@@ -106,7 +113,8 @@ class HttpTransport:
             headers["Content-Type"] = "application/octet-stream"
         try:
             client = self._http.client()
-            async with client.stream(method, self._base + path, headers=headers, content=data, timeout=30) as response:
+            async with client.stream(method, self._base + path, headers=headers, content=data,
+                                     timeout=FILE_TIMEOUT_SECONDS) as response:
                 if not response.is_success:
                     await response.aread()
                     raise _problem(response)
@@ -126,7 +134,7 @@ class HttpTransport:
             raise AdapterError(503, BACKEND_UNAVAILABLE, "", request_id) from None
 
     async def open_stream(self, path: str) -> AdapterStream:
-        """GET mit gestreamter Antwort (200), z. B. ZIP eines Ordners. Ohne Obergrenze; Verbindung 5 s, sonst 60 s."""
+        """GET mit gestreamter Antwort (200), z. B. ZIP eines Ordners. Ohne Obergrenze; Verbindung 5 s, sonst 28 s."""
         token = current_assertion.get()
         if token is None:
             raise AdapterError(500, NO_USER_CONTEXT, _NO_USER)
@@ -137,7 +145,8 @@ class HttpTransport:
         client = self._http.client()
         try:
             response = await client.send(
-                client.build_request("GET", self._base + path, headers=headers, timeout=httpx.Timeout(60.0, connect=5.0)),
+                client.build_request("GET", self._base + path, headers=headers,
+                                     timeout=httpx.Timeout(FILE_TIMEOUT_SECONDS, connect=CONNECT_TIMEOUT_SECONDS)),
                 stream=True)
         except httpx.TimeoutException:
             raise AdapterError(504, BACKEND_TIMEOUT, "", request_id) from None
@@ -160,7 +169,8 @@ class HttpTransport:
             headers["X-Request-Id"] = request_id
         try:
             # keine automatische Wiederholung
-            response = await self._http.client().get(self._base + path, params=params, headers=headers, timeout=8)
+            response = await self._http.client().get(self._base + path, params=params, headers=headers,
+                                                    timeout=READ_TIMEOUT_SECONDS)
         except httpx.TimeoutException:
             raise AdapterError(504, BACKEND_TIMEOUT, "", request_id) from None
         except httpx.HTTPError:
@@ -181,7 +191,8 @@ class HttpTransport:
             headers["X-Request-Id"] = request_id
         try:
             # keine Wiederholung
-            response = await self._http.client().request(method, self._base + path, headers=headers, json=body, timeout=30)
+            response = await self._http.client().request(method, self._base + path, headers=headers, json=body,
+                                                        timeout=FILE_TIMEOUT_SECONDS)
         except httpx.TimeoutException:
             raise AdapterError(504, BACKEND_TIMEOUT, "", request_id) from None
         except httpx.HTTPError:
