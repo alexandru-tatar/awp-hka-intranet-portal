@@ -20,6 +20,7 @@ import json
 import os
 import shutil
 import sqlite3
+import stat
 import tarfile
 import tempfile
 import zlib
@@ -42,6 +43,14 @@ class BackupError(Exception):
     """Ein Volume konnte nicht gesichert, geprüft oder wiederhergestellt werden."""
 
 
+class RestoreIncompleteError(BackupError):
+    """Ein Fehler beim Wiederherstellen nach dem Löschen: das Volume ist leer oder unvollständig (HKA-154).
+
+    Fehler davor (Prüfsumme, fehlende ``.json``, unlesbares Archiv) lassen das Volume unverändert und sind eine
+    gewöhnliche :class:`BackupError`.
+    """
+
+
 @dataclass
 class ArchiveInfo:
     """Inhalt eines Archivs, steht als ``<volume>.json`` daneben.
@@ -54,6 +63,9 @@ class ArchiveInfo:
     :ivar files: Anzahl Dateien
     :ivar databases: Pfade der SQLite-Datenbanken im Archiv
     :ivar integrity: Ergebnis von ``PRAGMA integrity_check`` je Datenbank
+    :ivar root_uid: Besitzer (Benutzer-ID) des Wurzelordners ``/data`` beim Sichern; ``None`` in alten ``.json``
+    :ivar root_gid: Gruppe des Wurzelordners; ``None`` in alten ``.json``
+    :ivar root_mode: Rechte des Wurzelordners (zum Beispiel ``0o755``); ``None`` in alten ``.json``
     """
     volume: str
     slug: str
@@ -63,6 +75,9 @@ class ArchiveInfo:
     files: int = 0
     databases: list[str] = field(default_factory=list)
     integrity: dict[str, str] = field(default_factory=dict)
+    root_uid: int | None = None
+    root_gid: int | None = None
+    root_mode: int | None = None
 
     @property
     def integrity_ok(self) -> bool:
@@ -198,6 +213,12 @@ def snapshot_volume(src: Path, volume: str, run_dir: Path, *, created_at: dateti
     if slug is None:
         raise BackupError(f"kein App-Volume: {volume}")
     info = ArchiveInfo(volume=volume, slug=slug, created_at=iso(created_at) or "")
+    try:
+        # Der Wurzelordner steht nicht im Archiv; ohne seinen Besitzer gehört ein neues Volume nach dem Zurückspielen root.
+        root = src.stat()
+    except OSError as exc:
+        raise BackupError(f"lesen nicht möglich: {exc.strerror or exc}") from exc
+    info.root_uid, info.root_gid, info.root_mode = root.st_uid, root.st_gid, stat.S_IMODE(root.st_mode)
     archive = run_dir / f"{volume}.tar.gz"
     partial = run_dir / f".{volume}.tar.gz.part"
     with tempfile.TemporaryDirectory(dir=run_dir, prefix=".copy-") as scratch:
@@ -287,25 +308,74 @@ def _extract(archive: Path, dest: Path | str, *, tar_filter: str, numeric_owner:
         raise BackupError(f"entpacken nicht möglich: {exc}") from exc
 
 
+def _read_through(archive: Path, dest: Path) -> None:
+    """Ein Archiv einmal ganz lesen, ohne etwas zu schreiben (HKA-154).
+
+    Damit scheitert ein abgeschnittenes oder kaputtes Archiv, bevor ``restore_volume`` das Volume löscht. Gelesen
+    werden alle Einträge und danach der Rest des gzip-Stroms; so prüft gzip am Ende auch die eigene Prüfsumme. Jeder
+    Eintrag läuft durch denselben Filter wie beim Entpacken (``tar``), damit auch ein verbotener Pfad vor dem Löschen
+    auffällt. Es braucht keinen Platz im Container.
+
+    :param archive: Archiv ``<volume>.tar.gz``
+    :param dest: Ziel, für das der Filter Pfade prüft
+    :raises BackupError: Falls das Archiv nicht vollständig lesbar ist oder einen unzulässigen Eintrag enthält
+    """
+    try:
+        with tarfile.open(archive, "r:gz") as tar:
+            for member in tar:
+                tarfile.tar_filter(member, str(dest))
+                if member.isfile():
+                    handle = tar.extractfile(member)
+                    while handle is not None and handle.read(1 << 20):
+                        pass
+            while tar.fileobj.read(1 << 20):    # Rest des gzip-Stroms: prüft Länge und Prüfsumme am Ende
+                pass
+    except READ_ERRORS as exc:
+        raise BackupError(f"entpacken nicht möglich: {exc}") from exc
+
+
+def _restore_root_owner(dest: Path, info: ArchiveInfo) -> None:
+    """Besitzer und Rechte des Wurzelordners setzen, wie beim Sichern (HKA-156).
+
+    Der Restore-Container arbeitet als root; in einem neu angelegten Volume gehörte ``/data`` sonst ``root`` und die App
+    (zum Beispiel Benutzer 10001) könnte nicht schreiben. Alte Archive ohne diese Angaben lassen den Ordner unverändert.
+
+    :param dest: Eingehängtes Volume
+    :param info: Beschreibung des Archivs
+    """
+    if info.root_uid is not None and info.root_gid is not None:
+        os.chown(dest, info.root_uid, info.root_gid)
+    if info.root_mode is not None:
+        os.chmod(dest, info.root_mode)
+
+
 def restore_volume(archive: Path, dest: Path) -> dict[str, str]:
     """Ein Archiv in ein (eingehängtes) Volume zurückspielen. Der bisherige Inhalt wird vorher gelöscht.
 
-    Die App muss gestoppt sein (``hka-app-backup restore`` stoppt sie).
+    Die App muss gestoppt sein (``hka-app-backup restore`` stoppt sie). Prüfsumme und Lesbarkeit des Archivs werden
+    **vor** dem Löschen geprüft (HKA-154); bis dahin bleibt das Volume unverändert.
 
     :param archive: Archiv
     :param dest: Eingehängtes Volume
     :return: Ergebnis von ``PRAGMA integrity_check`` je wiederhergestellter Datenbank
     :rtype: dict[str, str]
-    :raises BackupError: Falls die Prüfsumme nicht passt oder das Archiv nicht entpackt werden kann
+    :raises BackupError: Falls die Prüfsumme nicht passt oder das Archiv nicht lesbar ist; das Volume ist unverändert
+    :raises RestoreIncompleteError: Falls es nach dem Löschen scheitert (zum Beispiel Platte voll); das Volume ist
+        dann leer oder unvollständig
     """
     info = check_archive(archive)
-    for child in dest.iterdir():
-        if child.is_dir() and not child.is_symlink():
-            shutil.rmtree(child)
-        else:
-            child.unlink()
-    # "tar": keine absoluten Pfade, nichts außerhalb von dest, Besitzer bleiben (nur als root wirksam).
-    _extract(archive, dest, tar_filter="tar", numeric_owner=True)
+    _read_through(archive, dest)
+    try:
+        for child in dest.iterdir():
+            if child.is_dir() and not child.is_symlink():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
+        # "tar": keine absoluten Pfade, nichts außerhalb von dest, Besitzer bleiben (nur als root wirksam).
+        _extract(archive, dest, tar_filter="tar", numeric_owner=True)
+        _restore_root_owner(dest, info)
+    except (BackupError, OSError) as exc:
+        raise RestoreIncompleteError(f"Volume unvollständig, der alte Inhalt ist schon gelöscht: {exc}") from exc
     return {rel: integrity_check(dest / rel) for rel in info.databases}
 
 

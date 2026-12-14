@@ -14,8 +14,9 @@ import pytest
 
 from portal.backup import ALL, BackupRequests, read_backup_status, slug_of_volume
 from portal.backup.__main__ import main
-from portal.backup.engine import BackupError, latest_archive, prune, restore_volume, run_backup, run_dirs, \
-    verify_archive
+from portal.backup import engine
+from portal.backup.engine import BackupError, RestoreIncompleteError, latest_archive, prune, restore_volume, \
+    run_backup, run_dirs, verify_archive
 
 T0 = datetime(2026, 12, 1, 1, 30, tzinfo=timezone.utc)
 
@@ -173,6 +174,136 @@ def test_cli_reports_a_broken_archive_in_german_without_traceback(vm, tmp_path, 
     out = capsys.readouterr()
     assert "app-noten-data: entpacken nicht möglich" in out.err
     assert "Traceback" not in out.out + out.err
+
+
+@pytest.mark.parametrize("how", ["truncated", "flipped"])
+def test_restore_of_an_unreadable_archive_leaves_the_volume_untouched(vm, tmp_path, how):
+    """HKA-154 AK1: Prüfsumme passt, Archiv ist kaputt. Das Archiv wird vor dem Löschen gelesen, nichts geht verloren."""
+    archive = broken_archive(vm, how)
+    dest = tmp_path / "dest"
+    (dest / "dateien").mkdir(parents=True)
+    (dest / "app.db").write_text("alt")
+    (dest / "dateien" / "a.txt").write_text("noch da")
+
+    with pytest.raises(BackupError, match="entpacken nicht möglich") as caught:
+        restore_volume(archive, dest)
+
+    assert not isinstance(caught.value, RestoreIncompleteError)
+    assert (dest / "app.db").read_text() == "alt"
+    assert (dest / "dateien" / "a.txt").read_text() == "noch da"
+
+
+def test_failure_after_the_delete_is_reported_as_incomplete(vm, tmp_path, monkeypatch, capsys):
+    """HKA-154 AK2: Platte voll beim Entpacken. Eigene Fehlerart und eigener Exit-Code, damit die App gestoppt bleibt."""
+    make_db(vm.volume("app-noten-data") / "app.db").close()
+    vm.run()
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    (dest / "alt.txt").write_text("wird gelöscht")
+
+    def disk_full(*_args, **_kwargs):
+        raise BackupError("entpacken nicht möglich: [Errno 28] No space left on device")
+
+    monkeypatch.setattr(engine, "_extract", disk_full)
+    with pytest.raises(RestoreIncompleteError, match="unvollständig"):
+        restore_volume(latest_archive(vm.out, "app-noten-data"), dest)
+    assert not (dest / "alt.txt").exists()
+
+    assert main(["restore", "--out", str(vm.out), "--volume", "app-noten-data", "--dest", str(dest)]) == 3
+    assert "unvollständig" in capsys.readouterr().err
+
+
+def test_restore_exit_codes_differ_before_and_after_the_delete(vm, tmp_path, capsys):
+    """Fehler vor dem Löschen bleiben Exit 1 (das Skript startet die App), nur nach dem Löschen gilt Exit 3."""
+    broken_archive(vm, "truncated")
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    assert main(["restore", "--out", str(vm.out), "--volume", "app-noten-data", "--dest", str(dest)]) == 1
+    assert "unvollständig" not in capsys.readouterr().err
+
+
+def test_archive_description_records_owner_and_mode_of_the_root_folder(vm):
+    """HKA-156: der Wurzelordner steht nicht im Archiv, sein Besitzer und seine Rechte stehen in der ``.json``."""
+    volume = vm.volume("app-noten-data")
+    make_db(volume / "app.db").close()
+    os.chmod(volume, 0o750)
+    vm.run()
+    meta = json.loads(latest_archive(vm.out, "app-noten-data").with_name("app-noten-data.json").read_text("utf-8"))
+    assert (meta["root_uid"], meta["root_gid"], meta["root_mode"]) == (os.getuid(), os.getgid(), 0o750)
+
+
+def set_root_fields(vm, **fields):
+    meta = latest_archive(vm.out, "app-noten-data").with_name("app-noten-data.json")
+    info = json.loads(meta.read_text("utf-8"))
+    for key in ("root_uid", "root_gid", "root_mode"):
+        info.pop(key, None)
+    info.update(fields)
+    meta.write_text(json.dumps(info), encoding="utf-8")
+
+
+def spy_on_root(monkeypatch, dest: Path, *, chown_error: Exception | None = None) -> list[tuple]:
+    """``os.chown`` und ``os.chmod`` nur für den Wurzelordner ``dest`` abfangen (tarfile ruft beide für jeden Eintrag auf)."""
+    calls: list[tuple] = []
+    real_chown, real_chmod = os.chown, os.chmod
+
+    def chown(path, uid, gid, *args, **kwargs):
+        if Path(path) != dest:
+            return real_chown(path, uid, gid, *args, **kwargs)
+        calls.append(("chown", dest, uid, gid))
+        if chown_error is not None:
+            raise chown_error
+
+    def chmod(path, mode, *args, **kwargs):
+        if Path(path) != dest:
+            return real_chmod(path, mode, *args, **kwargs)
+        calls.append(("chmod", dest, mode))
+
+    monkeypatch.setattr(engine.os, "chown", chown)
+    monkeypatch.setattr(engine.os, "chmod", chmod)
+    return calls
+
+
+def test_restore_applies_owner_and_mode_to_the_root_folder(vm, tmp_path, monkeypatch):
+    """HKA-156 AK1: ein neues Volume gehört root; nach dem Zurückspielen gehört ``/data`` wieder der App (10001)."""
+    make_db(vm.volume("app-noten-data") / "app.db").close()
+    vm.run()
+    set_root_fields(vm, root_uid=10001, root_gid=10001, root_mode=0o755)
+    dest = tmp_path / "neu"
+    dest.mkdir()
+    calls = spy_on_root(monkeypatch, dest)
+
+    assert restore_volume(latest_archive(vm.out, "app-noten-data"), dest) == {"app.db": "ok"}
+
+    assert ("chown", dest, 10001, 10001) in calls and ("chmod", dest, 0o755) in calls
+
+
+def test_restore_of_an_old_archive_without_the_new_fields_works_as_before(vm, tmp_path, monkeypatch):
+    """HKA-156 AK2: ``.json`` von vor diesem Ticket (so liegen sie schon auf der VM): kein chown, kein chmod, kein Fehler."""
+    make_db(vm.volume("app-noten-data") / "app.db", rows=4).close()
+    vm.run()
+    set_root_fields(vm)
+    dest = tmp_path / "alt"
+    dest.mkdir()
+
+    calls = spy_on_root(monkeypatch, dest)
+
+    assert restore_volume(latest_archive(vm.out, "app-noten-data"), dest) == {"app.db": "ok"}
+    assert calls == []      # ohne Angaben in der .json bleibt der Ordner unverändert
+    with sqlite3.connect(dest / "app.db") as conn:
+        assert conn.execute("SELECT count(*) FROM note").fetchone()[0] == 4
+
+
+def test_failing_chown_is_reported_as_incomplete(vm, tmp_path, monkeypatch):
+    """Kann der Besitzer nicht gesetzt werden, kann die App evtl. nicht schreiben: Fehler, App bleibt gestoppt."""
+    make_db(vm.volume("app-noten-data") / "app.db").close()
+    vm.run()
+    set_root_fields(vm, root_uid=10001, root_gid=10001, root_mode=0o755)
+    dest = tmp_path / "neu"
+    dest.mkdir()
+
+    spy_on_root(monkeypatch, dest, chown_error=PermissionError(1, "Operation not permitted"))
+    with pytest.raises(RestoreIncompleteError, match="Operation not permitted"):
+        restore_volume(latest_archive(vm.out, "app-noten-data"), dest)
 
 
 def test_ak1_retention_deletes_old_runs_but_keeps_the_last_backup_of_each_volume(vm):

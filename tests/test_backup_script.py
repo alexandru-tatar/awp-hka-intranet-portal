@@ -25,6 +25,11 @@ case "$1 $2" in
   "ps -aq") [ "$4" = "volume=app-noten-data" ] && echo c-noten ;;
   *) printf '%s\n' "$@" >> "$DOCKER_LOG"; echo --- >> "$DOCKER_LOG" ;;
 esac
+# Ersatz für den Restore-Container: Exit-Code aus FAKE_RESTORE_RC (HKA-154).
+if [ "$1" = run ]; then
+  for arg in "$@"; do [ "$arg" = restore ] && exit "${FAKE_RESTORE_RC:-0}"; done
+fi
+exit 0
 """
 
 
@@ -50,8 +55,9 @@ def box(tmp_path):
         requests = shared / "requests"
 
         @staticmethod
-        def run(*args: str, stdin: bytes = b""):
-            return subprocess.run([str(SCRIPT), *args], env=base, input=stdin, capture_output=True, timeout=30)
+        def run(*args: str, stdin: bytes = b"", env: dict[str, str] | None = None):
+            return subprocess.run([str(SCRIPT), *args], env={**base, **(env or {})}, input=stdin,
+                                  capture_output=True, timeout=30)
 
         @staticmethod
         def calls() -> list[list[str]]:
@@ -146,6 +152,23 @@ def test_restore_needs_confirmation_and_stops_and_starts_the_app(box):
     assert [mounts(c)[1] for c in restores] == ["app-noten-data:/dest", "app-noten_cache:/dest"]
     assert all(mounts(c)[0].endswith(":/backups:ro") for c in restores)
     assert all(c[c.index("--run") + 1] == "20261201T013000Z" for c in restores)
+
+
+def test_restore_failure_before_the_delete_still_starts_the_app(box):
+    """Exit 1 des Restore-Containers: das Volume ist unverändert, die App startet wie bisher (HKA-154 AK3)."""
+    result = box.run("restore", "noten", "--yes", env={"FAKE_RESTORE_RC": "1"})
+    assert result.returncode == 1
+    calls = box.calls()
+    assert calls[0] == ["stop", "c-noten"] and calls[-1] == ["start", "c-noten"]
+    assert b"UNVOLLST" not in result.stderr
+
+
+def test_restore_failure_after_the_delete_keeps_the_app_stopped(box):
+    """Exit 3: Fehler nach dem Löschen. Die App startet nicht, die Meldung nennt den Weg mit ``--run`` (HKA-154 AK2)."""
+    result = box.run("restore", "noten", "--yes", env={"FAKE_RESTORE_RC": "3"})
+    assert result.returncode == 1
+    assert [c[0] for c in box.calls()] == ["stop", "run", "run"]       # kein "start"
+    assert "UNVOLLSTÄNDIG" in result.stderr.decode() and "--run <älterer Lauf>" in result.stderr.decode()
 
 
 def test_restore_refuses_a_bad_run_name(box):
