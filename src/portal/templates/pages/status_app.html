@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {#- Detailseite einer App im Monitor (HKA-85), nur platform-admin. Den laufenden Stand (HKA-71) lädt monitor.js aus
     /apps/<slug>/status nach; ohne JavaScript steht dort ein Link. -#}
-{% from "macros/monitor.html" import when, backup_button with context %}
+{% from "macros/monitor.html" import when, backup_button, backup_progress with context %}
 
 {% block content %}
 {%- set r = d.row %}
@@ -24,6 +24,8 @@
               data-on="{{ t('monitor.auto.on') }}" data-off="{{ t('monitor.auto.off') }}">{{ t('monitor.auto.on') }}</button>
     </div>
   </div>
+
+  {% if progress %}{{ backup_progress(progress) }}{% endif %}
 
   <div data-monitor-body>
     <p class="monitor__stamp small muted">{{ t('monitor.generated') }} <time datetime="{{ d.generated.iso }}">{{ d.generated.text }}</time></p>

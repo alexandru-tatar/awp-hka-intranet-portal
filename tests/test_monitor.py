@@ -213,11 +213,12 @@ def test_problems_come_first_and_filters_work(admin, backup_env):
 def test_request_backup_for_one_app_creates_a_request_file(admin, backup_env, caplog):
     token = csrf(admin)
     r = admin.post("/_portal/status/backup", data={"csrf": token, "slug": "noten"})
-    assert r.status_code == 303 and r.headers["location"] == "/_portal/status?notice=backup_requested"
+    assert r.status_code == 303
+    assert re.fullmatch(r"/_portal/status\?notice=backup_requested&target=noten&since=\d+", r.headers["location"])
     assert (backup_env / "backup" / "requests" / "noten").exists()
     assert "admin_action action=backup_request target=noten" in caplog.text
     r = admin.post("/_portal/status/backup", data={"csrf": token, "slug": "noten"})
-    assert r.headers["location"].endswith("backup_already_requested")
+    assert "notice=backup_already_requested&target=noten" in r.headers["location"]
     html = admin.get("/_portal/status").text
     assert "angefordert" in row(html, "noten") and "disabled" in row(html, "noten")
 
@@ -316,8 +317,55 @@ def test_detail_page_is_admin_only_and_unknown_app_is_404(admin):
 
 def test_backup_from_detail_page_returns_there(admin):
     r = admin.post("/_portal/status/backup", data={"csrf": csrf(admin), "slug": "noten", "back": "detail"})
-    assert r.headers["location"] == "/_portal/status/noten?notice=backup_requested"
-    assert "Die Sicherung ist angefordert" in admin.get(r.headers["location"]).text
+    assert r.headers["location"].startswith("/_portal/status/noten?notice=backup_requested&target=noten&since=")
+    html = admin.get(r.headers["location"]).text
+    assert "data-backup-progress" in html and "Sicherung für Meine Noten" in html
+
+
+def _progress(client, target, since):
+    r = client.get(f"/_portal/status/backup/progress?target={target}&since={int(since.timestamp())}")
+    assert r.headers["cache-control"] == "no-store"
+    return r
+
+
+def test_progress_box_follows_the_backup_until_it_is_done(admin, backup_env):
+    write_status(backup_env, **{"app-noten-data": (30, True)})          # alte Sicherung, vor der Anforderung
+    r = admin.post("/_portal/status/backup", data={"csrf": csrf(admin), "slug": "noten"})
+    html = admin.get(r.headers["location"]).text
+    assert html.index("data-backup-progress") < html.index("data-monitor-body")   # Neuladen ersetzt sie nicht
+    assert "Die Sicherung ist angefordert" not in html                             # keine doppelte Meldung
+    since = datetime.now(timezone.utc) + timedelta(seconds=10)                    # nach dem letzten Versuch
+    assert _progress(admin, "noten", since).json()["state"] == "waiting"           # Anforderung liegt noch da
+    (backup_env / "backup" / "requests" / "noten").unlink()                        # die VM holt sie ab
+    assert _progress(admin, "noten", since).json()["state"] == "waiting"           # alte Sicherung zählt nicht
+    write_status(backup_env, **{"app-noten-data": (0, True)})                      # neuer Versuch, erfolgreich
+    data = _progress(admin, "noten", since - timedelta(seconds=20)).json()
+    assert data["state"] == "done" and data["title"] == "Sicherung für Meine Noten erfolgreich"
+    assert "3 Dateien" in data["detail"] and "1,2 MB" in data["detail"] and "1 DB geprüft" in data["detail"]
+
+
+def test_progress_reports_failure_all_apps_and_bad_input(admin, backup_env):
+    write_status(backup_env, **{"app-noten-data": (5, False)})
+    since = datetime.now(timezone.utc) - timedelta(minutes=1)
+    data = _progress(admin, "noten", since).json()
+    assert data["state"] == "failed" and data["detail"] == "integrity_check fehlgeschlagen"
+    data = _progress(admin, "_all", datetime.now(timezone.utc) - timedelta(minutes=10)).json()
+    assert data["state"] == "done" and "alle Anwendungen" in data["title"]
+    assert _progress(admin, "gibtsnicht", since).status_code == 404
+    assert "data-backup-progress" not in admin.get("/_portal/status?target=noten&since=1").text   # alter Link
+    assert "data-backup-progress" not in admin.get("/_portal/status?target=../x&since=%d" % since.timestamp()).text
+    admin.cookies.clear()
+    login(admin, "alexandru")
+    assert _progress(admin, "noten", since).status_code == 403
+
+
+def test_progress_in_english(admin, backup_env):
+    write_status(backup_env, **{"app-noten-data": (0, True)})
+    admin.cookies.set("portal_lang", "en")
+    data = admin.get("/_portal/status/backup/progress?target=noten&since=%d"
+                     % (datetime.now(timezone.utc) - timedelta(minutes=1)).timestamp(),
+                     headers={"Accept-Language": "en"}).json()
+    assert data["state"] == "done" and data["title"].startswith("Backup of") and "completed" in data["title"]
 
 
 def test_detail_page_with_history_has_seven_days(probe_cfg, env, tmp_path):

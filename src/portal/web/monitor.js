@@ -10,10 +10,10 @@
   var paused = false;
   var timer = null;
 
-  // Die Meldung nach "Jetzt sichern" nicht bei jedem Neuladen wiederholen.
+  // Meldung und Statusbox nach "Jetzt sichern" nicht bei jedem Neuladen wiederholen.
   var url = new URL(window.location.href);
-  if (url.searchParams.has("notice")) {
-    url.searchParams.delete("notice");
+  if (url.searchParams.has("notice") || url.searchParams.has("since")) {
+    ["notice", "target", "since"].forEach(function (name) { url.searchParams.delete(name); });
     window.history.replaceState(null, "", url.pathname + url.search);
   }
 
@@ -127,6 +127,66 @@
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden && !paused) refresh();
   });
+  // "Jetzt sichern": Schaltfläche zeigt sofort, dass etwas passiert (Spinner, Text aus data-busy).
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (!form || form.getAttribute("action") !== "/_portal/status/backup") return;
+    var button = form.querySelector("button[type=submit]");
+    if (!button || button.disabled) return;
+    window.setTimeout(function () {   // erst nach dem Absenden sperren, sonst schickt der Browser nichts
+      button.disabled = true;
+      button.classList.add("is-busy");
+      if (button.getAttribute("data-busy")) button.textContent = button.getAttribute("data-busy");
+    }, 0);
+  });
+
+  // Statusbox nach "Jetzt sichern": alle 2 Sekunden den Stand holen, bis Erfolg oder Fehler feststeht.
+  // Texte kommen fertig übersetzt vom Server und landen nur als Text im DOM (nie als HTML).
+  function watchBackup() {
+    var box = document.querySelector("[data-backup-progress]");
+    if (!box) return;
+    var title = box.querySelector("[data-progress-title]");
+    var detail = box.querySelector("[data-progress-detail]");
+    var close = box.querySelector("[data-progress-close]");
+    var started = Date.now();
+    var errors = 0;
+    box.setAttribute("data-live", "");
+
+    function show(state, head, text) {
+      box.setAttribute("data-state", state);
+      if (head) title.textContent = head;
+      if (text !== undefined && text !== null) detail.textContent = text;
+    }
+    function finish(state) {
+      close.hidden = false;
+      if (state === "done") refresh();   // Tabelle und Kennzahlen sofort auf den neuen Stand bringen
+    }
+    function poll() {
+      fetch(box.getAttribute("data-src"), {
+        credentials: "same-origin", redirect: "manual", headers: { "Accept": "application/json" }
+      }).then(function (response) {
+        if (!response.ok) throw new Error("status " + response.status);
+        return response.json();
+      }).then(function (data) {
+        errors = 0;
+        var state = ["waiting", "running", "done", "failed"].indexOf(data.state) >= 0 ? data.state : "waiting";
+        var slow = Date.now() - started > 120000 && (state === "waiting" || state === "running");
+        show(state, data.title, slow ? box.getAttribute("data-slow") : data.detail);
+        if (state === "done" || state === "failed") { finish(state); return; }
+        if (Date.now() - started < 15 * 60000) window.setTimeout(poll, 2000);
+        else { show("lost", null, box.getAttribute("data-lost")); finish("lost"); }
+      }).catch(function () {
+        errors += 1;
+        if (errors < 5) { window.setTimeout(poll, 3000); return; }
+        show("lost", null, box.getAttribute("data-lost"));
+        finish("lost");
+      });
+    }
+    close.addEventListener("click", function () { box.remove(); });
+    window.setTimeout(poll, 800);
+  }
+
   loadBuildInfo();
+  watchBackup();
   schedule();
 })();

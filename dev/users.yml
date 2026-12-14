@@ -8,3 +8,5 @@ users:
   entwickler: { name: Eva Entwicklerin,            roles: [employee, maintainer] }
   admin:     { name: Admin,                        roles: [employee, platform-admin] }
   gast:      { name: Gast ohne Rolle,              roles: [] }
+  test-hean: { name: Test hean,                    roles: [] }
+  test-stja: { name: Test stja,                    roles: [] }

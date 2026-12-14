@@ -304,6 +304,74 @@ dialog h2 { font-size: var(--fs-2); }
 .monitor__head .lead { margin-bottom: var(--s-2); }
 .monitor__stamp { margin: 0 0 var(--s-6); }
 
+/* ── Statusbox nach „Jetzt sichern“ (monitor.js setzt data-state und data-live) ─────────────── */
+.backup-progress {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-4);
+  margin: 0 0 var(--s-6);
+  padding: var(--s-4) var(--s-6);
+  max-width: var(--measure);
+  background: var(--bg);
+  border: 1px solid var(--border-soft);
+  border-left: 4px solid var(--accent);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .08);
+  overflow: hidden;
+}
+.backup-progress[data-state="done"] { border-left-color: var(--success); }
+.backup-progress[data-state="failed"] { border-left-color: var(--danger); }
+.backup-progress[data-state="lost"] { border-left-color: var(--warn-ink); background: var(--warn-bg); }
+.backup-progress__icon { position: relative; flex: none; width: 2.5rem; height: 2.5rem; }
+.backup-progress__icon svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
+.backup-progress__track { stroke: var(--border-soft); stroke-width: 4; }
+.backup-progress__arc { stroke: var(--accent); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 32 126; }
+.backup-progress__mark { opacity: 0; transform: scale(.6); }
+.backup-progress__mark circle { stroke-width: 0; }
+.backup-progress__mark path { stroke: var(--accent-ink); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.backup-progress__mark--done circle { fill: var(--success); }
+.backup-progress__mark--failed circle { fill: var(--danger); }
+.backup-progress__body { flex: 1; min-width: 0; }
+.backup-progress__title { margin: 0; font-weight: 600; }
+.backup-progress__detail { margin: var(--s-1) 0 0; color: var(--ink-muted); font-size: .9375rem; }
+.backup-progress[data-state="lost"] .backup-progress__detail { color: var(--warn-ink); }
+.backup-progress__bar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: transparent; overflow: hidden;
+}
+.backup-progress__bar > span { position: absolute; top: 0; bottom: 0; width: 30%; background: var(--accent); opacity: 0; }
+.backup-progress__close {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 2rem; height: 2rem; margin: -.25rem -.5rem 0 0; padding: 0;
+  border: 0; background: transparent; color: var(--ink-muted); cursor: pointer;
+}
+.backup-progress__close:hover { color: var(--ink); }
+.backup-progress__close svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.backup-progress:not([data-live]) .backup-progress__spinner,
+.backup-progress[data-state="done"] .backup-progress__spinner,
+.backup-progress[data-state="failed"] .backup-progress__spinner,
+.backup-progress[data-state="lost"] .backup-progress__spinner { display: none; }
+.backup-progress[data-state="done"] .backup-progress__mark--done,
+.backup-progress[data-state="failed"] .backup-progress__mark--failed { opacity: 1; transform: none; }
+.backup-progress:not([data-live]) .backup-progress__icon { display: none; }
+.btn.is-busy { position: relative; padding-left: 2.25em; cursor: progress; }
+.btn.is-busy::before {
+  content: ""; position: absolute; left: .75em; top: 50%; width: 1em; height: 1em; margin-top: -.5em;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .backup-progress[data-live] .backup-progress__spinner { animation: backup-spin 1s linear infinite; }
+  .backup-progress[data-live][data-state="waiting"] .backup-progress__bar > span,
+  .backup-progress[data-live][data-state="running"] .backup-progress__bar > span {
+    opacity: 1; animation: backup-slide 1.4s ease-in-out infinite;
+  }
+  .backup-progress__mark { transition: opacity .25s ease-out, transform .35s cubic-bezier(.2, 1.6, .4, 1); }
+  .backup-progress[data-state="done"] .backup-progress__mark--done path { stroke-dasharray: 32; animation: backup-draw .45s .15s ease-out both; }
+  .btn.is-busy::before { animation: backup-spin .8s linear infinite; }
+}
+@keyframes backup-spin { to { transform: rotate(360deg); } }
+@keyframes backup-slide { from { left: -30%; } to { left: 100%; } }
+@keyframes backup-draw { from { stroke-dashoffset: 32; } to { stroke-dashoffset: 0; } }
+
 .kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
