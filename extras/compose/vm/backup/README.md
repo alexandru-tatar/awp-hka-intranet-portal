@@ -17,7 +17,10 @@ Portal-Registry und `hka-adapter-data` (Ticket: nicht im Umfang; gespeicherte bw
 
 - Das Skript startet für die eigentliche Arbeit das **Portal-Image** (`python -m portal.backup`), wie `portal-deploy`.
   Der Container läuft ohne Netz, mit schreibgeschütztem Dateisystem und nur mit den Capabilities `DAC_READ_SEARCH` und
-  `CHOWN` (beim Wiederherstellen zusätzlich `DAC_OVERRIDE` und `FOWNER`). Die VM braucht kein weiteres Image.
+  `CHOWN`. Beim Sichern kommt `DAC_OVERRIDE` dazu (SQLite legt bei einer ruhenden WAL-Datenbank `-shm` im Ordner der App an,
+  den nur ihr Benutzer beschreiben darf; danach gibt `CHOWN` `-wal` und `-shm` der App zurück), beim Wiederherstellen
+  `DAC_OVERRIDE` und `FOWNER`. `verify`, `list` und `check-secrets` bleiben bei den beiden ersten. Kein `--privileged`,
+  weiter ohne Netz, Secrets werden nie eingehängt. Die VM braucht kein weiteres Image.
 - **SQLite konsistent (AK3):** Datenbanken werden mit der Online-Backup-API von SQLite kopiert, nicht als Datei. Die
   Kopie ist auch vollständig, wenn die App gerade schreibt (WAL-Modus). Danach muss jede Kopie `PRAGMA integrity_check`
   bestehen, sonst gilt die Sicherung des Volumes als fehlgeschlagen und es entsteht kein Archiv.
