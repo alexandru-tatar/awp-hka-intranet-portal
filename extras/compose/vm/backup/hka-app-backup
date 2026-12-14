@@ -50,6 +50,10 @@ REQUESTS_DIR="$SHARED_DIR/requests"
 
 # Gemeinsame, feste Argumente: kein Netz, Dateisystem schreibgeschützt, root im Container nur mit diesen Capabilities.
 # DAC_READ_SEARCH: Dateien jeder App lesen; CHOWN: -wal/-shm zurück an die App geben bzw. Besitzer beim Zurückspielen.
+# Dazu kommt je Aufruf (nicht hier, damit verify, list und check-secrets nicht mehr dürfen als nötig):
+#   Sichern (backup): DAC_OVERRIDE, damit SQLite bei ruhender WAL-Datenbank -shm im Ordner der App (Benutzer 10001,
+#     0755) anlegen darf (HKA-152). Danach gibt CHOWN -wal/-shm der App zurück.
+#   Wiederherstellen (cmd_restore): DAC_OVERRIDE und FOWNER, um den Inhalt des Volumes zu löschen und zu schreiben.
 DOCKER_BASE=(run --rm --network none --read-only --tmpfs /tmp:size=512m --user 0:0
   --cap-drop ALL --cap-add DAC_READ_SEARCH --cap-add CHOWN --security-opt no-new-privileges
   --memory 768m --pids-limit 64 --entrypoint python)
@@ -77,7 +81,7 @@ backup() {   # backup <trigger> <partial:0|1> <volume>…
   [ "$partial" = 1 ] && extra=(--partial)
   log "run trigger=$trigger volumes=$* user=${SUDO_USER:-$(id -un)}"
   local rc=0
-  docker "${DOCKER_BASE[@]}" "${mounts[@]}" \
+  docker "${DOCKER_BASE[@]}" --cap-add DAC_OVERRIDE "${mounts[@]}" \
     -v "$BACKUP_DIR:/backups" -v "$SHARED_DIR:/shared" \
     "$PORTAL_IMAGE" -m portal.backup run --src /src --out /backups --status /shared/status.json \
     --keep-days "$KEEP_DAYS" --trigger "$trigger" ${extra[@]+"${extra[@]}"} || rc=$?
