@@ -1,7 +1,8 @@
-"""Manuelle Registrierung auf der VM mit ``portal-deploy`` (HKA-53, HKA-56): nur ``check``, ``register``, ``list`` und
-``remove``, feste Docker-Argumente."""
+"""Manuelle Registrierung auf der VM mit ``portal-deploy`` (HKA-53, HKA-56, HKA-74): nur ``check``, ``register``, ``list``,
+``remove``, ``migrate`` und ``backup``, feste Docker-Argumente."""
 
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -56,10 +57,10 @@ def box(tmp_path):
 @pytest.mark.parametrize("command", [
     "bash", "sh -c id", "check; id", "check bash", "$(id)", "`id`", "CHECK", "Register", "", " check", "check ", "../check",
 ])
-def test_everything_but_the_four_commands_is_refused(box, command):
+def test_everything_but_the_six_commands_is_refused(box, command):
     result = box.run(command, "--owner", OWNER)
     assert result.returncode == 2
-    assert "nur check, register, list oder remove erlaubt" in result.stderr.decode()
+    assert "nur check, register, list, remove, migrate oder backup erlaubt" in result.stderr.decode()
     assert not box.args_file.exists()                          # docker wurde nicht aufgerufen
     assert "abgelehnt" in box.log_file.read_text()
 
@@ -89,7 +90,8 @@ def test_check_runs_the_container_read_only_without_network(box):
     assert args[args.index("--network") + 1] == "none"
     assert "--read-only" in args and args[args.index("--cap-drop") + 1] == "ALL"
     assert "no-new-privileges" in args and "--memory" in args and "--pids-limit" in args
-    assert "/srv/m:/var/lib/portal/manifests:ro" in args and "/srv/r:/var/lib/portal/registry:ro" in args
+    # SQLite im WAL-Modus braucht auch zum Lesen Schreibrecht im Ordner der Datenbank (HKA-74)
+    assert "/srv/m:/var/lib/portal/manifests:ro" in args and "/srv/r:/var/lib/portal/registry:rw" in args
     assert args[args.index("--entrypoint") + 1] == "python"
     tail = args[args.index("hka/portal:test") + 1:]
     assert tail == ["-m", "portal.registry", "check", "--config", "/opt/app/dev/gateway.vm.yml", "--owner", OWNER]
@@ -97,19 +99,19 @@ def test_check_runs_the_container_read_only_without_network(box):
     assert "check owner=" + OWNER in box.log_file.read_text()
 
 
-def test_register_mounts_the_folders_writable(box):
+def test_register_writes_only_the_registry_folder(box):
     assert box.run("register", "--owner", OWNER).returncode == 0
     args = box.docker_args()
-    assert "/srv/m:/var/lib/portal/manifests:rw" in args and "/srv/r:/var/lib/portal/registry:rw" in args
+    assert "/srv/m:/var/lib/portal/manifests:ro" in args and "/srv/r:/var/lib/portal/registry:rw" in args
     assert args[-5:-2] == ["register", "--config", "/opt/app/dev/gateway.vm.yml"]
 
 
-def test_list_mounts_everything_read_only_with_the_status_folder(box):
+def test_list_mounts_the_status_folder_read_only(box):
     result = box.run("list", stdin=b"")
     assert result.returncode == 0, result.stderr
     args = box.docker_args()
     assert args[args.index("--network") + 1] == "none" and "--read-only" in args
-    assert "/srv/m:/var/lib/portal/manifests:ro" in args and "/srv/r:/var/lib/portal/registry:ro" in args
+    assert "/srv/m:/var/lib/portal/manifests:ro" in args and "/srv/r:/var/lib/portal/registry:rw" in args
     assert "/srv/s:/var/lib/portal/status:ro" in args
     assert args[args.index("hka/portal:test") + 1:] == ["-m", "portal.registry", "list", "--config",
                                                         "/opt/app/dev/gateway.vm.yml"]
@@ -127,7 +129,7 @@ def test_remove_mounts_writable_and_passes_slug_and_owner(box):
     result = box.run("remove", "noten", "--owner", OWNER, stdin=b"")
     assert result.returncode == 0, result.stderr
     args = box.docker_args()
-    assert "/srv/m:/var/lib/portal/manifests:rw" in args and "/srv/r:/var/lib/portal/registry:rw" in args
+    assert "/srv/m:/var/lib/portal/manifests:ro" and "/srv/r:/var/lib/portal/registry:rw" in args
     assert not any(":/var/lib/portal/status" in arg for arg in args)
     assert args[args.index("hka/portal:test") + 1:] == ["-m", "portal.registry", "remove", "noten", "--config",
                                                         "/opt/app/dev/gateway.vm.yml", "--owner", OWNER]
@@ -173,11 +175,11 @@ def test_language_from_the_settings_file(box, tmp_path):
     args = box.docker_args()
     assert args[args.index("-e") + 1] == "PORTAL_LANG=en"
     refused = box.run("bash", "--owner", OWNER)
-    assert "only check, register, list or remove allowed" in refused.stderr.decode()
+    assert "only check, register, list, remove, migrate or backup allowed" in refused.stderr.decode()
 
 
 @pytest.mark.parametrize("args, text", [
-    (("bash", "--owner", OWNER), "only check, register, list or remove allowed"),
+    (("bash", "--owner", OWNER), "only check, register, list, remove, migrate or backup allowed"),
     (("check",), "wrong number of arguments"),
     (("check", "--eigentuemer", OWNER), "call without --owner"),
     (("check", "--owner", "a/b;id"), "invalid owner"),
@@ -207,3 +209,36 @@ def test_language_from_the_settings_file_with_quotes(box, tmp_path, line):
     assert box.run("list", stdin=b"", env={"LANG": "de_DE.UTF-8"}).returncode == 0
     args = box.docker_args()
     assert args[args.index("-e") + 1] == "PORTAL_LANG=en"
+
+
+def test_migrate_reads_the_old_folder_and_writes_the_registry(box):
+    result = box.run("migrate", stdin=b"")
+    assert result.returncode == 0, result.stderr
+    args = box.docker_args()
+    assert "/srv/m:/var/lib/portal/manifests:ro" in args and "/srv/r:/var/lib/portal/registry:rw" in args
+    assert args[args.index("hka/portal:test") + 1:] == ["-m", "portal.registry", "migrate", "--config",
+                                                        "/opt/app/dev/gateway.vm.yml"]
+
+
+def test_backup_writes_one_file_per_day_into_the_backup_folder(box, tmp_path):
+    with (tmp_path / "deploy.env").open("a") as settings:
+        settings.write("REGISTRY_BACKUP_DIR=/srv/b\n")
+    result = box.run("backup", stdin=b"")
+    assert result.returncode == 0, result.stderr
+    args = box.docker_args()
+    assert "/srv/b:/var/backups/portal:rw" in args
+    tail = args[args.index("hka/portal:test") + 1:]
+    assert tail[:3] == ["-m", "portal.registry", "backup"]
+    assert re.fullmatch(r"/var/backups/portal/registry-\d{4}-\d{2}-\d{2}\.db", tail[3])
+    assert tail[4:] == ["--config", "/opt/app/dev/gateway.vm.yml"]
+
+
+def test_backup_without_backup_folder_stops(box):
+    result = box.run("backup", stdin=b"")
+    assert result.returncode != 0 and b"REGISTRY_BACKUP_DIR" in result.stderr and not box.args_file.exists()
+
+
+@pytest.mark.parametrize("args", [("migrate", "x"), ("backup", "/tmp/x.db"), ("check", "--owner", "")])
+def test_new_commands_take_no_arguments_and_owner_stays_checked(box, args):
+    result = box.run(*args)
+    assert result.returncode == 2 and not box.args_file.exists()

@@ -15,6 +15,7 @@ secrets/
 dev/owners.json
 dev/owners.json.lock
 dev/retired.json
+dev/audit.db*
 # Docs-Speicher in dev (Seiten, Versionen, hochgeladene Bilder)
 dev/docs/
 

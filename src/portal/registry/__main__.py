@@ -6,9 +6,13 @@ Aufrufe::
     python -m portal.registry register --config <yml> --owner <owner/repo>   < manifest.json
     python -m portal.registry list     --config <yml>
     python -m portal.registry remove   <slug> --config <yml> --owner <owner/repo>
+    python -m portal.registry migrate  --config <yml>
+    python -m portal.registry backup   <path> --config <yml>
 
 ``check`` prüft nur, ``register`` legt das Manifest zusätzlich im Manifest-Ordner ab (``registration.py``, HKA-53).
 ``list`` zeigt alle Apps mit Besitzer und Status aus der Statusdatei, ``remove`` legt eine App still (HKA-56).
+Mit ``registry.db`` arbeiten alle Befehle auf der SQLite-Registry (HKA-74): ``migrate`` übernimmt den alten Stand aus
+Manifest-Ordner und ``owners_file`` einmal, ``backup`` schreibt eine geprüfte Kopie der laufenden Datenbank.
 Exit-Code 0 = in Ordnung, 1 = abgelehnt (Fehlerblock PF-nnn oder Meldung auf der Fehlerausgabe), 2 = falscher Aufruf,
 3 = Fehler im Betrieb der Registry.
 """
@@ -26,6 +30,7 @@ from loguru import logger
 from ..core.config import ConfigError, load_config
 from ..core.i18n import current_language
 from .cli_texts import cli_language, day, say, stamp
+from .db import DbRegistrar, backup, migrate_from_files
 from .registration import MAX_MANIFEST_BYTES, OWNER_RE, SLUG_RE, Entry, NotRegistered, Registrar, RegistryError, Rejected
 from .status_file import STALE_AFTER_SECONDS, StatusReport, read_status
 from .validation import ManifestValidator
@@ -76,6 +81,9 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("list", parents=[common], help=say("cmd.list"))
     remove = commands.add_parser("remove", parents=[common, owner], help=say("cmd.remove"))
     remove.add_argument("slug", type=_slug, help=say("arg.slug"))
+    commands.add_parser("migrate", parents=[common], help=say("cmd.migrate"))
+    copy = commands.add_parser("backup", parents=[common], help=say("cmd.backup"))
+    copy.add_argument("target", type=Path, help=say("arg.target"))
     return parser
 
 
@@ -156,17 +164,31 @@ def _run(argv: list[str] | None, stdin: BinaryIO | None, stdout: TextIO | None, 
     except (ConfigError, OSError) as exc:
         print(say("err.config", detail=exc), file=err)
         return EXIT_BROKEN
-    if cfg.registry.owners_file is None:
+    validator = ManifestValidator(cfg.schema_path, cfg.role_vocabulary, cfg.adapter_scopes)
+    if args.command in ("migrate", "backup") and cfg.registry.db is None:
+        print(say("err.db_missing"), file=err)
+        return EXIT_BROKEN
+    if cfg.registry.db is None and cfg.registry.owners_file is None:
         print(say("err.owners_missing"), file=err)
         return EXIT_BROKEN
-    registrar = Registrar(
-        cfg.manifests_dir,
-        cfg.registry.owners_file,
-        ManifestValidator(cfg.schema_path, cfg.role_vocabulary, cfg.adapter_scopes),
-        cfg.role_vocabulary,
-        now=now,
-    )
     try:
+        if args.command == "migrate":
+            report = migrate_from_files(cfg.registry.db, cfg.manifests_dir, cfg.registry.owners_file, validator, now=now)
+            lines = [say("migrate.added", slug=slug) for slug in report.added]
+            lines += [say("migrate.present", slug=slug) for slug in report.present]
+            lines += [say("migrate.skipped", file=name, reason=reason) for name, reason in report.skipped]
+            lines.append(say("ok.migrated", added=len(report.added), present=len(report.present),
+                             skipped=len(report.skipped)))
+            print("\n".join(lines), file=out)
+            return EXIT_OK
+        if args.command == "backup":
+            apps = backup(cfg.registry.db, args.target)
+            print(say("ok.backup", target=args.target, apps=apps), file=out)
+            return EXIT_OK
+        registrar: Registrar | DbRegistrar = (
+            DbRegistrar(cfg.registry.db, validator, cfg.role_vocabulary, now=now) if cfg.registry.db is not None
+            else Registrar(cfg.manifests_dir, cfg.registry.owners_file, validator, cfg.role_vocabulary, now=now)
+        )
         if args.command == "list":
             print(render_list(registrar.entries(), read_status(cfg.registry.status_file), now()), file=out)
         elif args.command == "remove":
