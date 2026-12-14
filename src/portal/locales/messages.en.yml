@@ -379,10 +379,9 @@ neue_app.step.reservieren: Reserve name
 neue_app.step.protokollieren: Record creation
 neue_app.step.anlegen: Create project
 neue_app.step.warten: Wait for the template files
-neue_app.step.fork_loesen: Detach from template
 neue_app.step.slug: Set short name in manifest.json
 neue_app.step.develop: Create branch develop
-neue_app.step.topic: Set topic
+neue_app.step.einstellungen: Configure project
 neue_app.step.mitglied: Add you to the project
 neue_app.step.schutz: Protect main
 neue_app.done.eyebrow: Done

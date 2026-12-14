@@ -148,8 +148,9 @@ bekommen 403. Die Rolle `app-creator` vergibt ein Admin auf der Verwaltungsseite
 2. Golden Master gibt es, das Konto der Person ist im GitLab aktiv (mindestens einmal angemeldet und freigeschaltet), das Projekt
    `<namespace>/app-<slug>` gibt es noch nicht.
 3. Slug in der Registry reservieren (`reserve` in `Registrar` bzw. `DbRegistrar`, Besitzer `<namespace>/app-<slug>`). Ein vergebener oder gesperrter Name wird abgelehnt (PF-202).
-4. Golden Master in die Gruppe forken, warten bis der Fork fertig ist, die Fork-Beziehung lösen, nur den Slug in `manifest.json`
-   ersetzen, Zweig `develop`, Topic `hka-app`, Person als Developer aufnehmen, zuletzt `main` schützen (niemand pusht direkt,
+4. Golden Master in die Gruppe forken, warten bis der Fork fertig ist, nur den Slug in `manifest.json` ersetzen, Zweig `develop`,
+   Topic `hka-app` und Merge Requests standardmäßig ins eigene Projekt (`mr_default_target_self`; die Fork-Beziehung zu lösen
+   dürfte nur ein Owner), Person als Developer aufnehmen, zuletzt `main` schützen (niemand pusht direkt,
    mergen dürfen nur Maintainer, kein Force-Push). Eine Pflicht-Freigabe für Merge Requests gibt es nur in GitLab Premium.
 
 Scheitert ein Schritt vor dem Anlegen, wird die Reservierung aufgehoben. Scheitert er danach, bleibt alles stehen und die Antwort
