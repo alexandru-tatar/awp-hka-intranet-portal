@@ -77,6 +77,7 @@ class RegistryConfig:
     :ivar history_days: Wie viele Tage der Verlauf aufbewahrt wird
     :ivar db: SQLite-Datei der Registry (HKA-74). Gesetzt: Apps, Besitzer und Stilllegungen kommen aus der Datenbank,
         ``owners_file`` dient nur noch als Quelle für ``migrate``. Nicht gesetzt: Manifest-Ordner wie bisher (Entwicklung)
+    :ivar audit_db: SQLite-Datei mit dem Änderungsprotokoll der Verwaltungsseite (HKA-141), ``None`` ohne Protokoll
     """
     refresh_seconds: float = 5.0
     probe: bool = False
@@ -86,6 +87,7 @@ class RegistryConfig:
     history_db: Path | None = None
     history_days: int = 30
     db: Path | None = None
+    audit_db: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -222,7 +224,8 @@ _KEYS = {
     "apps", "registry", "gateway", "docs", "language_switch", "kontakt_en", "backup",
 }
 _DOCS_KEYS = {"dir", "read_roles", "edit_roles", "max_upload_mb"}
-_REGISTRY_KEYS = {"refresh_seconds", "probe", "owners_file", "status_file", "admin_write", "history_db", "history_days", "db"}
+_REGISTRY_KEYS = {"refresh_seconds", "probe", "owners_file", "status_file", "admin_write", "history_db", "history_days",
+                  "audit_db", "db"}
 _BACKUP_KEYS = {"dir", "stale_hours"}
 _APPS_KEYS = {"upstream", "connect_timeout_seconds", "read_timeout_seconds", "max_body_bytes"}
 
@@ -435,6 +438,7 @@ def _load_registry(path: Path, base: Path, raw: dict | None) -> RegistryConfig:
         history_db=(base / raw["history_db"]).resolve() if raw.get("history_db") else None,
         history_days=history_days,
         db=(base / raw["db"]).resolve() if raw.get("db") else None,
+        audit_db=(base / raw["audit_db"]).resolve() if raw.get("audit_db") else None,
     )
 
 
