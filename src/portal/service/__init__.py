@@ -1,24 +1,31 @@
 """Service-Schicht: Geschäftslogik zwischen router/ und registry/ bzw. auth/."""
 
 from .admin_service import AdminAppDTO, AdminService, GrantDTO
+from .app_creation_service import AppCreationService, CreateAppRequest, CreatedAppDTO
 from .app_dto import AppDTO, NavGroupDTO
 from .app_service import AppService
 from .audit_service import AuditEntryDTO, AuditPageDTO, AuditService
+from .creation_log import CreationLog
 from .doc_dto import DocChangeDTO, DocPageDTO, DocVersionDTO, MaintainerDTO, PersonDTO
 from .doc_service import DocService
 from .doc_write_service import DocWriteService
 from .monitor_service import MonitorDTO, MonitorService
 from .exceptions import (
     AdminReadOnlyError,
+    AppCreationDisabledError,
+    AppCreationFailedError,
     ConflictError,
     DocsReadOnlyError,
     ForbiddenError,
+    InvalidAppRequestError,
     InvalidCsrfError,
     InvalidInputError,
     LoginFailedError,
     LoginRequiredError,
+    NotAllowedError,
     NotFoundError,
     PayloadTooLargeError,
+    SlugTakenError,
     UnavailableError,
     UnsupportedMediaTypeError,
     UnknownUserError,
@@ -32,6 +39,8 @@ __all__ = [
     "AppDTO", "NavGroupDTO", "AppService", "AuditEntryDTO", "AuditPageDTO", "AuditService", "MonitorDTO", "MonitorService",
     "DocChangeDTO", "DocPageDTO", "DocVersionDTO", "MaintainerDTO", "PersonDTO", "DocService", "DocWriteService",
     "ConflictError", "DocsReadOnlyError", "PayloadTooLargeError", "UnsupportedMediaTypeError",
+    "AppCreationService", "CreateAppRequest", "CreatedAppDTO", "CreationLog", "AppCreationDisabledError",
+    "AppCreationFailedError", "InvalidAppRequestError", "NotAllowedError", "SlugTakenError",
     "SessionDTO", "SessionService", "SessionWriteService",
     "ForbiddenError", "InvalidCsrfError", "LoginFailedError", "LoginRequiredError",
     "NotFoundError", "UnavailableError", "UnknownUserError",

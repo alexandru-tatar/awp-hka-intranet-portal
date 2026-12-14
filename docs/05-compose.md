@@ -32,6 +32,8 @@ Portal: http://localhost:18080 (über das Gateway; das Portal hat keinen Hostpor
 | Daten (Manifeste, Status, Registry) | `.local/portal/*` in diesem Repo | `/srv/portal/*` |
 | Dokumentation (Seiten, Versionen, Bilder) | `.local/portal/registry/docs` | `/srv/portal/registry/docs` (im Registry-Volume, kein eigenes Volume nötig) |
 | Service-Token für die Registry-API | `server/.secrets/registry-service-token` | `/srv/portal/gateway/secrets/registry-service-token` |
+| Token des GitLab-Dienstkontos (nur mit `app_creation`, HKA-177) | `HKA_GITLAB_TOKEN_SOURCE`, Standard `/dev/null` (aus) | `HKA_GITLAB_TOKEN_SOURCE` in `vm/.env`, Datei mit Rechten 0400, nie im Repository |
+| Zertifikat des GitLab (selbst signiert, HKA-177) | `HKA_GITLAB_CA_SOURCE`, Standard `/dev/null` | `HKA_GITLAB_CA_SOURCE` in `vm/.env`, als `ca_file: /run/secrets/gitlab_ca` |
 
 Die Konfigurationen sind ins Image eingebaut: Nach Änderungen an `dev/gateway.compose.yml` oder `dev/gateway.vm.yml`
 das Image neu bauen (`make server-up` bzw. `make vm-images`). Netze: `portal` (nur Gateway ↔ Portal) und

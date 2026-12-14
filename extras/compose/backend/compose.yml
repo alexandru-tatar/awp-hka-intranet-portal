@@ -24,7 +24,7 @@ services:
       - ${PORTAL_REGISTRY_SOURCE:-../../../.local/portal/registry}:/var/lib/portal/registry:rw
       # Datensicherung (HKA-85): status.json gehört root und ist nur lesbar, requests/ gehört der UID des Portals.
       - ${PORTAL_BACKUP_SOURCE:-../../../.local/portal/backup}:/var/lib/portal/backup:rw
-    secrets: [registry_service_token]
+    secrets: [registry_service_token, gitlab_token, gitlab_ca]
     networks: [portal, apps]
     # HKA-161: "healthy" erst, wenn das Portal bedient. Ohne Prüfung gilt der Container nach docker start schon nach 0,2 s als
     # "Up", bedient aber erst nach rund 5 s; das Gateway (depends_on) und docker ps sähen zu früh grün. /readyz ist von der
@@ -51,3 +51,7 @@ networks:
 secrets:
   registry_service_token:
     file: ${HKA_REGISTRY_SERVICE_TOKEN_SOURCE:?Pfad zum Registry-Token fehlt}
+  gitlab_token:                 # HKA-177: nur gelesen, wenn die Konfiguration den Abschnitt app_creation hat; sonst leer (/dev/null)
+    file: ${HKA_GITLAB_TOKEN_SOURCE:-/dev/null}
+  gitlab_ca:                    # HKA-177: Zertifikat des GitLab (selbst signiert), als ca_file in app_creation
+    file: ${HKA_GITLAB_CA_SOURCE:-/dev/null}

@@ -6,8 +6,9 @@ Unbekannte Schlüssel sind ein Fehler, wie beim Manifest-Schema.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import re
 from pathlib import Path
-from typing import Mapping
+from typing import Final, Mapping
 
 import yaml
 
@@ -144,6 +145,35 @@ class DocsConfig:
 
 
 @dataclass(frozen=True)
+class AppCreationConfig:
+    """Neue Apps im lokalen GitLab anlegen (Abschnitt ``app_creation``, HKA-177, vorher GitHub in HKA-82).
+
+    :ivar gitlab_url: Adresse des GitLab, zum Beispiel ``https://iwi-hean-06.hs-karlsruhe.de``
+    :ivar token_file: Datei mit dem Access Token des Dienstkontos (Scope ``api``); das Token bleibt auf dem Server
+    :ivar namespace: Gruppe der obersten Ebene, in der die App-Projekte entstehen (ohne ``/``)
+    :ivar templates: Projektpfad des Golden Master je Sprache (``python``, ``js``), zum Beispiel ``vorlagen/awp-hka-gold-js``
+    :ivar ca_file: Zertifikat, dem der Client beim GitLab vertraut (selbst signiert); ohne Wert die Systemzertifikate
+    :ivar visibility: Sichtbarkeit neuer Projekte: ``private`` oder ``internal``
+    :ivar topic: Topic, das jedes App-Projekt bekommt
+    :ivar creator_roles: Rollen, die Apps anlegen dürfen
+    :ivar audit_file: JSON-Lines-Datei, in die jede Anlage geschrieben wird; ohne Wert nur ins Log
+    :ivar wait_seconds: Sekunden zwischen den Abfragen, ob der Fork fertig ist
+    :ivar wait_tries: Höchstzahl dieser Abfragen
+    """
+    gitlab_url: str
+    token_file: Path
+    namespace: str
+    templates: Mapping[str, str]
+    ca_file: Path | None = None
+    visibility: str = "private"
+    topic: str = "hka-app"
+    creator_roles: tuple[str, ...] = ("app-creator", "platform-admin")
+    audit_file: Path | None = None
+    wait_seconds: float = 2.0
+    wait_tries: int = 30
+
+
+@dataclass(frozen=True)
 class GatewayConfig:
     issuer: str
     jwks_url: str
@@ -175,6 +205,7 @@ class Config:
     :ivar kontakt_en: Kontaktangabe für Fehlerseiten auf Englisch; leer heißt: ``kontakt`` gilt in beiden Sprachen
     :ivar docs: Dokumentation: Speicherordner und Rollen
     :ivar backup: Datensicherung der App-Volumes im Monitor
+    :ivar app_creation: Neue Apps im lokalen GitLab anlegen, ``None`` ohne Abschnitt (Funktion aus)
     """
     env: str
     kontakt: str
@@ -197,6 +228,7 @@ class Config:
     language_switch: bool = False
     kontakt_en: str = ""
     backup: BackupConfig = field(default_factory=BackupConfig)
+    app_creation: AppCreationConfig | None = None
 
     @property
     def show_language_switch(self) -> bool:
@@ -221,12 +253,18 @@ _KEYS = {
     "env", "kontakt", "manifests_dir", "schema_path", "kit_dist", "role_vocabulary",
     "adapter_scopes", "state_file", "dev_users_file", "session_cookie",
     "cookie_secure", "auth_mode", "logging", "grants_file",
-    "apps", "registry", "gateway", "docs", "language_switch", "kontakt_en", "backup",
+    "apps", "registry", "gateway", "docs", "language_switch", "kontakt_en", "backup", "app_creation",
 }
 _DOCS_KEYS = {"dir", "read_roles", "edit_roles", "max_upload_mb"}
 _REGISTRY_KEYS = {"refresh_seconds", "probe", "owners_file", "status_file", "admin_write", "history_db", "history_days",
                   "audit_db", "db"}
 _BACKUP_KEYS = {"dir", "stale_hours"}
+_APP_CREATION_KEYS = {
+    "gitlab_url", "token_file", "namespace", "templates", "ca_file", "visibility", "topic", "creator_roles",
+    "audit_file", "wait_seconds", "wait_tries",
+}
+_GITLAB_NAME_RE: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+_GITLAB_PROJECT_RE: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*)+$")
 _APPS_KEYS = {"upstream", "connect_timeout_seconds", "read_timeout_seconds", "max_body_bytes"}
 
 
@@ -282,6 +320,7 @@ def load_config(path: Path) -> Config:
         language_switch=_load_flag(path, raw, "language_switch"),
         kontakt_en=str(raw.get("kontakt_en") or ""),
         backup=_load_backup(path, base, raw.get("backup")),
+        app_creation=_load_app_creation(path, base, raw.get("app_creation"), tuple(raw.get("role_vocabulary") or ())),
     )
     if cfg.registry.history_db is not None and not cfg.registry.probe:
         raise ConfigError(f"{path}: registry history_db needs probe: true")
@@ -308,6 +347,8 @@ def load_config(path: Path) -> Config:
                 raise ConfigError("Invalid gateway URL")
         if cfg.gateway.audience in ("portal", "adapters") or not cfg.gateway.audience:
             raise ConfigError("Dedicated portal audience required")
+    if cfg.app_creation is not None and cfg.registry.owners_file is None and cfg.registry.db is None:
+        raise ConfigError(f"{path}: app_creation needs registry db or owners_file (the slug is reserved there)")
     if cfg.grants_file and not cfg.grants_file.exists():
         # Mit admin_write legt die Verwaltungsseite die Datei bei der ersten Änderung an; dann genügt der Ordner.
         if not (cfg.registry.admin_write and cfg.grants_file.parent.is_dir()):
@@ -397,6 +438,70 @@ def _load_apps(path: Path, raw: dict | None) -> AppsConfig | None:
     )
     if min(cfg.connect_timeout_seconds, cfg.read_timeout_seconds, cfg.max_body_bytes) <= 0:
         raise ConfigError(f"{path}: apps timeouts and max_body_bytes must be positive")
+    return cfg
+
+
+def _load_app_creation(path: Path, base: Path, raw: dict | None, role_vocabulary: tuple[str, ...]) -> AppCreationConfig | None:
+    """Den Abschnitt ``app_creation`` lesen und prüfen.
+
+    Das Token wird hier nur als Pfad geprüft, nie gelesen oder ausgegeben.
+
+    :param path: Pfad der Konfigurationsdatei, für Fehlermeldungen
+    :param base: Ordner der Konfigurationsdatei, Basis für relative Pfade
+    :param raw: Rohwerte des Abschnitts, ``None`` ohne Abschnitt
+    :param role_vocabulary: Erlaubte Rollen, ``creator_roles`` muss darin liegen
+    :return: Die Einstellungen oder ``None``
+    :rtype: AppCreationConfig | None
+    :raises ConfigError: Bei unbekannten oder fehlenden Schlüsseln, ungültigen Werten oder fehlender Token-Datei
+    """
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{path}: app_creation must be a mapping")
+    unknown = set(raw) - _APP_CREATION_KEYS
+    if unknown:
+        raise ConfigError(f"{path}: unknown app_creation key(s) {', '.join(sorted(unknown))}")
+    for key in ("gitlab_url", "token_file", "namespace", "templates"):
+        if not raw.get(key):
+            raise ConfigError(f"{path}: app_creation missing key {key}")
+    url = str(raw["gitlab_url"]).rstrip("/")
+    if not url.startswith(("http://", "https://")):
+        raise ConfigError(f"{path}: app_creation gitlab_url must start with http:// or https://")
+    namespace = str(raw["namespace"])
+    if _GITLAB_NAME_RE.fullmatch(namespace) is None:
+        raise ConfigError(f"{path}: app_creation namespace must be a top-level group path without /")
+    templates = raw["templates"]
+    if not isinstance(templates, dict) or set(templates) != {"python", "js"} or not all(
+            isinstance(v, str) and _GITLAB_PROJECT_RE.fullmatch(v) for v in templates.values()):
+        raise ConfigError(f"{path}: app_creation templates needs python and js, each a project path like group/name")
+    visibility = str(raw.get("visibility", "private"))
+    if visibility not in ("private", "internal"):
+        raise ConfigError(f"{path}: app_creation visibility must be private or internal")
+    roles = tuple(raw.get("creator_roles", ("app-creator", "platform-admin")))
+    unknown_roles = [role for role in roles if role not in role_vocabulary]
+    if unknown_roles:
+        raise ConfigError(f"{path}: app_creation creator_roles not in role_vocabulary: {', '.join(unknown_roles)}")
+    token_file = (base / raw["token_file"]).resolve()
+    if not token_file.is_file():
+        raise ConfigError(f"{path}: app_creation token_file does not exist: {token_file}")
+    ca_file = (base / raw["ca_file"]).resolve() if raw.get("ca_file") else None
+    if ca_file is not None and not ca_file.is_file():
+        raise ConfigError(f"{path}: app_creation ca_file does not exist: {ca_file}")
+    cfg = AppCreationConfig(
+        gitlab_url=url,
+        token_file=token_file,
+        namespace=namespace,
+        templates=dict(templates),
+        ca_file=ca_file,
+        visibility=visibility,
+        topic=str(raw.get("topic", "hka-app")),
+        creator_roles=roles,
+        audit_file=(base / raw["audit_file"]).resolve() if raw.get("audit_file") else None,
+        wait_seconds=float(raw.get("wait_seconds", 2)),
+        wait_tries=int(raw.get("wait_tries", 30)),
+    )
+    if cfg.wait_seconds < 0 or cfg.wait_tries < 1:
+        raise ConfigError(f"{path}: app_creation wait_seconds must not be negative and wait_tries must be at least 1")
     return cfg
 
 

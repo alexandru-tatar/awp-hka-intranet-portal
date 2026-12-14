@@ -337,3 +337,60 @@ dev.app.subject_error: Bitte geben Sie einen Betreff ein.
 dev.app.message: Nachricht
 dev.app.required: Pflichtfeld
 dev.app.error_summary: Bitte prüfen Sie Ihre Eingaben
+
+header.new_app: Neue App
+neue_app.title: Neue App anlegen
+neue_app.eyebrow: Selbstbedienung
+neue_app.intro: Hier legen Sie das Projekt für Ihre App im GitLab der Hochschule an. Es entsteht aus der Vorlage, hat die Zweige main und develop und ist sofort startklar. Sie brauchen dafür keine Befehle und keine besonderen Rechte.
+neue_app.form.slug: Kurzname
+neue_app.form.slug_hint: "Er steht später in der Adresse der App. Erlaubt sind 3 bis 31 Zeichen, nur Kleinbuchstaben, Ziffern und Bindestrich, der Anfang ist ein Buchstabe. Zum Beispiel urlaubsantrag. Das Projekt heißt dann app-urlaubsantrag, schreiben Sie „app-“ also nicht selbst davor."
+neue_app.form.language: Vorlage
+neue_app.form.language_hint: Beide Vorlagen bringen einen DevContainer und eine automatische Prüfung mit. Wählen Sie die Sprache, die Ihr Team kennt.
+neue_app.form.python: Python
+neue_app.form.python_meta: FastAPI und uv
+neue_app.form.js: JavaScript
+neue_app.form.js_meta: Express und npm
+neue_app.form.gitlab_login: Ihr Name im GitLab
+neue_app.form.gitlab_login_hint: Ihr Hochschul-Kürzel, mit dem Sie sich im GitLab anmelden. Melden Sie sich vorher einmal im GitLab an und warten Sie auf die Freischaltung.
+neue_app.form.submit: App anlegen
+neue_app.form.submit_hint: Das Anlegen dauert meist 10 bis 30 Sekunden.
+neue_app.panel.title: Das bekommen Sie
+neue_app.panel.repo: Ein eigenes Projekt im GitLab der Hochschule, aus der Vorlage kopiert
+neue_app.panel.branches: Die Zweige main und develop
+neue_app.panel.protect: "Schutz für main: Änderungen nur über einen Merge Request"
+neue_app.panel.invite: Sie selbst als Developer im Projekt
+neue_app.busy.eyebrow: Einen Moment bitte
+neue_app.busy.title: Ihre App entsteht
+neue_app.busy.body: Das Portal legt jetzt Ihr Projekt im GitLab an. Das dauert meist 10 bis 30 Sekunden. Bitte schließen Sie diese Seite nicht.
+neue_app.busy.steps: Fortschritt
+neue_app.busy.note: Die Seite wechselt von selbst, sobald alles fertig ist.
+neue_app.error.title: Die App wurde nicht angelegt
+neue_app.error.slug_form: Der Kurzname hat 3 bis 31 Zeichen, nur Kleinbuchstaben, Ziffern und Bindestrich, und beginnt mit einem Buchstaben.
+neue_app.error.slug_reserved: Diesen Kurznamen dürfen Sie nicht verwenden. Wählen Sie einen Namen, der sagt, worum es in Ihrer App geht.
+neue_app.error.language: Wählen Sie Python oder JavaScript.
+neue_app.error.gitlab_login: Das ist kein gültiger Name im GitLab. Er besteht aus Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich und hat höchstens 60 Zeichen.
+neue_app.error.gitlab_login_unknown: Dieses Konto gibt es im GitLab nicht, oder es ist noch nicht freigeschaltet. Melden Sie sich einmal im GitLab an und warten Sie auf die Freischaltung. Es wurde nichts angelegt.
+neue_app.error.slug_taken: Der Kurzname ist schon vergeben oder gesperrt. Wählen Sie einen anderen. Es wurde nichts angelegt.
+neue_app.error.failed_before: "Beim Schritt „{step}“ ist etwas schiefgegangen. Es wurde nichts angelegt. Versuchen Sie es noch einmal oder melden Sie sich bei {kontakt}. Nennen Sie die Nummer {request_id}."
+neue_app.error.failed_after: "Das Projekt „{repo}“ wurde angelegt, aber beim Schritt „{step}“ ist etwas schiefgegangen. Es wurde nichts gelöscht. Melden Sie sich bei {kontakt} und nennen Sie die Nummer {request_id}."
+neue_app.step.pruefen: Prüfen
+neue_app.step.vorlage: Vorlage prüfen
+neue_app.step.konto: Konto im GitLab prüfen
+neue_app.step.repository: Projekt prüfen
+neue_app.step.reservieren: Namen reservieren
+neue_app.step.protokollieren: Anlage protokollieren
+neue_app.step.anlegen: Projekt anlegen
+neue_app.step.warten: Auf die Dateien der Vorlage warten
+neue_app.step.fork_loesen: Verbindung zur Vorlage lösen
+neue_app.step.slug: Kurznamen in manifest.json setzen
+neue_app.step.develop: Zweig develop anlegen
+neue_app.step.topic: Topic setzen
+neue_app.step.mitglied: Sie ins Projekt aufnehmen
+neue_app.step.schutz: Schutz für main einrichten
+neue_app.done.eyebrow: Fertig
+neue_app.done.title: Ihre App ist angelegt
+neue_app.done.next_title: So geht es weiter
+neue_app.done.body: "Das Projekt „{repo}“ ist fertig. Es hat die Zweige main und develop. Der Zweig main ist geschützt: Änderungen kommen nur über einen Merge Request, den das Team prüft und zusammenführt."
+neue_app.done.invite: "„{login}“ ist als Developer im Projekt. Sie können es jetzt klonen und auf develop arbeiten."
+neue_app.done.open: Projekt im GitLab öffnen
+neue_app.done.next: Wie es weitergeht, steht in der Anleitung unter „Arbeitsplatz öffnen“.
