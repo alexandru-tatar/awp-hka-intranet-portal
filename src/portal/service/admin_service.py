@@ -9,6 +9,7 @@ from loguru import logger
 
 from ..auth.grants import GrantStore
 from ..registry import Registry
+from ..registry.db import DbRegistrar
 from ..registry.registration import InvalidRoles, NotRegistered, Registrar, RegistryError
 from .exceptions import AdminReadOnlyError, InvalidInputError, NotFoundError
 from .session_dto import SessionDTO
@@ -51,7 +52,7 @@ class GrantDTO:
 class AdminService:
     """Liest alles für die Verwaltungsseite und ändert Apps, Rollen und Grants, wenn ``registry.admin_write`` gilt."""
 
-    def __init__(self, registry: Registry, registrar: Registrar | None, grants: GrantStore | None,
+    def __init__(self, registry: Registry, registrar: Registrar | DbRegistrar | None, grants: GrantStore | None,
                  role_vocabulary: tuple[str, ...], *, writable: bool) -> None:
         """Konstruktor.
 
@@ -211,7 +212,7 @@ class AdminService:
             raise NotFoundError(sub)
         logger.info("admin_action action=delete_grant sub={} admin={}", sub, admin.sub)
 
-    def _app_registrar(self) -> Registrar:
+    def _app_registrar(self) -> Registrar | DbRegistrar:
         """Registrar, falls Apps geändert werden dürfen.
 
         :return: Der Registrar

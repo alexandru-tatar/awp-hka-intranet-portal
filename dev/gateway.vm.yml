@@ -37,6 +37,8 @@ grants_file: /var/lib/portal/registry/grants.yml
 registry:
   refresh_seconds: 5
   probe: true
+  # App-Daten in SQLite (HKA-74). owners.json und der Manifest-Ordner sind nur noch Quelle für "portal-deploy migrate".
+  db: /var/lib/portal/registry/registry.db
   owners_file: /var/lib/portal/registry/owners.json
   status_file: /var/lib/portal/status/status.json
   admin_write: true   # Verwaltungsseite /_portal/admin darf Apps entfernen, Rollen und Grants ändern (docs/07); braucht die :rw-Mounts
