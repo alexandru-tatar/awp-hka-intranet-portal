@@ -86,5 +86,21 @@
       1
     ],
     "released": "2026-11-30"
+  },
+  "1.5.0-dev": {
+    "python": "sha256:f44786bdca7e5a9f953530f31555f763e5aea65f5cec98e27e78566c3f62ac09",
+    "javascript": "sha256:4958579fae66c4ea4728a047b1ceeaf630504b7aa08a50e03782fa0ffb559e11",
+    "assertion_versions": [
+      1
+    ],
+    "released": "2026-11-30"
+  },
+  "1.6.0-dev": {
+    "python": "sha256:bf5ae5fef3c48444339d3a9ef11801309104a51963d387f9ddc49c8cd7f1fae9",
+    "javascript": "sha256:d0d87c3f29b8b286483cc4dcdb4f599c73368c0cf7d5f1ea91229df0767bcdeb",
+    "assertion_versions": [
+      1
+    ],
+    "released": "2026-12-14"
   }
 }
