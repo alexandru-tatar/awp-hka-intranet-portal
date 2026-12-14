@@ -21,6 +21,7 @@ import shutil
 import sqlite3
 import tarfile
 import tempfile
+import zlib
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -31,6 +32,9 @@ from .status import RunInfo, VolumeStatus, iso, now_utc, read_backup_status, slu
 SQLITE_MAGIC: Final = b"SQLite format 3\x00"
 SIDE_FILES: Final = ("-wal", "-shm", "-journal")
 RUN_FORMAT: Final = "%Y%m%dT%H%M%SZ"
+# Was beim Lesen eines kaputten ``.tar.gz`` auftreten kann: ``EOFError`` (abgeschnitten) und ``zlib.error`` (kaputter
+# gepackter Strom) sind weder ``OSError`` noch ``tarfile.TarError``; ``gzip.BadGzipFile`` ist ein ``OSError``.
+READ_ERRORS: Final = (OSError, EOFError, zlib.error, tarfile.TarError)
 
 
 class BackupError(Exception):
@@ -266,6 +270,22 @@ def check_archive(archive: Path) -> ArchiveInfo:
     return info
 
 
+def _extract(archive: Path, dest: Path | str, *, tar_filter: str, numeric_owner: bool = False) -> None:
+    """Ein Archiv entpacken und jeden Lesefehler als :class:`BackupError` melden (statt als Python-Traceback).
+
+    :param archive: Archiv ``<volume>.tar.gz``
+    :param dest: Zielordner
+    :param tar_filter: Filter von :meth:`tarfile.TarFile.extractall` (``tar`` oder ``data``)
+    :param numeric_owner: Besitzer als Nummern übernehmen
+    :raises BackupError: Falls das Archiv abgeschnitten oder sonst nicht lesbar ist
+    """
+    try:
+        with tarfile.open(archive, "r:gz") as tar:
+            tar.extractall(dest, filter=tar_filter, numeric_owner=numeric_owner)
+    except READ_ERRORS as exc:
+        raise BackupError(f"entpacken nicht möglich: {exc}") from exc
+
+
 def restore_volume(archive: Path, dest: Path) -> dict[str, str]:
     """Ein Archiv in ein (eingehängtes) Volume zurückspielen. Der bisherige Inhalt wird vorher gelöscht.
 
@@ -283,12 +303,8 @@ def restore_volume(archive: Path, dest: Path) -> dict[str, str]:
             shutil.rmtree(child)
         else:
             child.unlink()
-    try:
-        with tarfile.open(archive, "r:gz") as tar:
-            # "tar": keine absoluten Pfade, nichts außerhalb von dest, Besitzer bleiben (nur als root wirksam).
-            tar.extractall(dest, filter="tar", numeric_owner=True)
-    except (OSError, tarfile.TarError) as exc:
-        raise BackupError(f"entpacken nicht möglich: {exc}") from exc
+    # "tar": keine absoluten Pfade, nichts außerhalb von dest, Besitzer bleiben (nur als root wirksam).
+    _extract(archive, dest, tar_filter="tar", numeric_owner=True)
     return {rel: integrity_check(dest / rel) for rel in info.databases}
 
 
@@ -302,11 +318,7 @@ def verify_archive(archive: Path) -> dict[str, str]:
     """
     info = check_archive(archive)
     with tempfile.TemporaryDirectory(prefix="verify-") as tmp:
-        try:
-            with tarfile.open(archive, "r:gz") as tar:
-                tar.extractall(tmp, filter="data")
-        except (OSError, tarfile.TarError) as exc:
-            raise BackupError(f"entpacken nicht möglich: {exc}") from exc
+        _extract(archive, tmp, tar_filter="data")
         return {rel: integrity_check(Path(tmp) / rel) for rel in info.databases}
 
 
