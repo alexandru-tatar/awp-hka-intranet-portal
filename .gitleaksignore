@@ -1,0 +1,3 @@
+# Absichtlich falscher Schlüssel im Test test_ak4_check_secrets_counts_hits_without_printing_them (HKA-85):
+# check-secrets der Datensicherung soll ihn finden. Kein echtes Geheimnis.
+f253b26f3e86a96c846c08b0c089cea667777829:tests/test_backup.py:generic-api-key:210
