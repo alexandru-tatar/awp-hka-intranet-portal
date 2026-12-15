@@ -184,20 +184,26 @@ mit Person, Zeit und App in `app_creation.audit_file` (JSON-Zeilen) und im Log.
 **Nachweis für AK1** (nur mit echtem GitLab): als Person mit der Rolle `app-creator` die Seite benutzen und den Link des Projekts in
 Jira festhalten. Erwartet: Projekt mit `main`, `develop` und geschütztem `main`, die Person als Developer, Zeile im Protokoll.
 
-**„In VS Code öffnen“ (HKA-129).** Die Ergebnisseite baut aus `http_url_to_repo` (Antwort von GitLab) den Link
+**„In VS Code öffnen“ (HKA-129).** Die Ergebnisseite baut aus `ssh_url_to_repo` (Antwort von GitLab) den Link
 `vscode://ms-vscode-remote.remote-containers/cloneInVolume?url=…`. Die Erweiterung „Dev Containers“ klont damit in ein
 Docker-Volume und startet den Dev Container. Nennt GitLab keine Adresse, fehlt der Knopf. Grenzen:
 
 - Einen Zweig wählt der Link nur bei github.com. Bei unserem GitLab öffnet er den Standardzweig `main`; die Seite sagt, wie man
   zu `develop` wechselt.
-- Git auf dem Rechner der Person und der Container müssen dem Zertifikat des GitLab vertrauen. Mit einem selbst signierten
-  Zertifikat bricht das Klonen ab („SSL certificate problem“, in VS Code „Cannot access the repository“).
+- Geklont wird per SSH, nicht per HTTPS: Das Zertifikat des GitLab ist selbst signiert, Git lehnt es ab. Jede Person braucht
+  einen SSH-Schlüssel im GitLab (Docs-Seite `#ssh`). VS Code reicht den SSH-Agent in den Dev Container durch.
+- GitLab muss die richtige Adresse nennen, sonst scheitert der Link: `ssh://git@iwi-hean-06.hs-karlsruhe.de:2222/…`. Den Port
+  setzt `gitlab_rails['gitlab_shell_ssh_port'] = 2222` in der Konfiguration von GitLab.
+- Der Fingerprint des SSH-Servers (ED25519) steht auf der Docs-Seite `#ssh`: `SHA256:fAWBROB9fuBtjAyx+ROrzvvxSSL5xBN8jCeDKTUWCuM`.
+  Bekommt GitLab neue Host-Schlüssel, den Wert dort ändern. Vorher auf VM 06 auslesen, nicht über das Netz:
+  `sudo ssh-keygen -lf /srv/gitlab/config/ssh_host_ed25519_key.pub`.
 
-Testanleitung AK1 (VS Code, „Dev Containers“ und Docker installiert, Docker läuft, Hochschulnetz oder VPN):
+Testanleitung AK1 (VS Code, „Dev Containers“ und Docker installiert, Docker läuft, SSH-Schlüssel eingerichtet, Hochschulnetz oder VPN):
 
 1. Als `app-creator` eine App anlegen und „In VS Code öffnen“ klicken, Nachfragen von Browser und VS Code bestätigen.
-2. Bei Nachfrage mit dem GitLab-Konto anmelden. Erwartet: VS Code klont das Projekt, unten links steht „Dev Container“.
+2. Bei Nachfrage das Passwort des SSH-Schlüssels eingeben. Erwartet: VS Code klont das Projekt, unten links steht „Dev Container“.
 3. Unten links auf `main` klicken, `origin/develop` wählen. Erwartet: Der Zweig wechselt zu `develop`.
+4. Im Terminal des Dev Containers `git fetch` ausführen. Erwartet: kein Fehler (der SSH-Agent kommt im Container an).
 
 Die Tests (`tests/test_app_creation.py`) laufen mit `make test` gegen ein erfundenes GitLab (`tests/fakes/fake_gitlab.py`, `httpx.MockTransport`),
 ohne echten Aufruf. `tools/neue-app.sh` ist veraltet (`tools/README.md`), seine Tests laufen weiter (`tests/test_neue_app.py`).

@@ -396,6 +396,7 @@ neue_app.done.open_vscode: In VS Code öffnen
 neue_app.done.setup: "Einmal vorher einrichten:"
 neue_app.done.setup_vscode: VS Code, Git und Dev Containers installieren
 neue_app.done.setup_docker: Docker installieren
+neue_app.done.setup_ssh: SSH-Schlüssel einrichten
 neue_app.done.vscode: Starten Sie Docker und klicken Sie auf „In VS Code öffnen“. VS Code holt das Projekt und startet den Dev Container. Beim ersten Mal dauert das einige Minuten.
 neue_app.done.develop: VS Code öffnet den Zweig main. Klicken Sie unten links auf main und wählen Sie origin/develop, bevor Sie etwas ändern.
 neue_app.done.fallback: "Der Knopf klappt nicht? So holen Sie das Projekt im Terminal:"
