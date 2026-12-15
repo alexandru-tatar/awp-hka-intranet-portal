@@ -9,8 +9,11 @@ from dataclasses import dataclass, field
 import re
 from pathlib import Path
 from typing import Final, Mapping
+from urllib.parse import urlsplit
 
 import yaml
+
+from .app_links import AppLinks
 
 
 class ConfigError(Exception):
@@ -173,12 +176,22 @@ class AppCreationConfig:
     wait_tries: int = 30
 
 
+#: Domain der App-Hosts (P16), gleiche Regel wie ``GW_APP_DOMAIN`` im Gateway: Kleinbuchstaben, ohne Schema und Port.
+APP_DOMAIN = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
+
 @dataclass(frozen=True)
 class GatewayConfig:
+    """Anbindung an das Security-Gateway.
+
+    :ivar app_domain: P16: gleicher Wert wie ``GW_APP_DOMAIN``; leer = Apps unter ``/apps/<slug>/`` (wie bisher)
+    """
+
     issuer: str
     jwks_url: str
     public_url: str
     audience: str = "hka-portal-ui"
+    app_domain: str = ""
 
 
 @dataclass(frozen=True)
@@ -238,6 +251,17 @@ class Config:
         :rtype: bool
         """
         return self.auth_mode == "dev" or self.language_switch
+
+    @property
+    def app_links(self) -> AppLinks:
+        """Links auf Apps und Portal (P16): mit ``gateway.app_domain`` absolut auf ``<slug>.<app-domain>``.
+
+        :return: Links; ohne Gateway oder ohne App-Domain relativ wie bisher
+        :rtype: AppLinks
+        """
+        if self.gateway is None:
+            return AppLinks()
+        return AppLinks(self.gateway.public_url.rstrip("/"), self.gateway.app_domain)
 
     @property
     def dev(self) -> bool:
@@ -340,13 +364,18 @@ def load_config(path: Path) -> Config:
     elif cfg.auth_mode == "gateway":
         if cfg.gateway is None:
             raise ConfigError("auth_mode gateway requires gateway settings")
-        from urllib.parse import urlsplit
         for value in (cfg.gateway.issuer, cfg.gateway.jwks_url, cfg.gateway.public_url):
             parts = urlsplit(value)
             if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment:
                 raise ConfigError("Invalid gateway URL")
         if cfg.gateway.audience in ("portal", "adapters") or not cfg.gateway.audience:
             raise ConfigError("Dedicated portal audience required")
+    domain = cfg.gateway.app_domain if cfg.gateway is not None else ""
+    if domain:
+        if len(domain) > 253 or not APP_DOMAIN.fullmatch(domain):
+            raise ConfigError("gateway app_domain must be a lower-case host name without scheme, port or path")
+        if (urlsplit(cfg.gateway.public_url).hostname or "").endswith("." + domain):
+            raise ConfigError("gateway public_url must not lie under app_domain (apps need their own origins)")
     if cfg.app_creation is not None and cfg.registry.owners_file is None and cfg.registry.db is None:
         raise ConfigError(f"{path}: app_creation needs registry db or owners_file (the slug is reserved there)")
     if cfg.grants_file and not cfg.grants_file.exists():

@@ -28,6 +28,9 @@ gateway:
   jwks_url: http://gateway:8080/.well-known/jwks.json
   public_url: https://iwi-hean-05.hs-karlsruhe.de
   audience: hka-portal-ui
+  # P16: eigene Adresse je App, gleicher Wert wie GW_APP_DOMAIN im Gateway. Dann zeigen Startseite und Menü auf
+  # https://<slug>.<app-domain>/. Ohne Angabe bleiben die Apps unter /apps/<slug>/.
+  # app_domain: apps.example.org
 
 # Grants im beschreibbaren Registry-Ordner, damit die Verwaltungsseite sie ändern kann. Fehlt die Datei, gibt es keine Grants.
 grants_file: /var/lib/portal/registry/grants.yml

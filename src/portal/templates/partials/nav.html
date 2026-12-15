@@ -1,4 +1,6 @@
 {#- Menu tree (04 §7.1). Also the body of GET /nav.
+    P16: links via app_links; with gateway.app_domain the fragment also appears on app hosts, so links to apps and to
+    portal pages are absolute there.
     Rendered twice: inside <details> for narrow screens, as a sidebar for wide
     ones. CSS hides one copy with display:none, so only one <nav> landmark is
     ever exposed to assistive technology. -#}
@@ -8,7 +10,7 @@
   <h2 class="nav__group">{{ t('category.' ~ g.category) }}</h2>
   <ul class="nav__list">
     {%- for a in g.items %}
-    <li><a href="{{ a.path }}"{% if a.slug == current_slug %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true" focusable="false"><use href="{{ kit.icons_url }}#i-{{ a.menu_icon }}"></use></svg>{{ a.menu_label }}{% if not a.available %} <span class="badge badge--unhealthy small">{{ t('nav.unavailable') }}</span>{% endif %}</a></li>
+    <li><a href="{{ app_links.app(a.slug) }}"{% if a.slug == current_slug %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true" focusable="false"><use href="{{ kit.icons_url }}#i-{{ a.menu_icon }}"></use></svg>{{ a.menu_label }}{% if not a.available %} <span class="badge badge--unhealthy small">{{ t('nav.unavailable') }}</span>{% endif %}</a></li>
     {%- endfor %}
   </ul>
   {%- else %}
@@ -18,9 +20,9 @@
   {#- Nur für platform-admin (HKA-85): Betrieb und Verwaltung der Plattform, eigene Gruppe am Ende des Menüs. #}
   <h2 class="nav__group nav__group--platform">{{ t('nav.platform') }}</h2>
   <ul class="nav__list">
-    <li><a href="/_portal/status"{% if current_path.startswith('/_portal/status') %} aria-current="page"{% endif %}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>{{ t('nav.status') }}</a></li>
-    <li><a href="/_portal/admin"{% if current_path.startswith('/_portal/admin') and not current_path.startswith('/_portal/admin/protokoll') %} aria-current="page"{% endif %}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>{{ t('nav.admin') }}</a></li>
-    <li><a href="/_portal/admin/protokoll"{% if current_path.startswith('/_portal/admin/protokoll') %} aria-current="page"{% endif %}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg>{{ t('nav.audit') }}</a></li>
+    <li><a href="{{ app_links.portal }}/_portal/status"{% if current_path.startswith('/_portal/status') %} aria-current="page"{% endif %}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>{{ t('nav.status') }}</a></li>
+    <li><a href="{{ app_links.portal }}/_portal/admin"{% if current_path.startswith('/_portal/admin') and not current_path.startswith('/_portal/admin/protokoll') %} aria-current="page"{% endif %}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>{{ t('nav.admin') }}</a></li>
+    <li><a href="{{ app_links.portal }}/_portal/admin/protokoll"{% if current_path.startswith('/_portal/admin/protokoll') %} aria-current="page"{% endif %}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg>{{ t('nav.audit') }}</a></li>
   </ul>
   {%- endif %}
 </nav>

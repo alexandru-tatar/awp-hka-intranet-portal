@@ -48,7 +48,7 @@ class Views:
         docs_all = "*" in cfg.docs.read_roles
         docs_roles = frozenset(cfg.docs.read_roles) | frozenset(cfg.docs.edit_roles)
         self._templates.env.globals.update(
-            t=t, kit=kit, cfg=cfg,
+            t=t, kit=kit, cfg=cfg, app_links=cfg.app_links,
             can_read_docs=lambda user: bool(user and (docs_all or user.roles & docs_roles)))
         self._templates.env.filters["datum"] = _german_date
         self._apps = apps
