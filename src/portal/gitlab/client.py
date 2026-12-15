@@ -146,7 +146,7 @@ class GitLabClient:
         :param name: Name und Pfad des neuen Projekts
         :param description: Beschreibung
         :param visibility: ``private`` oder ``internal``
-        :return: Das neue Projekt (``id``, ``web_url``, ``import_status``)
+        :return: Das neue Projekt (``id``, ``web_url``, ``http_url_to_repo``, ``import_status``)
         :rtype: dict
         :raises GitLabError: Bei Fehlern, auch wenn der Name in der Gruppe schon vergeben ist (HTTP 409)
         """

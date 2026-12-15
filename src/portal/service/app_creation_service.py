@@ -13,6 +13,7 @@ import re
 import time
 from dataclasses import dataclass
 from typing import Callable, Final
+from urllib.parse import quote
 
 from loguru import logger
 
@@ -27,6 +28,8 @@ from .session_dto import SessionDTO
 
 PLACEHOLDER_SLUGS: Final = frozenset({"meine-app", "andere-app"})  # Platzhalter der Golden Master
 LOGIN_RE: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$")  # Benutzername in GitLab (HKA-Name beim LDAP-Login)
+# Link der Erweiterung „Dev Containers“: klont in ein Docker-Volume und startet den Dev Container gleich mit (HKA-129).
+VSCODE_LINK: Final = "vscode://ms-vscode-remote.remote-containers/cloneInVolume?url="
 _SLUG_VALUE_RE: Final = re.compile(r'("slug"\s*:\s*")[^"]*(")')
 
 
@@ -51,11 +54,22 @@ class CreatedAppDTO:
     :ivar repo: ``gruppe/name``
     :ivar url: Adresse des Projekts
     :ivar template: Projekt des Golden Master
+    :ivar clone_url: HTTPS-Adresse zum Klonen, leer, falls GitLab keine nennt
     """
     slug: str
     repo: str
     url: str
     template: str
+    clone_url: str = ""
+
+    @property
+    def vscode_url(self) -> str:
+        """Link, der das Projekt in VS Code im Dev Container öffnet.
+
+        :return: Der Link, leer ohne ``clone_url``
+        :rtype: str
+        """
+        return VSCODE_LINK + quote(self.clone_url, safe="") if self.clone_url else ""
 
 
 class AppCreationService:
@@ -171,6 +185,7 @@ class AppCreationService:
             created = True
             project_id = int(project["id"])
             url = str(project.get("web_url") or f"{self._cfg.gitlab_url}/{repo}")
+            clone_url = str(project.get("http_url_to_repo") or "")
             step = "warten"
             topics = self._wait_for_fork(project_id)
             step = "slug"
@@ -197,7 +212,7 @@ class AppCreationService:
                                          created=created) from None
 
         self._audit_safely("app_created", actor, slug=slug, repo=repo, template=template)
-        return CreatedAppDTO(slug=slug, repo=repo, url=url, template=template)
+        return CreatedAppDTO(slug=slug, repo=repo, url=url, template=template, clone_url=clone_url)
 
     # ── Hilfen ─────────────────────────────────────────────────────────────────────────────────
 

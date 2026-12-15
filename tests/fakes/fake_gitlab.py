@@ -35,6 +35,7 @@ class FakeGitLab:
         HTTP-Status
     :ivar pending_polls: So oft meldet ein neuer Fork noch ``started``
     :ivar fork_status: Endzustand des Forks (``finished`` oder ``failed``)
+    :ivar clone_urls: Ob ein neues Projekt eine Adresse zum Klonen nennt
     :ivar calls: Alle Aufrufe als ``(Methode, Pfad)``
     :ivar writes: Nur die schreibenden Aufrufe als ``(Methode, Pfad, Nutzlast)``
     :ivar tokens: Die ``PRIVATE-TOKEN``-Header der Aufrufe
@@ -46,6 +47,7 @@ class FakeGitLab:
     fail: dict[str, int] = field(default_factory=dict)
     pending_polls: int = 0
     fork_status: str = "finished"
+    clone_urls: bool = True
     calls: list[tuple[str, str]] = field(default_factory=list)
     writes: list[tuple[str, str, object]] = field(default_factory=list)
     tokens: list[str] = field(default_factory=list)
@@ -132,7 +134,10 @@ class FakeGitLab:
                 "branches": {"main"}, "topics": [], "members": {}, "polls": 0,
                 "protected": {"main": {"push": 40, "merge": 40}},   # Voreinstellung von GitLab
             }
-            return self._respond(201, {"id": pid, "web_url": f"{WEB}/{path}", "import_status": "scheduled"})
+            view = {"id": pid, "web_url": f"{WEB}/{path}", "import_status": "scheduled"}
+            if self.clone_urls:
+                view["http_url_to_repo"] = f"{WEB}/{path}.git"
+            return self._respond(201, view)
 
         m = re.fullmatch(r"/projects/(\d+)(/.*)?", raw)
         if m is None:

@@ -184,5 +184,20 @@ mit Person, Zeit und App in `app_creation.audit_file` (JSON-Zeilen) und im Log.
 **Nachweis für AK1** (nur mit echtem GitLab): als Person mit der Rolle `app-creator` die Seite benutzen und den Link des Projekts in
 Jira festhalten. Erwartet: Projekt mit `main`, `develop` und geschütztem `main`, die Person als Developer, Zeile im Protokoll.
 
+**„In VS Code öffnen“ (HKA-129).** Die Ergebnisseite baut aus `http_url_to_repo` (Antwort von GitLab) den Link
+`vscode://ms-vscode-remote.remote-containers/cloneInVolume?url=…`. Die Erweiterung „Dev Containers“ klont damit in ein
+Docker-Volume und startet den Dev Container. Nennt GitLab keine Adresse, fehlt der Knopf. Grenzen:
+
+- Einen Zweig wählt der Link nur bei github.com. Bei unserem GitLab öffnet er den Standardzweig `main`; die Seite sagt, wie man
+  zu `develop` wechselt.
+- Git auf dem Rechner der Person und der Container müssen dem Zertifikat des GitLab vertrauen. Mit einem selbst signierten
+  Zertifikat bricht das Klonen ab („SSL certificate problem“, in VS Code „Cannot access the repository“).
+
+Testanleitung AK1 (VS Code, „Dev Containers“ und Docker installiert, Docker läuft, Hochschulnetz oder VPN):
+
+1. Als `app-creator` eine App anlegen und „In VS Code öffnen“ klicken, Nachfragen von Browser und VS Code bestätigen.
+2. Bei Nachfrage mit dem GitLab-Konto anmelden. Erwartet: VS Code klont das Projekt, unten links steht „Dev Container“.
+3. Unten links auf `main` klicken, `origin/develop` wählen. Erwartet: Der Zweig wechselt zu `develop`.
+
 Die Tests (`tests/test_app_creation.py`) laufen mit `make test` gegen ein erfundenes GitLab (`tests/fakes/fake_gitlab.py`, `httpx.MockTransport`),
 ohne echten Aufruf. `tools/neue-app.sh` ist veraltet (`tools/README.md`), seine Tests laufen weiter (`tests/test_neue_app.py`).
