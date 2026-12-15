@@ -12,7 +12,7 @@
   <a class="skip" href="#main">{{ tx.skip }}</a>
   {% if dev %}<div class="dev-banner">{{ tx.dev_banner }} {{ user.name }}</div>{% endif %}
   <header class="site-header">
-    <a class="brand" href="/">
+    <a class="brand" href="{{ portal }}/">
       <span class="brand__name">{{ tx.brand_name }}</span>
       <span class="brand__sub">{{ tx.brand_sub }}</span>
     </a>
@@ -22,13 +22,15 @@
       <a href="/__dev/login">{{ tx.logout }}</a>
       {% else %}
       <button type="button" class="btn btn--link" data-dialog-open="logout-dialog">{{ tx.logout }}</button>
-      <noscript><a href="/logout">{{ tx.logout }}</a></noscript>
+      <noscript><a href="{{ portal }}/logout">{{ tx.logout }}</a></noscript>
       {% endif %}
     </div>
     {% if not dev %}
     {#- Wie im Portal-Kopf: kit.js schickt das Formular nach „Abmelden“ im Dialog direkt an das Gateway (POST /logout).
-        Ohne CSRF-Token: das Gateway prüft dafür Origin und Sec-Fetch-Site (gleiche Herkunft). -#}
-    <form id="logout-form" method="post" action="/logout" hidden></form>
+        Ohne CSRF-Token: das Gateway prüft dafür Origin und Sec-Fetch-Site (gleiche Herkunft).
+        P16, App auf eigenem Host (portal gesetzt): Ein POST von dort ist für das Gateway fremde Herkunft (403). Darum
+        GET auf die Abmelde-Seite des Portals; dort bestätigt die Person mit Token. -#}
+    <form id="logout-form" method="{% if portal %}get{% else %}post{% endif %}" action="{{ portal }}/logout" hidden></form>
     <dialog id="logout-dialog" aria-labelledby="logout-dialog-title" data-submit-form="logout-form">
       <form method="dialog">
         <h2 id="logout-dialog-title">{{ tx.logout_title }}</h2>

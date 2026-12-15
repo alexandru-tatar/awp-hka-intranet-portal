@@ -43,6 +43,7 @@ class Layout {
       tx: texts(),
       app_css: `${cfg.basePath}/static/app.css`,
       dev: cfg.dev,
+      portal: cfg.publicUrl, // P16: Präfix für Links auf das Portal, leer = relativ
     });
   }
 

@@ -269,6 +269,10 @@ apps:
   leitet weiter. Eine abgewiesene Anfrage erreicht die App nie. Anfragen mit Seiteneffekt von einer fremden Seite
   (`Sec-Fetch-Site: cross-site`/`same-site` oder fremder `Origin`) beantwortet das Portal mit 403.
 - **Pfad:** unverändert, also `/apps/<slug>/…` samt Query. Die App läuft mit `PORTAL_BASE_PATH=/apps/<slug>` auf Port 8080.
+- **Eigene Adresse je App (P16, im Aufbau):** Mit `GW_APP_DOMAIN` im Gateway und `gateway.app_domain` im Portal liegt die App
+  zusätzlich unter `<slug>.<app-domain>` ohne Präfix. Dort läuft sie mit leerem `PORTAL_BASE_PATH` und mit
+  `PORTAL_PUBLIC_URL=<Adresse des Portals>` (z. B. `https://portal.example.org`); das SDK verlinkt dann Startseite und
+  Abmelden auf das Portal. Ohne `PORTAL_PUBLIC_URL` bleiben diese Links relativ wie bisher.
 - **Kopfzeilen zur App:** `X-Portal-Assertion` (ersetzt jede mitgeschickte), `X-Request-Id`, `X-Forwarded-For/-Proto/-Host`.
   `Cookie` geht nie an die App, `Set-Cookie` kommt nie zurück. `Location` auf die Adresse des Containers wird zum relativen Pfad.
 - **Token** (`AssertionService.mint`): RS256, `kid` = RFC-7638-Fingerabdruck. Claims `iss`, `sub`, `name`, `roles` (nur Rollen aus

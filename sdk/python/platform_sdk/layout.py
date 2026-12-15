@@ -55,6 +55,7 @@ class Layout:
             tx=texts(),
             app_css=f"{cfg.base_path}/static/app.css",
             dev=cfg.dev,
+            portal=cfg.public_url,  # P16: Präfix für Links auf das Portal, leer = relativ
         )
 
     def _menu_item(self) -> dict:

@@ -41,6 +41,7 @@ async function errorInLayout(req, res, layout, status, title, detail) {
       detail,
       request_id: requestId,
       tx: texts(req),
+      portal: layout.config.publicUrl,
     });
     const html = await layout.render({ title, body, current: "", user });
     return res.status(status).type("html").send(html);
