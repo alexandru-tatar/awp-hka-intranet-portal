@@ -10,8 +10,11 @@ CATEGORIES = ("Studium", "Verwaltung", "Kommunikation", "Sonstiges")
 STATUSES = ("registering", "healthy", "unhealthy", "failed", "retired")
 RESERVED_SLUGS = frozenset({
     "_portal", "admin", "api", "auth", "static", "apps", "portal", "adapters", "gateway",
-    "traefik", "redis", "registry", "health", "healthz", "login", "logout", "oidc",
+    "traefik", "redis", "registry", "health", "healthz", "login", "logout", "oidc", "www", "assets", "mail",
 })
+#: Slug einer App, genau wie ``slug`` in schemas/manifest.schema.json (ein Test prüft den Gleichlauf). Der Slug wird
+#: Teil der Adresse ``<slug>.<app-domain>`` (P16): kein „-“ am Ende, an Stelle 3–4 kein „--“.
+SLUG_PATTERN = r"^[a-z][a-z0-9-]([a-z0-9]|[a-z0-9][a-z0-9-]{0,27}[a-z0-9]|-[a-z0-9]([a-z0-9-]{0,26}[a-z0-9])?)$"
 
 
 def format_time(moment: datetime) -> str:

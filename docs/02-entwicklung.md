@@ -144,7 +144,7 @@ bekommen 403. Die Rolle `app-creator` vergibt ein Admin auf der Verwaltungsseite
 
 **Ablauf.** Alles, was nur liest, kommt zuerst; vor dem ersten Schreiben ist noch nichts entstanden:
 
-1. Rolle, Slug (`^[a-z][a-z0-9-]{2,30}$`, nicht reserviert, nicht `meine-app` oder `andere-app`), Sprache und GitLab-Name prüfen.
+1. Rolle, Slug (Muster aus `schemas/manifest.schema.json`, nicht reserviert, nicht `meine-app` oder `andere-app`), Sprache und GitLab-Name prüfen.
 2. Golden Master gibt es, das Konto der Person ist im GitLab aktiv (mindestens einmal angemeldet und freigeschaltet), das Projekt
    `<namespace>/app-<slug>` gibt es noch nicht.
 3. Slug in der Registry reservieren (`reserve` in `Registrar` bzw. `DbRegistrar`, Besitzer `<namespace>/app-<slug>`). Ein vergebener oder gesperrter Name wird abgelehnt (PF-202).

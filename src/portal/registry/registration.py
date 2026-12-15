@@ -33,14 +33,14 @@ except ImportError:  # Windows: keine Sperre, die Registrierung läuft dort nur 
     fcntl = None  # type: ignore[assignment]
 
 from .cli_texts import day, say
-from .models import CATEGORIES
+from .models import CATEGORIES, SLUG_PATTERN
 from .validation import ManifestInvalid, ManifestValidator
 
 MAX_MANIFEST_BYTES: Final = 64 * 1024
 OWNER_RE: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9._-]+$")
 LOCK_TIMEOUT_SECONDS: Final = 10.0
 SLUG_COOLDOWN_DAYS: Final = 90
-SLUG_RE: Final = re.compile(r"^[a-z][a-z0-9-]{2,30}$")  # wie ``slug`` in schemas/manifest.schema.json
+SLUG_RE: Final = re.compile(SLUG_PATTERN)  # wie ``slug`` in schemas/manifest.schema.json
 LINE: Final = "=" * 60
 
 

@@ -30,7 +30,8 @@ tools/neue-app.sh test-abc js --ohne-team             # anlegen, ohne das Team e
 
 ### Prüfungen vor dem Anlegen (Teil A, auch mit `--pruefen`)
 
-Der Slug muss `^[a-z][a-z0-9-]{2,30}$` erfüllen (wie `schemas/manifest.schema.json`), darf nicht reserviert sein
+Der Slug muss das Muster aus `schemas/manifest.schema.json` erfüllen (3–31 Zeichen, kein `-` am Ende, an Stelle 3–4 kein
+`--`), darf nicht reserviert sein
 (`RESERVED_SLUGS` in `src/portal/registry/models.py`) und nicht `meine-app` oder `andere-app` heißen. Er darf weder in
 `dev/manifests/` des Portals noch im `manifest.json` einer anderen App mit dem Thema `hka-app` stehen. Das Repository
 `app-<slug>` darf es nicht geben. Die Vorlage muss als Template markiert sein. Bei einem Fehler wird nichts angelegt.

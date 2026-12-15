@@ -363,7 +363,7 @@ neue_app.busy.body: The portal is now creating your project in GitLab. This usua
 neue_app.busy.steps: Progress
 neue_app.busy.note: The page changes by itself once everything is done.
 neue_app.error.title: The app was not created
-neue_app.error.slug_form: The short name has 3 to 31 characters, only lowercase letters, digits and hyphens, and starts with a letter.
+neue_app.error.slug_form: The short name has 3 to 31 characters, only lowercase letters, digits and hyphens. It starts with a letter and does not end with a hyphen. Characters 3 and 4 are not both hyphens.
 neue_app.error.slug_reserved: You cannot use this short name. Choose a name that says what your app is about.
 neue_app.error.language: Choose Python or JavaScript.
 neue_app.error.gitlab_login: This is not a valid GitLab username. It consists of letters, digits, dot, underscore and hyphen and has at most 60 characters.

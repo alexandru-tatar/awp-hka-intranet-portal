@@ -24,7 +24,7 @@ Datei `dev/manifests/<slug>.json` anlegen; im Dev-Modus wird der Ordner bei jede
 
 | Feld | Pflicht | Regel |
 |---|---|---|
-| `slug` | ja | `^[a-z][a-z0-9-]{2,30}$`, nicht in der Liste reservierter Slugs (`RESERVED_SLUGS`, z. B. `admin`, `api`, `login`, `apps`) |
+| `slug` | ja | 3–31 Zeichen `a-z`, `0-9`, `-`, beginnt mit einem Buchstaben, endet nicht auf `-`, an Stelle 3–4 kein `--` (Muster `SLUG_PATTERN` in `registry/models.py`); nicht in der Liste reservierter Slugs (`RESERVED_SLUGS`, z. B. `admin`, `api`, `login`, `apps`, `www`, `mail`) |
 | `name` | ja | 1–60 Zeichen, keine Steuerzeichen; Name auf Deutsch |
 | `name_en` | ja (HKA-101) | wie `name`, auf Englisch |
 | `category` | ja | `Studium`, `Verwaltung`, `Kommunikation` oder `Sonstiges` |

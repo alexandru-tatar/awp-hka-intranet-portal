@@ -365,7 +365,7 @@ neue_app.busy.body: Das Portal legt jetzt Ihr Projekt im GitLab an. Das dauert m
 neue_app.busy.steps: Fortschritt
 neue_app.busy.note: Die Seite wechselt von selbst, sobald alles fertig ist.
 neue_app.error.title: Die App wurde nicht angelegt
-neue_app.error.slug_form: Der Kurzname hat 3 bis 31 Zeichen, nur Kleinbuchstaben, Ziffern und Bindestrich, und beginnt mit einem Buchstaben.
+neue_app.error.slug_form: Der Kurzname hat 3 bis 31 Zeichen, nur Kleinbuchstaben, Ziffern und Bindestrich. Er beginnt mit einem Buchstaben und endet nicht mit einem Bindestrich. An Stelle 3 und 4 stehen nicht zwei Bindestriche.
 neue_app.error.slug_reserved: Diesen Kurznamen dürfen Sie nicht verwenden. Wählen Sie einen Namen, der sagt, worum es in Ihrer App geht.
 neue_app.error.language: Wählen Sie Python oder JavaScript.
 neue_app.error.gitlab_login: Das ist kein gültiger Name im GitLab. Er besteht aus Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich und hat höchstens 60 Zeichen.

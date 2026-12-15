@@ -28,11 +28,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Final
 
+from ..registry.models import SLUG_PATTERN
+
 STATUS_VERSION: Final = 1
 #: Name eines App-Volumes: ``app-<slug>-data`` (tools/deploy.sh) oder ``app-<slug>_<name>`` (compose.yml der App).
 VOLUME_RE: Final = re.compile(r"^app-(?P<slug>[a-z][a-z0-9-]{2,30}?)(?:-data|_[A-Za-z0-9][A-Za-z0-9_.-]{0,63})$")
-#: Kurzname einer App wie in portal-deploy.
-SLUG_RE: Final = re.compile(r"^[a-z][a-z0-9-]{2,30}$")
+#: Kurzname einer App wie ``slug`` in schemas/manifest.schema.json.
+SLUG_RE: Final = re.compile(SLUG_PATTERN)
 
 
 def slug_of_volume(volume: str) -> str | None:

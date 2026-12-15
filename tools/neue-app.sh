@@ -40,10 +40,10 @@ PORTAL_REPO="${PORTAL_REPO:-awp-hka-intranet-portal}"
 WARTEN="${NEUE_APP_WARTEN:-2}"
 
 # Gleiche Liste wie RESERVED_SLUGS in src/portal/registry/models.py (ein Test prüft den Gleichlauf).
-RESERVIERT="_portal admin api auth static apps portal adapters gateway traefik redis registry health healthz login logout oidc"
+RESERVIERT="_portal admin api auth static apps portal adapters gateway traefik redis registry health healthz login logout oidc www assets mail"
 # Werte aus der Vorlage bzw. aus den Golden-Master-Tests: nicht als Slug einer echten App erlaubt.
 GESPERRT="meine-app andere-app"
-SLUG_MUSTER='^[a-z][a-z0-9-]{2,30}$' # wie schemas/manifest.schema.json
+SLUG_MUSTER='^[a-z][a-z0-9-]([a-z0-9]|[a-z0-9][a-z0-9-]{0,27}[a-z0-9]|-[a-z0-9]([a-z0-9-]{0,26}[a-z0-9])?)$' # wie schemas/manifest.schema.json
 GITHUB_ACTIONS_ID=15368
 RULESET_NAME="main-schutz"
 
@@ -55,7 +55,8 @@ verwendung() {
   cat <<'TEXT'
 Aufruf: tools/neue-app.sh <slug> js|python [--pruefen] [--ohne-team]
 
-  <slug>     Kurzname der App: Kleinbuchstaben, Ziffern, Bindestrich; 3 bis 31 Zeichen; beginnt mit einem Buchstaben
+  <slug>     Kurzname der App: Kleinbuchstaben, Ziffern, Bindestrich; 3 bis 31 Zeichen; beginnt mit einem Buchstaben,
+             endet nicht mit Bindestrich, an Stelle 3–4 kein "--"
   js|python  Golden Master als Vorlage
   --pruefen  nur prüfen, nichts anlegen
   --ohne-team  keine Collaborators eintragen (keine Einladungen an das Team), z. B. für Testläufe
@@ -148,7 +149,7 @@ pruefungen() {
   esac
 
   [[ "$SLUG" =~ $SLUG_MUSTER ]] \
-    || fehler "Slug '$SLUG' ungültig: Kleinbuchstaben, Ziffern und Bindestrich, 3 bis 31 Zeichen, beginnt mit einem Buchstaben."
+    || fehler "Slug '$SLUG' ungültig: Kleinbuchstaben, Ziffern und Bindestrich, 3 bis 31 Zeichen, beginnt mit einem Buchstaben, endet nicht mit Bindestrich, an Stelle 3–4 kein \"--\"."
   for wort in $RESERVIERT; do
     [ "$SLUG" != "$wort" ] || fehler "Slug '$SLUG' ist für das Portal reserviert."
   done
