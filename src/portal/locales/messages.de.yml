@@ -239,6 +239,7 @@ admin.remove.button: Entfernen
 admin.remove.title: „{name}“ entfernen?
 admin.remove.body: Die Anwendung „{slug}“ verschwindet sofort aus dem Menü. Dasselbe Repository kann den Namen später wieder registrieren.
 admin.remove.confirm: Entfernen
+admin.error.person_unknown: Das Portal kennt diese Person nicht. Sie muss sich zuerst einmal im Portal anmelden.
 admin.error.maintainer_read_only: Die Dokumentation hat hier keinen Speicherordner. Maintainer lassen sich deshalb nicht verwalten.
 admin.filter.label: Anwendungen filtern
 admin.filter.all: Alle
@@ -279,6 +280,7 @@ role.maintainer.name: Doku-Pflege
 role.maintainer.desc: Dürfen die Dokumentation bearbeiten
 role.platform-admin.name: Plattform-Admins
 role.platform-admin.desc: Verwalten das Portal
+admin.notice.person_removed: Die Person wurde aus der Liste entfernt. Ihre hier vergebenen Rechte sind gelöscht.
 admin.notice.person_saved: Die Rechte der Person wurden gespeichert.
 nav.people: Personen
 people.title: Personen
@@ -306,6 +308,7 @@ people.page: Seite {page} von {pages}
 people.sub: Kennung
 people.add.heading: Person fehlt in der Liste?
 people.add.hint: Sie können auch einer Person Rechte geben, die noch nie im Portal war. Dafür brauchen Sie ihre Kennung (Subject) aus dem Anmeldesystem.
+people.add.sign_in: Die Person muss sich einmal im Portal anmelden und die Startseite öffnen. Danach erscheint sie hier, und Sie können ihr Rechte geben.
 people.add.button: Person öffnen
 person.unknown: Diese Person war noch nie im Portal angemeldet.
 person.heading: Was darf diese Person?
@@ -319,6 +322,15 @@ person.docs.read_only: Die Dokumentation hat hier keinen Speicherordner. Das Rec
 person.from_login: Kommt aus der Anmeldung und lässt sich hier nicht ändern.
 person.more: Weitere Rollen
 person.more_hint: Diese Rollen gelten erst ab der nächsten Anmeldung und nur, wenn das Anmeldesystem die zusätzlichen Rollen des Portals liest.
+person.account: Konto
+person.account.hka: HKA-Konto
+person.account.hka.desc: "HKA-Konto: Anmeldung mit dem Hochschul-Kürzel"
+person.account.local: Lokales Konto
+person.account.local.desc: "Lokales Konto: direkt im Anmeldesystem angelegt, mit eigenem Passwort"
+person.account.newest: Zuletzt benutzt
+person.remove.heading: Aus der Liste entfernen
+person.remove.intro: Das löscht auch die Rechte, die Sie hier vergeben haben. Vorher kommt eine Rückfrage.
+person.remove.body: Die Person verschwindet aus der Liste und verliert die hier vergebenen Rechte. Ihr Konto im Anmeldesystem bleibt. Meldet sie sich wieder an, erscheint sie neu, ohne diese Rechte.
 person.login_roles: Rollen aus der Anmeldung
 admin.audit_link: "Änderungsprotokoll: wer hat wann eine Anwendung, Rolle oder Freigabe geändert"
 

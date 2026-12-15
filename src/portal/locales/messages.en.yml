@@ -226,6 +226,7 @@ admin.error.app_roles_empty: Choose at least one role. Nobody can see an app wit
 admin.error.app_roles_unknown: One of the chosen roles does not exist. Please reload the page.
 admin.error.grant_sub: Enter the subject of the person (at most 200 characters).
 admin.error.grant_roles_unknown: One of the chosen roles does not exist. Please reload the page.
+admin.error.person_unknown: The portal does not know this person. They have to sign in to the portal once first.
 admin.error.maintainer_read_only: The docs have no storage folder here. Maintainers therefore cannot be managed.
 admin.apps.heading: Apps
 admin.apps.note: If the pipeline registers a manifest again, the roles from the app's repository apply again.
@@ -277,6 +278,7 @@ role.maintainer.name: Documentation editors
 role.maintainer.desc: May edit the documentation
 role.platform-admin.name: Platform admins
 role.platform-admin.desc: Manage the portal
+admin.notice.person_removed: The person was removed from the list. The rights given here are deleted.
 admin.notice.person_saved: The person's rights have been saved.
 nav.people: People
 people.title: People
@@ -304,6 +306,7 @@ people.page: Page {page} of {pages}
 people.sub: ID
 people.add.heading: Is someone missing?
 people.add.hint: You can also give rights to a person who has never used the portal. You need their ID (subject) from the login system.
+people.add.sign_in: The person has to sign in to the portal once and open the start page. After that they appear here and you can give them rights.
 people.add.button: Open person
 person.unknown: This person has never signed in to the portal.
 person.heading: What may this person do?
@@ -317,6 +320,15 @@ person.docs.read_only: The documentation has no storage folder here, so the righ
 person.from_login: Comes from the login and cannot be changed here.
 person.more: Other roles
 person.more_hint: These roles apply only from the next login, and only if the login system reads the portal's extra roles.
+person.account: Account
+person.account.hka: HKA account
+person.account.hka.desc: "HKA account: signs in with the university user name"
+person.account.local: Local account
+person.account.local.desc: "Local account: created directly in the login system, with its own password"
+person.account.newest: Last used
+person.remove.heading: Remove from the list
+person.remove.intro: This also deletes the rights you gave here. You will be asked to confirm first.
+person.remove.body: The person disappears from the list and loses the rights given here. Their account in the login system stays. If they sign in again, they reappear without these rights.
 person.login_roles: Roles from the login
 admin.audit_link: "Change log: who changed an app, role or permission, and when"
 

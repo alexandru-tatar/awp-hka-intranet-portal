@@ -25,3 +25,11 @@ secrets
 **/*.sqlite
 **/*.sqlite3
 .ruff_cache
+
+# Lokaler Stand der Entwicklung (steht auch in .gitignore), gehört nicht ins Image.
+dev/docs/
+dev/gateway.local.yml
+dev/owners.json*
+dev/retired.json*
+**/*.db-shm
+**/*.db-wal
