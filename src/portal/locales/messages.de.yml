@@ -11,11 +11,14 @@ nav.menu_button: Menü
 nav.empty: Für Sie ist im Moment keine Anwendung freigeschaltet. Wenn Sie eine erwarten, melden Sie sich bei {kontakt}.
 nav.unavailable: nicht verfügbar
 nav.platform: Plattform
+nav.reviews: Reviews
+nav.reviews_open: offen
 nav.status: Betriebsstatus
 nav.admin: Verwaltung
 nav.audit: Änderungsprotokoll
 
 header.logout: Abmelden
+header.profile: Mein Profil
 header.signed_in_as: Angemeldet als
 
 logout.title: Abmelden?
@@ -53,6 +56,7 @@ home.greeting: Willkommen, {name}
 home.intro: Hier finden Sie alle Anwendungen, die für Sie freigeschaltet sind. Wählen Sie eine Anwendung aus.
 home.apps_heading: Ihre Anwendungen
 home.open: öffnen
+home.new_app: Neue App
 
 login.title: Anmelden
 login.failed.title: Anmeldung nicht möglich
@@ -108,7 +112,6 @@ maintenance.body: Das Portal ist gerade nicht erreichbar. Bitte versuchen Sie es
 
 status.title: Betriebsstatus
 status.caption: Alle registrierten Anwendungen
-status.col.app: Anwendung
 status.col.version: Version
 status.col.status: Status
 status.col.last_probe: Letzte Prüfung
@@ -150,9 +153,6 @@ monitor.col.availability: Verfügbarkeit (24 Std.)
 monitor.col.response: Antwortzeit
 monitor.col.backup: Sicherung
 monitor.availability_7d: "7 Tage: {value}"
-monitor.response.stats: "Ø {avg} · p95 {p95} ms"
-monitor.deployed: bereitgestellt
-monitor.checked: geprüft
 monitor.backup.all: Alle sichern
 monitor.backup.now: Jetzt sichern
 monitor.backup.requesting: Wird angefordert …
@@ -184,6 +184,26 @@ monitor.uptime.none: Noch keine Prüfungen in den letzten 24 Stunden
 monitor.uptime.label: "Verfügbarkeit in 24 Stunden {percent}, Stunden mit Ausfällen: {hours}"
 monitor.bucket.none: "{span} Uhr: keine Prüfung"
 monitor.bucket.label: "{span} Uhr: {checks} Prüfungen, {failures} fehlgeschlagen"
+monitor.hero.label: Aktuelle Lage
+monitor.hero.ok: Alle Anwendungen in Betrieb
+monitor.hero.warn: Keine Störung, aber Hinweise
+monitor.hero.bad_one: 1 Anwendung gestört
+monitor.hero.bad_many: "{n} Anwendungen gestört"
+monitor.hero.none: Noch keine Anwendungen
+monitor.hero.since: "Beginn {time}"
+monitor.hero.fleet: Alle Anwendungen, letzte 24 Stunden
+monitor.kpi.of: "von {total}"
+monitor.kpi.slowest: "Langsamste Antwort (p95) · {name}"
+monitor.legend.label: Legende
+monitor.legend.response: mittlere Antwortzeit je Stunde
+monitor.legend.ok: ohne Ausfall
+monitor.legend.partial: teilweise ausgefallen
+monitor.legend.down: ausgefallen
+monitor.legend.none: keine Prüfung
+monitor.bucket.response: ", Ø {ms} ms"
+monitor.backup.heading: Datensicherung
+monitor.backup.coverage: "{ok} von {total} Anwendungen aktuell gesichert"
+monitor.backup.last_run: Letzter Lauf
 monitor.ago.seconds: "vor {n} Sek."
 monitor.ago.minutes: "vor {n} Min."
 monitor.ago.hours: "vor {n} Std."
@@ -219,73 +239,121 @@ monitor.day.none: "{day}: keine Prüfung"
 monitor.day.label: "{day}: {percent} verfügbar, {checks} Prüfungen, {failures} fehlgeschlagen"
 
 admin.title: Verwaltung
-admin.intro: Hier sehen Sie alle Anwendungen im Portal. Sie können Rollen einer Anwendung ändern, Anwendungen entfernen und Personen zusätzliche Rollen geben.
+admin.intro: Hier sehen Sie alle Anwendungen im Portal. Wählen Sie eine Anwendung, um zu ändern, wer sie sieht, oder um sie zu entfernen.
 admin.read_only: Die Verwaltung ist hier nur lesend eingerichtet. Änderungen sind nicht möglich.
 admin.notice.app_removed: Die Anwendung wurde entfernt. Sie ist nicht mehr im Menü.
 admin.notice.app_roles: Die Rollen der Anwendung wurden gespeichert. Das Menü zeigt sie sofort.
-admin.notice.grant_set: Die zusätzlichen Rollen wurden gespeichert. Sie gelten ab der nächsten Anmeldung der Person.
-admin.notice.grant_deleted: Die zusätzlichen Rollen wurden gelöscht. Das gilt ab der nächsten Anmeldung der Person.
 admin.error.title: Ihre Eingabe konnte nicht gespeichert werden
 admin.error.app_roles_empty: Wählen Sie mindestens eine Rolle. Eine Anwendung ohne Rolle sieht niemand.
 admin.error.app_roles_unknown: Eine der gewählten Rollen gibt es nicht. Bitte laden Sie die Seite neu.
 admin.error.grant_sub: Geben Sie das Subject der Person an (höchstens 200 Zeichen).
 admin.error.grant_roles_unknown: Eine der gewählten Rollen gibt es nicht. Bitte laden Sie die Seite neu.
 admin.apps.heading: Anwendungen
-admin.apps.caption: Alle Anwendungen mit Besitzer, Status und Rollen
 admin.apps.note: Registriert die Pipeline ein Manifest erneut, gelten wieder die Rollen aus dem Repository der Anwendung.
-admin.col.app: Anwendung
 admin.col.owner: Besitzer
 admin.col.version: Version
-admin.col.status: Status
-admin.col.roles: Rollen
-admin.col.actions: Aktion
-admin.col.sub: Subject
 admin.owner.none: von Hand eingerichtet
 admin.retired_since: seit {date}
-admin.roles.legend: Rollen
 admin.roles.save: Speichern
 admin.remove.button: Entfernen
 admin.remove.title: „{name}“ entfernen?
 admin.remove.body: Die Anwendung „{slug}“ verschwindet sofort aus dem Menü. Dasselbe Repository kann den Namen später wieder registrieren.
 admin.remove.confirm: Entfernen
-admin.grants.heading: Zusätzliche Rollen je Person
-admin.grants.intro: Diese Rollen bekommt eine Person zusätzlich zu den Rollen aus der Anmeldung. Sie gelten ab der nächsten Anmeldung.
-admin.grants.caption: Zusätzliche Rollen je Person
-admin.grants.none: Es gibt noch keine zusätzlichen Rollen.
-admin.grants.add: Zusätzliche Rollen hinzufügen
-admin.grants.sub_hint: Das Subject steht im Anmeldesystem. Ohne Rolle wird der Eintrag gelöscht.
-admin.grants.save: Speichern
-admin.grants.delete: Löschen
-admin.grants.delete_title: Rollen von „{sub}“ löschen?
-admin.grants.delete_body: Die Person verliert ihre zusätzlichen Rollen ab der nächsten Anmeldung.
-admin.grants.delete_confirm: Löschen
-admin.notice.maintainer_added: Die Person ist jetzt Maintainer. Sie kann die Dokumentation sofort bearbeiten, ohne sich neu anzumelden.
-admin.notice.maintainer_removed: Die Person ist kein Maintainer mehr. Sie kann die Dokumentation ab sofort nur noch lesen.
-admin.error.maintainer_sub: Wählen Sie eine Person aus der Liste oder geben Sie ihr Subject ein (höchstens 200 Zeichen).
+admin.error.person_unknown: Das Portal kennt diese Person nicht. Sie muss sich zuerst einmal im Portal anmelden.
 admin.error.maintainer_read_only: Die Dokumentation hat hier keinen Speicherordner. Maintainer lassen sich deshalb nicht verwalten.
-admin.col.person: Person
-admin.col.via: Darf bearbeiten durch
-admin.col.last_seen: Zuletzt im Portal
-admin.maintainers.heading: Dokumentation – Maintainer
-admin.maintainers.intro: "Alle Angemeldeten können die Dokumentation lesen. Bearbeiten dürfen nur Maintainer: Personen mit der Rolle aus der Anmeldung ({roles}) und Personen, die Sie hier freigeben. Eine Freigabe gilt sofort."
-admin.maintainers.caption: Personen, die die Dokumentation bearbeiten dürfen
-admin.maintainers.read_only: Die Dokumentation hat hier keinen Speicherordner. Maintainer lassen sich deshalb nicht verwalten.
-admin.maintainers.none: Es gibt noch keine Maintainer. Personen mit der Rolle aus der Anmeldung erscheinen hier, sobald sie das Portal einmal genutzt haben.
-admin.maintainers.via_admin: Freigabe von {name} am {date}
-admin.maintainers.via_role: Rolle aus der Anmeldung
-admin.maintainers.never: noch nicht
-admin.maintainers.role_only: kommt aus der Anmeldung
-admin.maintainers.remove: Entfernen
-admin.maintainers.remove_title: „{name}“ als Maintainer entfernen?
-admin.maintainers.remove_body: Die Person kann die Dokumentation danach nur noch lesen. Ihre bisherigen Änderungen bleiben im Versionsverlauf.
-admin.maintainers.remove_confirm: Entfernen
-admin.maintainers.add: Maintainer hinzufügen
-admin.maintainers.person_hint: Hier stehen alle, die das Portal schon einmal genutzt haben.
-admin.maintainers.choose: Person auswählen …
-admin.maintainers.seen: zuletzt {date}
-admin.maintainers.manual: Oder Subject eingeben
-admin.maintainers.manual_hint: Für Personen, die noch nicht in der Liste stehen. Das Subject steht im Anmeldesystem.
-admin.maintainers.submit: Als Maintainer hinzufügen
+admin.filter.label: Anwendungen filtern
+admin.filter.all: Alle
+admin.filter.healthy: In Betrieb
+admin.filter.attention: Nicht in Betrieb
+admin.filter.retired: Stillgelegt
+admin.filter.none: Keine Anwendung passt zu Filter und Suche.
+admin.filter.reset: Alle anzeigen
+admin.search.placeholder: Name, Kurzname oder Besitzer
+admin.app.manage: verwalten
+admin.app.view: ansehen
+admin.app.monitor: Im Betriebsstatus ansehen
+admin.app.roles_heading: Wer darf diese Anwendung sehen?
+admin.app.roles_intro: Schalten Sie ein, wer die Anwendung im Menü sieht und öffnen darf. Mindestens eine Rolle muss an sein.
+admin.app.facts: Angaben
+admin.app.category: Bereich im Menü
+admin.app.remove_heading: Anwendung entfernen
+admin.app.remove_intro: Die Anwendung verschwindet sofort aus dem Menü. Vorher kommt eine Rückfrage.
+admin.app.retired: "Diese Anwendung ist seit {date} stillgelegt. Sie steht nicht mehr im Menü."
+admin.roles.group.hochschule: Personen der Hochschule
+admin.roles.group.plattform: Aufgaben im Portal
+admin.roles.group.weitere: Weitere Rollen
+admin.roles.selected: ausgewählt
+admin.roles.reset: Zurücksetzen
+role.student.name: Studierende
+role.student.desc: Alle, die an der Hochschule studieren
+role.employee.name: Beschäftigte
+role.employee.desc: Alle, die an der Hochschule arbeiten
+role.professor.name: Professorinnen und Professoren
+role.professor.desc: Professur an der Hochschule
+role.lecturer.name: Lehrbeauftragte
+role.lecturer.desc: Lehre im Auftrag der Hochschule
+role.pilot-tester.name: Testpersonen
+role.pilot-tester.desc: Probieren neue Anwendungen aus
+role.app-creator.name: App-Erstellende
+role.app-creator.desc: Dürfen neue Anwendungen anlegen
+role.maintainer.name: Doku-Pflege
+role.maintainer.desc: Dürfen die Dokumentation bearbeiten
+role.platform-admin.name: Plattform-Admins
+role.platform-admin.desc: Verwalten das Portal
+admin.notice.person_removed: Die Person wurde aus der Liste entfernt. Ihre hier vergebenen Rechte sind gelöscht.
+admin.notice.person_saved: Die Rechte der Person wurden gespeichert.
+nav.people: Personen
+people.title: Personen
+people.intro: Hier stehen alle, die das Portal schon einmal genutzt haben. Wählen Sie eine Person, um ihr Rechte zu geben oder zu nehmen.
+people.filter.label: Personen filtern
+people.filter.all: Alle
+people.filter.apps: App-Erstellende
+people.filter.docs: Doku-Pflege
+people.filter.extra: Weitere Rollen
+people.search.label: Person suchen
+people.search.placeholder: Name oder Kürzel
+people.right.apps: Apps anlegen
+people.right.docs: Doku bearbeiten
+people.on: ja
+people.off: nein
+people.no_roles: keine Rolle aus der Anmeldung
+people.last_seen: zuletzt da am {date}
+people.never: noch nie angemeldet
+people.empty: Es war noch niemand im Portal angemeldet.
+people.no_match: Keine Person passt zu Filter und Suche.
+people.pager: Seiten der Personenliste
+people.previous: Zurück
+people.next: Weiter
+people.page: Seite {page} von {pages}
+people.page_number: Seite
+people.range: "{first} bis {last} von {found} Personen"
+people.sub: Kennung
+people.add.heading: Person fehlt in der Liste?
+people.add.hint: Sie können auch einer Person Rechte geben, die noch nie im Portal war. Dafür brauchen Sie ihre Kennung (Subject) aus dem Anmeldesystem.
+people.add.sign_in: Die Person muss sich einmal im Portal anmelden und die Startseite öffnen. Danach erscheint sie hier, und Sie können ihr Rechte geben.
+people.add.button: Person öffnen
+person.unknown: Diese Person war noch nie im Portal angemeldet.
+person.heading: Was darf diese Person?
+person.intro: Eine Änderung gilt sofort nach dem Speichern. Die Person muss sich nicht neu anmelden.
+person.apps.name: Apps anlegen
+person.apps.desc: Sieht „Neue App“ auf der Startseite und kann eigene Anwendungen anlegen.
+person.apps.read_only: Das Recht „Apps anlegen“ lässt sich hier nur ansehen.
+person.docs.name: Dokumentation bearbeiten
+person.docs.desc: Kann Seiten der Dokumentation anlegen, ändern und löschen.
+person.docs.read_only: Die Dokumentation hat hier keinen Speicherordner. Das Recht „Dokumentation bearbeiten“ lässt sich deshalb nicht ändern.
+person.from_login: Kommt aus der Anmeldung und lässt sich hier nicht ändern.
+person.more: Weitere Rollen
+person.more_hint: Diese Rollen gelten erst ab der nächsten Anmeldung und nur, wenn das Anmeldesystem die zusätzlichen Rollen des Portals liest.
+person.account: Konto
+person.account.hka: HKA-Konto
+person.account.hka.desc: "HKA-Konto: Anmeldung mit dem Hochschul-Kürzel"
+person.account.local: Lokales Konto
+person.account.local.desc: "Lokales Konto: direkt im Anmeldesystem angelegt, mit eigenem Passwort"
+person.account.newest: Zuletzt benutzt
+person.remove.heading: Aus der Liste entfernen
+person.remove.intro: Das löscht auch die Rechte, die Sie hier vergeben haben. Vorher kommt eine Rückfrage.
+person.remove.body: Die Person verschwindet aus der Liste und verliert die hier vergebenen Rechte. Ihr Konto im Anmeldesystem bleibt. Meldet sie sich wieder an, erscheint sie neu, ohne diese Rechte.
+person.login_roles: Rollen aus der Anmeldung
 admin.audit_link: "Änderungsprotokoll: wer hat wann eine Anwendung, Rolle oder Freigabe geändert"
 
 audit.title: Änderungsprotokoll
@@ -338,7 +406,6 @@ dev.app.message: Nachricht
 dev.app.required: Pflichtfeld
 dev.app.error_summary: Bitte prüfen Sie Ihre Eingaben
 
-header.new_app: Neue App
 neue_app.title: Neue App anlegen
 neue_app.eyebrow: Selbstbedienung
 neue_app.intro: Hier legen Sie das Projekt für Ihre App im GitLab der Hochschule an. Es entsteht aus der Vorlage, hat die Zweige main und develop und ist sofort startklar. Sie brauchen dafür keine Befehle und keine besonderen Rechte.
@@ -401,3 +468,63 @@ neue_app.done.vscode: Starten Sie Docker und klicken Sie auf „In VS Code öffn
 neue_app.done.develop: VS Code öffnet den Zweig main. Klicken Sie unten links auf main und wählen Sie origin/develop, bevor Sie etwas ändern.
 neue_app.done.fallback: "Der Knopf klappt nicht? So holen Sie das Projekt im Terminal:"
 neue_app.done.next: Alle Schritte stehen in der Anleitung unter „Arbeitsplatz öffnen“.
+
+# Offene Reviews (/_portal/reviews), Hinweis auf der Startseite
+home.reviews.one: App wartet auf Ihr Review
+home.reviews.many: Apps warten auf Ihr Review
+home.reviews.one_meta: "„{app}“ von {name}, {since}"
+home.reviews.oldest: "Am längsten wartet „{app}“ von {name}, {since}"
+home.reviews.cta: Reviews ansehen
+reviews.eyebrow: Vier-Augen-Prinzip
+reviews.title: Offene Reviews
+reviews.intro: Diese Apps möchten ihren Stand nach main übernehmen. Prüfen Sie die Änderungen im GitLab und führen Sie sie dort zusammen. Was am längsten wartet, steht oben.
+reviews.waiting: Warten auf Review
+reviews.drafts: Entwürfe
+reviews.drafts_hint: Hier wird noch gearbeitet. Sie müssen nichts tun.
+reviews.by: "von {name}"
+reviews.reviewers: "Prüft: {names}"
+reviews.no_reviewer: Noch niemand eingetragen
+reviews.open: im GitLab prüfen
+reviews.state.ready: Bereit
+reviews.state.overdue: Wartet lange
+reviews.state.conflict: Konflikt mit main
+reviews.state.draft: Entwurf
+reviews.since.now: gerade eben
+reviews.since.minutes: "seit {n} Min."
+reviews.since.hours: "seit {n} Std."
+reviews.since.days: "seit {n} Tagen"
+reviews.empty.title: Alles geprüft
+reviews.empty.body: Im Moment wartet keine App auf ein Review. Sobald ein Merge Request nach main entsteht, erscheint er hier.
+reviews.loaded: "Stand: {time}"
+reviews.refresh: Jetzt prüfen
+reviews.checked.none: Geprüft, es wartet nichts.
+reviews.checked.one: Geprüft, 1 App wartet.
+reviews.checked.many: "Geprüft, {n} Apps warten."
+reviews.stale: "Das GitLab antwortet gerade nicht. Sie sehen den Stand vom {time}. Laden Sie die Seite später neu."
+reviews.unavailable: "Das GitLab antwortet gerade nicht. Laden Sie die Seite später neu oder melden Sie sich bei {kontakt}."
+reviews.how.title: So läuft ein Review
+reviews.how.read: Lesen Sie die Änderungen und den Prüfnachweis in der Beschreibung.
+reviews.how.comment: Schreiben Sie Fragen und Wünsche als Kommentar. Die Fachkraft bessert nach.
+reviews.how.merge: Passt alles, klicken Sie im GitLab auf „Merge“. Der Stand liegt dann auf main.
+
+# Mein Profil (/_portal/profil)
+profile.title: Mein Profil
+profile.name: Name
+profile.account_name: RZ-Kürzel
+profile.roles: Rollen
+profile.account.heading: Ihr Konto
+profile.account.local: Keines, das ist ein lokales Konto
+profile.account.hint: Name, Kürzel und Rollen kommen aus der Anmeldung. Sie lassen sich hier nicht ändern.
+profile.avatar.heading: Profilbild
+profile.avatar.intro: Ohne Bild zeigt das Portal Ihre Anfangsbuchstaben. Ihr Bild sehen Sie selbst und die Plattform-Admins.
+profile.avatar.file: Bild auswählen
+profile.avatar.hint: "PNG, JPEG oder WebP, höchstens {mb} MB. Das Portal schneidet das Bild quadratisch zu und speichert nur die verkleinerte Fassung."
+profile.avatar.save: Bild speichern
+profile.avatar.remove: Bild entfernen
+profile.avatar.off: Das Portal hat hier keinen Speicherordner. Profilbilder lassen sich deshalb nicht ändern.
+profile.notice.avatar_saved: Ihr Profilbild wurde gespeichert.
+profile.notice.avatar_removed: Ihr Profilbild wurde entfernt. Das Portal zeigt wieder Ihre Anfangsbuchstaben.
+profile.error.title: Das Bild wurde nicht gespeichert
+profile.error.avatar_empty: Bitte wählen Sie zuerst ein Bild aus.
+profile.error.avatar_too_big: "Das Bild ist zu groß. Erlaubt sind höchstens {mb} MB und 50 Megapixel."
+profile.error.avatar_format: Diese Datei lässt sich nicht als Bild öffnen. Wählen Sie ein Bild als PNG, JPEG oder WebP.

@@ -32,7 +32,8 @@ def home(
     portal.doc_write_service.touch_person(session)
     groups: Final = service.find_nav_groups(session.roles)
     return portal.views.page(
-        request, "pages/home.html", title=portal.t("home.title"), session=session, groups=groups
+        request, "pages/home.html", title=portal.t("home.title"), session=session, groups=groups,
+        reviews=portal.review_service.find_for(session) if portal.review_service else None,
     )
 
 

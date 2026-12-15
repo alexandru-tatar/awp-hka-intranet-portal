@@ -1,0 +1,11 @@
+{#- Profilbild oder Anfangsbuchstaben. Der Name steht immer daneben, deshalb ist das Bild für Screenreader stumm. -#}
+{% macro avatar(name, sub, size='') -%}
+{%- set url = avatar_url(sub) -%}
+<span class="avatar{% if size %} avatar--{{ size }}{% endif %}" aria-hidden="true">{% if url %}<img src="{{ url }}" alt="">{% else %}{{ initials(name) }}{% endif %}</span>
+{%- endmacro %}
+
+{#- RZ-Kürzel als Marke, nichts bei lokalen Konten. -#}
+{% macro account_tag(sub) -%}
+{%- set account = account_name(sub) -%}
+{%- if account %}<span class="rz"><span class="visually-hidden">{{ t('profile.account_name') }} </span>{{ account }}</span>{% endif -%}
+{%- endmacro %}

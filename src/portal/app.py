@@ -35,6 +35,8 @@ from .router import (
     monitor_router,
     nav_router,
     page_router,
+    profile_router,
+    review_router,
 )
 from .router.internal_registry_router import create_registry_router
 from .web.errors import register_error_handlers
@@ -76,6 +78,8 @@ def create_app(
         tasks = [asyncio.create_task(portal.registry.watch(cfg.registry.refresh_seconds))]
         if portal.prober is not None:
             tasks.append(asyncio.create_task(portal.prober.run()))
+        if portal.review_service is not None:
+            tasks.append(asyncio.create_task(portal.review_service.watch()))
         yield
         for task in tasks:
             task.cancel()
@@ -105,6 +109,8 @@ def create_app(
     app.include_router(monitor_router)
     app.include_router(docs_router)
     app.include_router(app_creation_router)
+    app.include_router(review_router)
+    app.include_router(profile_router)
     if cfg.auth_mode != "gateway":
         app.include_router(auth_router)
     app.include_router(nav_router)

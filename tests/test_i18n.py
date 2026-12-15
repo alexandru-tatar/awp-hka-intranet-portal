@@ -45,7 +45,7 @@ def test_english_texts_are_translated():
                "footer.docs",
                "status.col.version", "status.col.status", "admin.col.version", "admin.col.status", "admin.col.sub",
                "admin.col.person", "monitor.filter.label", "monitor.build.commit", "audit.kind.person", "audit.value.none",
-               "neue_app.form.python", "neue_app.form.js"}
+               "neue_app.form.python", "neue_app.form.js", "nav.reviews"}
     assert [k for k in same if k not in allowed] == []
 
 

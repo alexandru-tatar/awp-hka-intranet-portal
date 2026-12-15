@@ -248,6 +248,13 @@ class DocWriteService:
         """
         self.repo.touch_person(session.sub, session.name, tuple(session.roles))
 
+    def forget_person(self, sub: str) -> None:
+        """Person aus der Liste der Besuche nehmen.
+
+        :param sub: Subject des IdP
+        """
+        self.repo.forget_person(sub)
+
     def _clean_html(self, html: str) -> str:
         """HTML prüfen und bereinigen.
 

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{#- Offene Merge Requests der App-Projekte. Ein Klick öffnet den Merge Request im GitLab, geprüft wird dort. -#}
+
+{% macro row(item, draft=False) -%}
+<li>
+  <a class="review-row{% if item.overdue %} review-row--overdue{% endif %}" href="{{ item.url }}" rel="noopener">
+    <span class="review-row__main">
+      <span class="review-row__app">{{ item.app }}</span>
+      <span class="review-row__title">{{ item.title }}</span>
+      <span class="review-row__meta">{{ t('reviews.by', name=item.author) }} · <span class="mono">!{{ item.number }}</span> ·
+        {% if item.reviewers %}{{ t('reviews.reviewers', names=item.reviewers | join(', ')) }}{% else %}{{ t('reviews.no_reviewer') }}{% endif %}</span>
+    </span>
+    <span class="review-row__state">
+      {%- if item.conflict %}
+      <span class="badge badge--failed small">{{ t('reviews.state.conflict') }}</span>
+      {%- elif draft %}
+      <span class="badge badge--retired small">{{ t('reviews.state.draft') }}</span>
+      {%- else %}
+      <span class="badge badge--{{ 'unhealthy' if item.overdue else 'healthy' }} small">{{ t('reviews.state.overdue' if item.overdue else 'reviews.state.ready') }}</span>
+      {%- endif %}
+      <time class="review-row__since" datetime="{{ item.created_iso }}" title="{{ item.created_text }}">{{ item.since }}</time>
+    </span>
+    <span class="review-row__cta cta">{{ t('reviews.open') }}</span>
+  </a>
+</li>
+{%- endmacro %}
+
+{% block content %}
+<p class="page-eyebrow">{{ t('reviews.eyebrow') }}</p>
+<h1>{{ t('reviews.title') }}</h1>
+<p class="lead">{{ t('reviews.intro') }}</p>
+
+<div class="reviews__bar">
+  <form method="get" action="/_portal/reviews">
+    <input type="hidden" name="geprueft" value="1">
+    <button type="submit" class="btn btn--small">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 4v7h-7"/></svg>{{ t('reviews.refresh') }}</button>
+  </form>
+  {%- if r.available %}
+  <p{% if checked %} role="status"{% endif %}>
+    {%- if checked %}<strong>{{ t('reviews.checked.none' if not r.waiting else 'reviews.checked.one' if r.waiting | length == 1 else 'reviews.checked.many', n=r.waiting | length) }}</strong> {% endif -%}
+    <span class="muted">{{ t('reviews.loaded', time=r.loaded) }}</span></p>
+  {%- endif %}
+</div>
+
+{% if not r.available %}
+<div class="notice notice--warn" role="status"><p>{{ t('reviews.stale', time=r.loaded) if r.loaded else t('reviews.unavailable') }}</p></div>
+{% endif %}
+
+{% if r.loaded %}
+<div class="reviews">
+  <div>
+    <h2 class="reviews__heading" id="reviews-waiting">{{ t('reviews.waiting') }} <span class="reviews__count">{{ r.waiting | length }}</span></h2>
+    {% if r.waiting %}
+    <ul class="review-list" aria-labelledby="reviews-waiting">
+      {%- for item in r.waiting %}{{ row(item) }}{% endfor %}
+    </ul>
+    {% else %}
+    <div class="reviews__empty">
+      <span class="success-mark" aria-hidden="true"></span>
+      <div>
+        <p class="reviews__empty-title">{{ t('reviews.empty.title') }}</p>
+        <p>{{ t('reviews.empty.body') }}</p>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if r.drafts %}
+    <h2 class="reviews__heading" id="reviews-drafts">{{ t('reviews.drafts') }} <span class="reviews__count">{{ r.drafts | length }}</span></h2>
+    <p class="muted">{{ t('reviews.drafts_hint') }}</p>
+    <ul class="review-list" aria-labelledby="reviews-drafts">
+      {%- for item in r.drafts %}{{ row(item, draft=True) }}{% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+
+  <aside class="panel" aria-labelledby="reviews-how">
+    <h2 id="reviews-how">{{ t('reviews.how.title') }}</h2>
+    <ol class="panel__list">
+      {%- for key, icon in [('read', 'document'), ('comment', 'mail'), ('merge', 'book')] %}
+      <li><svg class="icon" aria-hidden="true" focusable="false"><use href="{{ kit.icons_url }}#i-{{ icon }}"></use></svg><span>{{ t('reviews.how.' ~ key) }}</span></li>
+      {%- endfor %}
+    </ol>
+  </aside>
+</div>
+{% endif %}
+{% endblock %}

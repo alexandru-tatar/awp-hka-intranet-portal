@@ -69,7 +69,7 @@ def test_unchanged_roles_are_not_logged(admin):
 def test_failed_change_is_not_logged(admin):
     assert admin.post(f"{BASE}/apps/noten/roles", data={"csrf": csrf_of(admin), "roles": ["gott"]}).status_code == 422
     assert admin.post(f"{BASE}/apps/noten/roles", data={"csrf": "falsch", "roles": ["employee"]}).status_code == 400
-    assert admin.post(f"{BASE}/grants/delete", data={"csrf": csrf_of(admin), "sub": "gibtsnicht"}).status_code == 404
+    assert admin.post(f"{BASE}/person", data={"csrf": csrf_of(admin), "sub": "x", "roles": ["gott"]}).status_code == 422
     assert entries(admin) == []
 
 
@@ -83,11 +83,11 @@ def test_remove_app_is_logged_with_its_old_roles(admin):
 
 def test_grants_set_change_and_delete_are_logged(admin):
     token = csrf_of(admin)
-    admin.post(f"{BASE}/grants", data={"csrf": token, "sub": "neu-2", "roles": ["employee"]})       # neu
-    admin.post(f"{BASE}/grants", data={"csrf": token, "sub": "abc-1", "roles": ["employee"]})      # geändert
-    admin.post(f"{BASE}/grants/delete", data={"csrf": token, "sub": "abc-1"})                      # gelöscht
-    admin.post(f"{BASE}/grants", data={"csrf": token, "sub": "neu-2"})                             # ohne Rollen: gelöscht
-    admin.post(f"{BASE}/grants", data={"csrf": token, "sub": "nie-da"})                            # nichts passiert
+    admin.post(f"{BASE}/person", data={"csrf": token, "sub": "neu-2", "roles": ["employee"]})       # neu
+    admin.post(f"{BASE}/person", data={"csrf": token, "sub": "abc-1", "roles": ["employee"]})      # geändert
+    admin.post(f"{BASE}/person", data={"csrf": token, "sub": "abc-1"})                             # ohne Rollen: gelöscht
+    admin.post(f"{BASE}/person", data={"csrf": token, "sub": "neu-2"})                             # ohne Rollen: gelöscht
+    admin.post(f"{BASE}/person", data={"csrf": token, "sub": "nie-da"})                            # nichts passiert
     got = [(e.action, e.object, e.old_value, e.new_value) for e in reversed(entries(admin))]
     assert got == [
         ("grant_set", "neu-2", None, ("employee",)),
@@ -104,9 +104,9 @@ def test_maintainer_add_and_remove_are_logged_once(client):
     client.cookies.clear()
     login(client, "admin")
     token = csrf_of(client)
-    client.post(f"{BASE}/maintainers", data={"csrf": token, "sub": "dev:alexandru"})
-    client.post(f"{BASE}/maintainers", data={"csrf": token, "sub": "dev:alexandru"})      # schon freigegeben
-    client.post(f"{BASE}/maintainers/delete", data={"csrf": token, "sub": "dev:alexandru"})
+    client.post(f"{BASE}/person", data={"csrf": token, "sub": "dev:alexandru", "rights": "docs"})
+    client.post(f"{BASE}/person", data={"csrf": token, "sub": "dev:alexandru", "rights": "docs"})      # schon freigegeben
+    client.post(f"{BASE}/person", data={"csrf": token, "sub": "dev:alexandru"})
     got = [(e.action, e.object, e.object_label, e.old_value, e.new_value) for e in reversed(entries(client))]
     assert got == [
         ("maintainer_add", "dev:alexandru", "Alexandru Tatar", None, ("maintainer",)),
@@ -188,7 +188,7 @@ def test_without_audit_db_page_says_so_and_changes_still_work(env):
 
 def test_empty_log_and_english_texts(admin):
     assert "Es gibt noch keine Änderungen." in admin.get(LOG).text
-    admin.post(f"{BASE}/grants", data={"csrf": csrf_of(admin), "sub": "x", "roles": ["student"]})
+    admin.post(f"{BASE}/person", data={"csrf": csrf_of(admin), "sub": "x", "roles": ["student"]})
     assert admin.get(f"/sprache/en?next={LOG}").status_code in (302, 303)
     text = admin.get(LOG).text
     assert "Change log" in text and "Extra roles set" in text and "Changed by" in text
@@ -233,8 +233,8 @@ def test_paging_links_on_the_page(env):
     client = login(make_client(env), "admin")
     client.app.state.portal.audit_service._page_size = 1
     token = csrf_of(client)
-    client.post(f"{BASE}/grants", data={"csrf": token, "sub": "a", "roles": ["student"]})
-    client.post(f"{BASE}/grants", data={"csrf": token, "sub": "b", "roles": ["student"]})
+    client.post(f"{BASE}/person", data={"csrf": token, "sub": "a", "roles": ["student"]})
+    client.post(f"{BASE}/person", data={"csrf": token, "sub": "b", "roles": ["student"]})
     page = client.get(LOG).text
     older = f"{LOG}?vor={entries(client)[0].id}"
     assert f'href="{older}"' in page and "Ältere Einträge" in page

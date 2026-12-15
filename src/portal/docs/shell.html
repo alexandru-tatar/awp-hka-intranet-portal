@@ -30,7 +30,7 @@
   --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
   --cond:"IBM Plex Sans Condensed","IBM Plex Sans","Arial Narrow",sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  --hdr:4.75rem; --measure:46rem; --side:17rem; --toc:13.5rem;
+  --bar:2.5rem;--hdr:calc(4.75rem + var(--bar)); --measure:46rem; --side:17rem; --toc:13.5rem;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -90,7 +90,14 @@ small{font-size:.8125rem}
 
 /* ── Header ─────────────────────────────────────────────────── */
 .dx-hdr{position:sticky;top:0;z-index:40;background:var(--bg);border-bottom:1px solid var(--line)}
-.dx-hdr-in{display:flex;align-items:center;gap:1.25rem;height:var(--hdr);padding:0 1rem}
+.dx-hdr-in{display:flex;align-items:center;gap:1.25rem;height:calc(var(--hdr) - var(--bar));padding:0 1rem}
+/* Weg zurück: eigene Zeile über dem Kopf, damit er auf jeder Breite mit Text sichtbar bleibt */
+.dx-portal{display:flex;align-items:center;height:var(--bar);padding:0 1rem;background:var(--bg-subtle);border-bottom:1px solid var(--line)}
+.dx-portal a{display:inline-flex;align-items:center;gap:.5rem;height:100%;color:var(--accent-text);font-family:var(--mono);font-size:.875rem;font-weight:700;text-decoration:none}
+.dx-portal a:hover{text-decoration:underline;text-underline-offset:.25em}
+.dx-portal a:focus-visible{outline-offset:-3px}
+.dx-portal .i{width:1rem;height:1rem;transform:scaleX(-1)}
+@media (min-width:1100px){.dx-portal{padding:0 2rem}}
 .brand{display:flex;flex-direction:column;color:var(--accent);line-height:1.2;text-decoration:none;flex:none}
 .brand:hover{color:var(--accent)}
 .brand__name{font-weight:700;font-size:1.25rem;letter-spacing:-.005em}
@@ -782,6 +789,7 @@ code .ph{font-family:var(--mono)}
 </svg>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <header class="dx-hdr">
+  <div class="dx-portal"><a href="/"><svg class="i" aria-hidden="true"><use href="#i-chevron"/></svg>Zurück zum Portal</a></div>
   <div class="dx-hdr-in">
     <button class="dx-icon dx-burger" id="burger" type="button" aria-label="Navigation öffnen" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
     <a class="brand" href="#start"><span class="brand__name">Hochschule Karlsruhe</span><span class="brand__sub">AWP · Dokumentation</span></a>
@@ -813,7 +821,7 @@ code .ph{font-family:var(--mono)}
       <div id="pageFoot"></div>
       <footer class="dx-foot">
         <p class="f-brand"><strong>Hochschule Karlsruhe</strong>Anwendungsplattform (AWP)</p>
-        <ul><li><a class="cta" href="#support">Support</a></li><li><a class="cta" href="#regeln">Regeln</a></li><li><a class="cta" href="#roadmap">Roadmap</a></li><li><a class="cta" href="#aenderungen">Letzte Änderungen</a></li></ul>
+        <ul><li><a class="cta" href="/">Zum Portal</a></li><li><a class="cta" href="#support">Support</a></li><li><a class="cta" href="#regeln">Regeln</a></li><li><a class="cta" href="#roadmap">Roadmap</a></li><li><a class="cta" href="#aenderungen">Letzte Änderungen</a></li></ul>
         <p class="f-meta" id="docsStand">Dokumentation v0.9 (Entwurf)</p>
       </footer>
     </div>
@@ -851,7 +859,7 @@ var GLOSSAR=[
 ['Fachsystem','Bestehendes System der Hochschule, das Daten eines Fachbereichs verwaltet.','ELO, Raumverwaltung'],
 ['Gateway','Security-Gateway: der „Pförtner“ vor Portal und Apps; prüft die Anmeldung.','—'],
 ['Git','Versionskontrolle: speichert jeden Stand, Fehler lassen sich rückgängig machen.','—'],
-['GitHub','Online-Dienst für Git-Repositories, Reviews und automatische Prüfungen.','—'],
+['GitLab','Dienst der Hochschule für Git-Projekte. Hier liegt das Projekt Ihrer App.','apps/app-ihr-kurzname'],
 ['Golden Master','Die Vorlage (Template) für jede neue App: Grundgerüst, KI-Regeln, Prüfungen, Dev Container.','awp-hka-gold-python, awp-hka-gold-js'],
 ['Health-Check','Automatische Frage „Lebt die App noch?“ – das Portal fragt regelmäßig.','/healthz'],
 ['Host','Ihr eigener Rechner – im Unterschied zum Container darauf.','Ihr Laptop'],
@@ -864,17 +872,17 @@ var GLOSSAR=[
 ['make','Kurzbefehl, der mehrere technische Schritte auf einmal ausführt.','make check'],
 ['Manifest','„Steckbrief“ der App (manifest.json): Name, Kurzname, Menü, Rollen.','—'],
 ['Merge','Zusammenführen eines Branches in einen anderen.','develop → main'],
+['Merge Request','Antrag, Änderungen nach main zu übernehmen; eine zweite Person prüft vorher. Auf GitHub heißt das Pull Request.','develop → main'],
 ['Mock','Nachbildung eines echten Systems mit Testdaten.','Test-Anmeldung'],
 ['Mount','Ein Ordner des Rechners wird im Container sichtbar gemacht (eingebunden).','Projektordner'],
 ['Nextcloud','Software für Cloud-Speicher, Grundlage von bwSync&Share.','—'],
 ['OIDC / SAML / Shibboleth','Standards bzw. Software für zentrale Anmeldung: einmal anmelden, überall drin.','Hochschul-Login'],
-['Pipeline','Automatische Prüfungen auf GitHub bei jedem Pull Request.','GitHub Actions'],
+['Pipeline','Automatische Prüfungen bei jedem Merge Request. Im GitLab der Hochschule noch nicht eingerichtet.','make check'],
 ['Port','„Türnummer“, über die ein Programm auf einem Rechner erreichbar ist.','8080'],
 ['Portal','Startseite der Hochschul-Apps mit Kacheln passend zu Ihrer Rolle.','—'],
 ['Portal-Bibliothek (SDK)','Fertige Programmbausteine der Plattform (platform_sdk/).','Anmeldung, Design'],
 ['Prompt','Ihre Beschreibung bzw. Anweisung an die KI.','—'],
 ['Pseudonymisiert','Echte Daten, bei denen Namen durch Platzhalter ersetzt sind; niemand ist erkennbar.','„Person 0815“'],
-['Pull Request','Antrag, Änderungen nach main zu übernehmen; eine zweite Person prüft vorher.','—'],
 ['Redis','Schneller Zwischenspeicher; das Gateway merkt sich dort Sitzungen.','—'],
 ['Repository (Repo)','Projektordner unter Git-Verwaltung mit allen früheren Ständen.','ihr-kurzname'],
 ['Review','Prüfung des Codes durch eine zweite Person.','—'],

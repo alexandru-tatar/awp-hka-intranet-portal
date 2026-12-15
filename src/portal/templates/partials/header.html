@@ -1,3 +1,4 @@
+{% from "macros/avatar.html" import account_tag, avatar %}
 {% from "macros/dialog.html" import dialog %}
 <header class="site-header">
   <a class="brand" href="/">
@@ -13,10 +14,19 @@
     <a href="/sprache/{{ other }}?next={{ back|urlencode }}" lang="{{ other }}" hreflang="{{ other }}" aria-label="{{ t('lang.name.' ~ other) }}" title="{{ t('lang.name.' ~ other) }}">{{ other|upper }}</a>
     {%- endif %}
     {%- if user %}
-    <span class="muted"><span class="visually-hidden">{{ t('header.signed_in_as') }} </span>{{ user.name }}</span>
-    {% if cfg.app_creation and (cfg.app_creation.creator_roles | select('in', user.roles) | list) %}<a href="/_portal/neue-app">{{ t('header.new_app') }}</a>{% endif %}
-    <button type="button" class="btn btn--link" data-dialog-open="logout-dialog">{{ t('header.logout') }}</button>
-    <noscript><a href="/logout">{{ t('header.logout') }}</a></noscript>
+    {#- Aufklappen ohne JavaScript. Solange das Menü offen ist, liegt die Fläche von summary über der Seite (CSS): Ein Klick
+        daneben schließt es. #}
+    <details class="user-menu">
+      <summary class="user-menu__button"><span class="visually-hidden">{{ t('header.signed_in_as') }} </span>{{ avatar(user.name, user.sub, 'small') }}<span class="user-menu__name">{{ user.name }}</span></summary>
+      <div class="user-menu__panel">
+        <p class="user-menu__who"><strong>{{ user.name }}</strong>{{ account_tag(user.sub) }}</p>
+        <ul class="user-menu__list">
+          <li><a href="/_portal/profil"{% if request.url.path == '/_portal/profil' %} aria-current="page"{% endif %}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>{{ t('header.profile') }}</a></li>
+          <li><button type="button" data-dialog-open="logout-dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg>{{ t('header.logout') }}</button>
+            <noscript><a href="/logout">{{ t('header.logout') }}</a></noscript></li>
+        </ul>
+      </div>
+    </details>
     {%- endif %}
   </div>
   {%- endif %}

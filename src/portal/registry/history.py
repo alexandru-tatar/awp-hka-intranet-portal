@@ -53,10 +53,12 @@ class Bucket:
     :ivar start: Beginn (Unix-Zeit)
     :ivar checks: Anzahl Prüfungen
     :ivar failures: Davon fehlgeschlagen
+    :ivar avg_ms: Mittlere Antwortzeit der erfolgreichen Prüfungen, ``None`` ohne Messung
     """
     start: int
     checks: int = 0
     failures: int = 0
+    avg_ms: int | None = None
 
     @property
     def level(self) -> str:
@@ -215,11 +217,11 @@ class ProbeHistory:
         result: dict[str, AppHistory] = {}
         if not slugs:
             return result
-        hours: dict[str, dict[int, tuple[int, int]]] = {s: {} for s in slugs}
-        for slug, hour, checks, failures in self._read(
-                f"SELECT slug, at / {HOUR} * {HOUR}, count(*), sum(1 - ok) FROM probe "
+        hours: dict[str, dict[int, tuple[int, int, int | None]]] = {s: {} for s in slugs}
+        for slug, hour, checks, failures, avg_ms in self._read(
+                f"SELECT slug, at / {HOUR} * {HOUR}, count(*), sum(1 - ok), avg(CASE WHEN ok = 1 THEN ms END) FROM probe "
                 f"WHERE at >= ? AND slug IN ({marks}) GROUP BY slug, at / {HOUR}", [first_hour, *slugs]):
-            hours[slug][hour] = (checks, failures)
+            hours[slug][hour] = (checks, failures, None if avg_ms is None else round(avg_ms))
         totals = {slug: (c24, ok24, c7, ok7) for slug, c24, ok24, c7, ok7 in self._read(
             f"SELECT slug, sum(at >= ?), sum(CASE WHEN at >= ? THEN ok ELSE 0 END), count(*), sum(ok) "
             f"FROM probe WHERE at >= ? AND slug IN ({marks}) GROUP BY slug", [since_24h, since_24h, since_7d, *slugs])}

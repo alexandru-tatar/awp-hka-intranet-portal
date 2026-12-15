@@ -1,0 +1,59 @@
+{#- Rollen mit Klartext-Namen (role.<rolle>.name und .desc in den Texten); ohne Text erscheint der technische Name. -#}
+{% set ROLE_GROUPS = [('hochschule', ['student', 'employee', 'professor', 'lecturer']),
+                      ('plattform', ['pilot-tester', 'app-creator', 'maintainer', 'platform-admin'])] %}
+
+{% macro role_name(role) -%}
+{{ t('role.' ~ role ~ '.name') if ('role.' ~ role ~ '.name') in t else role }}
+{%- endmacro %}
+
+{#- Kurze Liste der Rollen als Marken. -#}
+{% macro role_chips(selected) -%}
+<span class="chips">
+  {%- for r in selected %}<span class="chip">{{ role_name(r) }}</span>{% endfor -%}
+</span>
+{%- endmacro %}
+
+{#- Eine Karte mit Schalter: eine Checkbox, deren ganze Karte anklickbar ist. -#}
+{% macro switch_card(field, value, name, desc, checked, disabled, big=False) -%}
+<label class="role-card{% if big %} role-card--big{% endif %}">
+  <input class="role-card__input" type="checkbox" name="{{ field }}" value="{{ value }}"{% if checked %} checked{% endif %}{% if disabled %} disabled{% endif %}>
+  <span class="role-card__name">{{ name }}</span>
+  {%- if desc %}
+  <span class="role-card__desc">{{ desc }}</span>
+  {%- endif %}
+  <span class="role-card__switch" aria-hidden="true"></span>
+</label>
+{%- endmacro %}
+
+{#- Rollen wählen: eine Schalter-Karte je Rolle, nach Gruppen. Checkboxen, also ohne JavaScript und per Tastatur bedienbar. -#}
+{% macro role_picker(roles, selected, disabled=False) -%}
+{%- set known = ROLE_GROUPS[0][1] + ROLE_GROUPS[1][1] %}
+{%- for key, members in ROLE_GROUPS + [('weitere', roles | reject('in', known) | list)] %}
+{%- set shown = members | select('in', roles) | list %}
+{%- if shown %}
+<fieldset class="role-group">
+  <legend class="role-group__title">{{ t('admin.roles.group.' ~ key) }}</legend>
+  <div class="role-cards">
+    {%- for r in shown %}
+    {{ switch_card('roles', r, role_name(r), t('role.' ~ r ~ '.desc') if ('role.' ~ r ~ '.desc') in t else '', r in selected, disabled) }}
+    {%- endfor %}
+  </div>
+</fieldset>
+{%- endif %}
+{%- endfor %}
+{%- endmacro %}
+
+{#- Leiste unter der Auswahl; die Zahl zählt das CSS mit (counter). -#}
+{% macro role_bar(label, context, count=True) -%}
+<div class="role-bar">
+  {% if count %}<p class="role-bar__count">{{ t('admin.roles.selected') }}</p>{% endif %}
+  <button type="reset" class="btn btn--quiet">{{ t('admin.roles.reset') }}</button>
+  <button type="submit" class="btn btn--primary">{{ label }}<span class="visually-hidden"> {{ context }}</span></button>
+</div>
+{%- endmacro %}
+
+{#- Woher das Konto kommt; bei mehreren Konten mit demselben Namen auch, welches zuletzt benutzt wurde. -#}
+{% macro account_tags(person) -%}
+{%- if person.account %}<span class="account-tags"><span class="account-tag account-tag--{{ person.account }}">{{ t('person.account.' ~ person.account) }}</span>
+{%- if person.newest_of_name %} <span class="account-tag">{{ t('person.account.newest') }}</span>{% endif %}</span>{% endif %}
+{%- endmacro %}

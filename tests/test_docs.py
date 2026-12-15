@@ -51,6 +51,15 @@ def test_docs_page_with_nonce_csp(client, user, can_edit):
     assert f'"canEdit": {can_edit}' in r.text
 
 
+def test_docs_lead_back_to_the_portal(client):
+    login(client, "max")
+    html = client.get("/_portal/docs").text
+    header = html.split('<header class="dx-hdr">', 1)[1].split("</header>", 1)[0]
+    footer = html.split('<footer class="dx-foot">', 1)[1].split("</footer>", 1)[0]
+    assert 'href="/"' in header and "Zurück zum Portal" in header
+    assert '<a class="cta" href="/">Zum Portal</a>' in footer
+
+
 def test_seed_has_all_pages_and_changes_page(editor):
     client, _ = editor
     html = client.get("/_portal/docs").text
@@ -222,15 +231,11 @@ def test_admin_adds_and_removes_maintainer_effective_immediately(client):
     client.post("/logout", data={"csrf": csrf(client)})
 
     login(client, "admin")
-    page = client.get("/_portal/admin").text
-    section = page.split('id="maintainers-heading"', 1)[1]
-    assert "Eva Entwicklerin" in section and "Rolle aus der Anmeldung" in section
-    assert '<option value="dev:alexandru">Alexandru Tatar' in section
+    page = client.get("/_portal/admin/personen").text
+    assert "Eva Entwicklerin" in page and "Alexandru Tatar" in page
     admin_csrf = re.search(r'name="csrf" value="([^"]+)"', page).group(1)
-    assert client.post("/_portal/admin/maintainers", data={"csrf": admin_csrf, "sub": ""}).status_code == 422
-    r = client.post("/_portal/admin/maintainers", data={"csrf": admin_csrf, "sub": "dev:alexandru"})
-    assert r.status_code == 303 and "maintainer_added" in r.headers["location"]
-    assert re.search(r"Freigabe von Admin am \d\d\.\d\d\.\d{4}", client.get("/_portal/admin").text)
+    r = client.post("/_portal/admin/person", data={"csrf": admin_csrf, "sub": "dev:alexandru", "rights": "docs"})
+    assert r.status_code == 303 and "person_saved" in r.headers["location"]
     client.post("/logout", data={"csrf": admin_csrf})
 
     login(client, "alexandru")  # ohne Rolle maintainer, aber freigegeben
@@ -243,9 +248,8 @@ def test_admin_adds_and_removes_maintainer_effective_immediately(client):
 
     login(client, "admin")
     admin_csrf = csrf(client)
-    r = client.post("/_portal/admin/maintainers/delete", data={"csrf": admin_csrf, "sub": "dev:alexandru"})
+    r = client.post("/_portal/admin/person", data={"csrf": admin_csrf, "sub": "dev:alexandru"})
     assert r.status_code == 303
-    assert client.post("/_portal/admin/maintainers/delete", data={"csrf": admin_csrf, "sub": "dev:alexandru"}).status_code == 404
     client.post("/logout", data={"csrf": admin_csrf})
     login(client, "alexandru")
     assert '"canEdit": false' in client.get("/_portal/docs").text
@@ -253,7 +257,7 @@ def test_admin_adds_and_removes_maintainer_effective_immediately(client):
 
 def test_maintainer_routes_need_admin(client):
     login(client, "entwickler")
-    assert client.post("/_portal/admin/maintainers", data={"csrf": csrf(client), "sub": "x"}).status_code == 403
+    assert client.post("/_portal/admin/person", data={"csrf": csrf(client), "sub": "x", "rights": "docs"}).status_code == 403
 
 
 @pytest.mark.parametrize(("value", "expected"), [

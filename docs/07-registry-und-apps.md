@@ -297,19 +297,29 @@ apps:
 
 ## Verwaltungsseite (`/_portal/admin`)
 
-Für Personen mit der Rolle `platform-admin` (Link „Verwaltung“ im Kopf). Die Seite zeigt alle Apps mit Besitzer, Version, Status und
-Rollen, listet stillgelegte Apps und die Grants je Person. Mit `registry.admin_write: true` kann sie außerdem ändern:
+Für Personen mit der Rolle `platform-admin` (Link „Verwaltung“ im Kopf). Die Übersicht zeigt alle Apps als Karten mit Besitzer,
+Version, Status und Rollen, auch stillgelegte; Filter (`?filter=`) und Suche (`?q=`) laufen auf dem Server. Ein Klick öffnet die Seite der
+App (`/_portal/admin/apps/<slug>`). Die Seite „Personen“ (`/_portal/admin/personen`) zeigt
+alle, die das Portal schon genutzt haben (`people.json`) oder eine Freigabe haben, mit Profilbild, RZ-Kürzel, Filter, Suche und 10 Personen je Seite (`PAGE_SIZE`). Andere Subjects nimmt sie nicht an
+(außer ohne `docs.dir`, dann merkt sich das Portal keine Besuche). „HKA-Konto“ steht bei Subjects mit `f:` (Keycloak, LDAP ohne
+Import), sonst „Lokales Konto“; haben mehrere Konten denselben Namen, ist das zuletzt benutzte markiert. Mit `registry.admin_write: true` kann sie außerdem ändern:
 
 | Aktion | Aufruf | Wirkung |
 |---|---|---|
-| App entfernen | Button „Entfernen …“, Rückfrage im Dialog | wie `portal-deploy remove`, aber ohne `--owner` (`Registrar.remove_as_admin`): Manifest weg, Name bleibt an den Besitzer gebunden, Menü sofort aktualisiert |
-| Rollen einer App | Haken je Rolle, „Speichern“ | `roles` im Manifest wird ersetzt und erneut geprüft (`Registrar.set_roles`), mindestens eine Rolle aus `role_vocabulary`, Menü sofort aktualisiert |
-| Grants je Person | Tabelle und Formular „Zusätzliche Rollen hinzufügen“ | schreibt `grants_file`; ohne Rolle entfällt der Eintrag. Gilt ab der nächsten Anmeldung der Person, weil die Rollen beim Login in die Session kommen |
-| Maintainer der Dokumentation | Abschnitt „Dokumentation – Maintainer“: Person auswählen oder Subject eingeben, „Entfernen …“ mit Rückfrage | schreibt `editors.json` im Docs-Speicher (`docs.dir`); gilt **sofort**, ohne neue Anmeldung und unabhängig von `admin_write`. Die Tabelle zeigt auch bekannte Personen mit der Rolle `maintainer` aus der Anmeldung ([06](06-oberflaeche.md#dokumentation-_portaldocs)) |
+| App entfernen | Seite der App, Button „Entfernen …“, Rückfrage im Dialog | wie `portal-deploy remove`, aber ohne `--owner` (`Registrar.remove_as_admin`): Manifest weg, Name bleibt an den Besitzer gebunden, Menü sofort aktualisiert |
+| Rollen einer App | Seite der App, ein Schalter je Rolle, „Speichern“ | `roles` im Manifest wird ersetzt und erneut geprüft (`Registrar.set_roles`), mindestens eine Rolle aus `role_vocabulary`, Menü sofort aktualisiert |
+| Recht „Apps anlegen“ | Personen → Person, Schalter, „Speichern“ | schreibt die Rolle `app-creator` nach `grants_file`. Das Portal liest die Freigabe bei jeder Anfrage selbst (`AppCreationService.may_create`): gilt **sofort**, ohne neue Anmeldung und unabhängig vom Anmeldesystem |
+| Weitere Rollen je Person | Personen → Person, „Weitere Rollen“ aufklappen; nur mit `registry.extra_roles: true` (Standard `false`) | schreibt `grants_file`; ohne Rolle entfällt der Eintrag. Gilt erst ab der nächsten Anmeldung und nur, wenn das Anmeldesystem die Datei liest (siehe unten). Im Portal schalten diese Rollen nichts frei, auch `platform-admin` nicht |
+| Recht „Dokumentation bearbeiten“ | Personen → Person, Schalter, „Speichern“ | schreibt `editors.json` im Docs-Speicher (`docs.dir`); gilt **sofort**, ohne neue Anmeldung und unabhängig von `admin_write` ([06](06-oberflaeche.md#dokumentation-_portaldocs)) |
+| Person entfernen | Personen → Person, „Entfernen …“, Rückfrage im Dialog | löscht ihre Einträge in `people.json`, `grants_file` und `editors.json` sowie ihr Profilbild. Das Konto im Anmeldesystem bleibt; beim nächsten Besuch erscheint sie wieder, ohne diese Rechte |
+
+`registry.extra_roles` erst einschalten, wenn das Security-Gateway die Datei liest (`GW_GRANTS_FILE`); ohne das hätten die Schalter keine Wirkung.
 
 Alle Änderungen sind POST mit CSRF-Token der Session, laufen über `AdminService` (nicht in den Handlern) und stehen im Log
 (`admin_action action=… admin=<sub>`). Registriert die Pipeline ein Manifest später erneut, gelten wieder die Rollen aus dem Repository
-der App; eine Änderung auf der Seite ist also nur vorläufig. Ohne `admin_write`, ohne `owners_file` oder ohne `grants_file` zeigt die Seite
+der App; eine Änderung auf der Seite ist also nur vorläufig. Die Namen und Beschreibungen der
+Rollen stehen in den Texten (`role.<rolle>.name`, `role.<rolle>.desc`); fehlt der Text, zeigt die Seite den technischen Namen.
+Ohne `admin_write`, ohne `owners_file` oder ohne `grants_file` zeigt die Seite
 nur an (Hinweis „nur lesend“); die Grants fehlen dann ganz.
 
 **Auf der VM** ist `admin_write: true` gesetzt (`dev/gateway.vm.yml`). Dafür bindet `extras/compose/backend/compose.yml` (über `vm/compose.yml` im Security-Gateway, Werte aus `vm/.env`) `/srv/portal/manifests` und
@@ -320,9 +330,10 @@ das ist der Preis der Seite. Wer das nicht will, setzt `admin_write` auf `false`
 
 **Lokal:** `gateway.dev.yml` hat `admin_write: true` und legt `owners.json` und `retired.json` neben die Konfiguration (in `.gitignore`).
 Entfernen löscht die Datei in `dev/manifests/`; `git restore dev/manifests` und das Löschen von `dev/owners.json` und `dev/retired.json` stellen den Stand wieder her.
-Die Grants wirken nur, wo das Anmeldesystem sie liest: in dev kommen die Rollen aus `users.yml`, und das Security-Gateway liest
-`grants.yml` nur mit gesetztem `GW_GRANTS_FILE` (auf der VM derzeit nicht gesetzt). Die Maintainer der Dokumentation wirken dagegen
-überall, weil das Portal sie selbst prüft.
+Das Recht „Apps anlegen“ und die Maintainer der Dokumentation prüft das Portal selbst, sie wirken überall. Die weiteren Rollen wirken
+nur, wo das Anmeldesystem sie liest: in dev kommen die Rollen aus `users.yml`, und das Security-Gateway liest `grants.yml` nur mit
+gesetztem `GW_GRANTS_FILE` (auf der VM derzeit nicht gesetzt). Lokal schreibt die Seite nach `dev/grants.yml`;
+`git restore dev/grants.yml` stellt zurück.
 
 ### Änderungsprotokoll (`/_portal/admin/protokoll`, HKA-141)
 

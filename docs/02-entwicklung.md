@@ -136,11 +136,12 @@ Das Portal legt neue Apps selbst im lokalen GitLab an (HKA-177, vorher GitHub in
 
 | Eingang | Adresse | Für wen |
 |---|---|---|
-| Portal-Seite „Neue App anlegen“ | `/_portal/neue-app`, Link „Neue App“ im Kopf | Fachkräfte mit der Rolle `app-creator` (und `platform-admin`) |
+| Portal-Seite „Neue App anlegen“ | `/_portal/neue-app`, Knopf „Neue App“ auf der Startseite | Fachkräfte mit der Rolle `app-creator` (und `platform-admin`) |
 | JSON-Schnittstelle | `POST /_portal/api/apps` mit `{"slug", "language", "gitlab_login"}` und dem Header `X-CSRF-Token` | Werkzeuge, die mit der Portal-Anmeldung arbeiten. Der Befehl in der Entwicklungsumgebung folgt (braucht eine Anmeldung ohne Browser im Security-Gateway) |
 
 Wer darf: nur Personen mit einer Rolle aus `app_creation.creator_roles` (Standard `app-creator`, `platform-admin`). Alle anderen
-bekommen 403. Die Rolle `app-creator` vergibt ein Admin auf der Verwaltungsseite als zusätzliche Rolle (Grants).
+bekommen 403. Das Recht vergibt ein Admin unter „Personen“ (`/_portal/admin/personen`, Schalter „Apps anlegen“); es gilt
+sofort, ohne neue Anmeldung.
 
 **Ablauf.** Alles, was nur liest, kommt zuerst; vor dem ersten Schreiben ist noch nichts entstanden:
 
@@ -207,3 +208,27 @@ Testanleitung AK1 (VS Code, „Dev Containers“ und Docker installiert, Docker 
 
 Die Tests (`tests/test_app_creation.py`) laufen mit `make test` gegen ein erfundenes GitLab (`tests/fakes/fake_gitlab.py`, `httpx.MockTransport`),
 ohne echten Aufruf. `tools/neue-app.sh` ist veraltet (`tools/README.md`), seine Tests laufen weiter (`tests/test_neue_app.py`).
+
+### Offene Reviews
+
+Das Portal zeigt offene Merge Requests nach `main` aus der Gruppe `app_creation.namespace` (`service/review_service.py`).
+Sehen dürfen sie Rollen aus `app_creation.reviewer_roles` (Standard `platform-admin`), und zwar an drei Stellen:
+
+| Ort | Inhalt |
+|---|---|
+| Startseite | Hinweis über den Apps, nur wenn etwas wartet |
+| Menü, Gruppe „Plattform“ | „Reviews“ mit Anzahl, über `/nav` auch in den Apps |
+| `/_portal/reviews` | alle Merge Requests, die ältesten zuerst, Entwürfe getrennt, Link ins GitLab |
+
+- Das Portal fragt GitLab beim Start und täglich um 8 Uhr deutscher Zeit ab (`REFRESH_HOUR`, `GET /groups/<namespace>/merge_requests`,
+  Token des Dienstkontos). Antwortet GitLab nicht, versucht es das Portal alle 15 Minuten wieder.
+- Startseite und Menü lesen nur den letzten Stand und warten nie auf GitLab. Ein neuer Merge Request erscheint dort also am
+  nächsten Morgen. Die Seite `/_portal/reviews` fragt beim Öffnen neu ab (Timeout 5 Sekunden) und aktualisiert damit auch den Zähler.
+  Der Knopf „Jetzt prüfen“ dort lädt die Seite neu und nennt das Ergebnis; ein Stand bis 5 Sekunden gilt noch als aktuell.
+- Entwürfe zählen nicht mit. Nach drei Tagen gilt ein Review als „Wartet lange“ (`OVERDUE_AFTER`).
+- Fällt GitLab aus, bleibt der letzte Stand sichtbar, die Seite nennt seinen Zeitpunkt.
+- Geprüft und zusammengeführt wird im GitLab. `main` zusammenführen dürfen dort nur Maintainer: Wer die Rolle im Portal bekommt,
+  braucht zusätzlich diese Rolle in der Gruppe.
+- Einen Merge Request legt das Portal nicht an. Das macht die Fachkraft im GitLab.
+
+Tests: `tests/test_reviews.py`.

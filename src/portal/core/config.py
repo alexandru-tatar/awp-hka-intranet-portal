@@ -82,6 +82,8 @@ class RegistryConfig:
     :ivar db: SQLite-Datei der Registry (HKA-74). Gesetzt: Apps, Besitzer und Stilllegungen kommen aus der Datenbank,
         ``owners_file`` dient nur noch als Quelle für ``migrate``. Nicht gesetzt: Manifest-Ordner wie bisher (Entwicklung)
     :ivar audit_db: SQLite-Datei mit dem Änderungsprotokoll der Verwaltungsseite (HKA-141), ``None`` ohne Protokoll
+    :ivar extra_roles: ``True``, wenn das Anmeldesystem ``grants_file`` liest. Erst dann wirken weitere Rollen je Person,
+        und die Verwaltungsseite bietet sie an
     """
     refresh_seconds: float = 5.0
     probe: bool = False
@@ -92,6 +94,7 @@ class RegistryConfig:
     history_days: int = 30
     db: Path | None = None
     audit_db: Path | None = None
+    extra_roles: bool = False
 
 
 @dataclass(frozen=True)
@@ -159,6 +162,7 @@ class AppCreationConfig:
     :ivar visibility: Sichtbarkeit neuer Projekte: ``private`` oder ``internal``
     :ivar topic: Topic, das jedes App-Projekt bekommt
     :ivar creator_roles: Rollen, die Apps anlegen dürfen
+    :ivar reviewer_roles: Rollen, die offene Reviews der App-Projekte sehen (Startseite, Menü, ``/_portal/reviews``)
     :ivar audit_file: JSON-Lines-Datei, in die jede Anlage geschrieben wird; ohne Wert nur ins Log
     :ivar wait_seconds: Sekunden zwischen den Abfragen, ob der Fork fertig ist
     :ivar wait_tries: Höchstzahl dieser Abfragen
@@ -171,6 +175,7 @@ class AppCreationConfig:
     visibility: str = "private"
     topic: str = "hka-app"
     creator_roles: tuple[str, ...] = ("app-creator", "platform-admin")
+    reviewer_roles: tuple[str, ...] = ("platform-admin",)
     audit_file: Path | None = None
     wait_seconds: float = 2.0
     wait_tries: int = 30
@@ -281,10 +286,11 @@ _KEYS = {
 }
 _DOCS_KEYS = {"dir", "read_roles", "edit_roles", "max_upload_mb"}
 _REGISTRY_KEYS = {"refresh_seconds", "probe", "owners_file", "status_file", "admin_write", "history_db", "history_days",
-                  "audit_db", "db"}
+                  "audit_db", "db", "extra_roles"}
 _BACKUP_KEYS = {"dir", "stale_hours"}
 _APP_CREATION_KEYS = {
     "gitlab_url", "token_file", "namespace", "templates", "ca_file", "visibility", "topic", "creator_roles",
+    "reviewer_roles",
     "audit_file", "wait_seconds", "wait_tries",
 }
 _GITLAB_NAME_RE: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -478,7 +484,7 @@ def _load_app_creation(path: Path, base: Path, raw: dict | None, role_vocabulary
     :param path: Pfad der Konfigurationsdatei, für Fehlermeldungen
     :param base: Ordner der Konfigurationsdatei, Basis für relative Pfade
     :param raw: Rohwerte des Abschnitts, ``None`` ohne Abschnitt
-    :param role_vocabulary: Erlaubte Rollen, ``creator_roles`` muss darin liegen
+    :param role_vocabulary: Erlaubte Rollen, ``creator_roles`` und ``reviewer_roles`` müssen darin liegen
     :return: Die Einstellungen oder ``None``
     :rtype: AppCreationConfig | None
     :raises ConfigError: Bei unbekannten oder fehlenden Schlüsseln, ungültigen Werten oder fehlender Token-Datei
@@ -510,6 +516,9 @@ def _load_app_creation(path: Path, base: Path, raw: dict | None, role_vocabulary
     unknown_roles = [role for role in roles if role not in role_vocabulary]
     if unknown_roles:
         raise ConfigError(f"{path}: app_creation creator_roles not in role_vocabulary: {', '.join(unknown_roles)}")
+    reviewer_roles = raw.get("reviewer_roles", ["platform-admin"])
+    if not isinstance(reviewer_roles, list) or any(role not in role_vocabulary for role in reviewer_roles):
+        raise ConfigError(f"{path}: app_creation reviewer_roles must be a list of roles from role_vocabulary")
     token_file = (base / raw["token_file"]).resolve()
     if not token_file.is_file():
         raise ConfigError(f"{path}: app_creation token_file does not exist: {token_file}")
@@ -525,6 +534,7 @@ def _load_app_creation(path: Path, base: Path, raw: dict | None, role_vocabulary
         visibility=visibility,
         topic=str(raw.get("topic", "hka-app")),
         creator_roles=roles,
+        reviewer_roles=tuple(reviewer_roles),
         audit_file=(base / raw["audit_file"]).resolve() if raw.get("audit_file") else None,
         wait_seconds=float(raw.get("wait_seconds", 2)),
         wait_tries=int(raw.get("wait_tries", 30)),
@@ -553,8 +563,9 @@ def _load_registry(path: Path, base: Path, raw: dict | None) -> RegistryConfig:
         raise ConfigError(f"{path}: unknown registry key(s) {', '.join(sorted(unknown))}")
     if not isinstance(raw.get("probe", False), bool):
         raise ConfigError(f"{path}: registry probe must be true or false")
-    if not isinstance(raw.get("admin_write", False), bool):
-        raise ConfigError(f"{path}: registry admin_write must be true or false")
+    for key in ("admin_write", "extra_roles"):
+        if not isinstance(raw.get(key, False), bool):
+            raise ConfigError(f"{path}: registry {key} must be true or false")
     if raw.get("admin_write") and not (raw.get("owners_file") or raw.get("db")):
         raise ConfigError(f"{path}: registry admin_write needs owners_file or db")
     refresh = float(raw.get("refresh_seconds", 5))
@@ -569,6 +580,7 @@ def _load_registry(path: Path, base: Path, raw: dict | None) -> RegistryConfig:
         owners_file=(base / raw["owners_file"]).resolve() if raw.get("owners_file") else None,
         status_file=(base / raw["status_file"]).resolve() if raw.get("status_file") else None,
         admin_write=bool(raw.get("admin_write", False)),
+        extra_roles=bool(raw.get("extra_roles", False)),
         history_db=(base / raw["history_db"]).resolve() if raw.get("history_db") else None,
         history_days=history_days,
         db=(base / raw["db"]).resolve() if raw.get("db") else None,

@@ -10,6 +10,7 @@ Aufbau des Ordners (``docs.dir`` in der Konfiguration)::
     editors.json                 Personen, die die Verwaltungsseite als Maintainer freigegeben hat
     people.json                  Personen, die das Portal schon genutzt haben (Auswahl auf der Verwaltungsseite)
     assets/<hash>.<endung>       hochgeladene Bilder und PDFs
+    avatars/<hash>.webp          Profilbilder (schreibt ``portal.auth.avatars``, nicht dieser Speicher)
 
 Ist der Ordner leer, übernimmt der Speicher beim Start den Ausgangsstand aus ``seed.html`` als Version 1. Ändert sich
 ``seed.html`` später (neue Fassung im Repository), übernimmt der Start die neue Fassung als neue Version, aber nur für
@@ -405,6 +406,18 @@ class DocStore:
             atomic_write(self._dir / "people.json", json.dumps(raw, ensure_ascii=False, indent=1))
             self._seen[sub] = (time.monotonic(), name, roles)
 
+    def forget_person(self, sub: str) -> None:
+        """Person aus der Liste der Besuche nehmen; beim nächsten Besuch erscheint sie wieder.
+
+        :param sub: Subject des IdP
+        """
+        if self._dir is None:
+            return
+        with self._lock:
+            raw = self._read_json("people.json", {})
+            if raw.pop(sub, None) is not None:
+                atomic_write(self._dir / "people.json", json.dumps(raw, ensure_ascii=False, indent=1))
+            self._seen.pop(sub, None)
 
     def create(self, *, title: str, group: str, html: str, attrs: dict[str, str], actor: str, note: str,
                after: str | None = None) -> DocPage:

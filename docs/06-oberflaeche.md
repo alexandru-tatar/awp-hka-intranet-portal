@@ -10,8 +10,8 @@ Die Oberfläche ist serverseitig gerendertes HTML (Jinja2) ohne JavaScript-Frame
 |---|---|
 | `base.html` | Rahmen: „Zum Inhalt springen", Entwicklungsbanner (nur `env: dev`), Kopf, Menü (nur angemeldet), Hauptbereich, Fußzeile |
 | `partials/` | `header.html`, `footer.html`, `nav.html` (Menübaum; auch Body von `GET /nav`) |
-| `pages/` | `home`, `status`, `status_app`, `admin`, `audit` (Änderungsprotokoll, HKA-141), `connections`, `logout`, `error`, `dev_login`, `dev_app` |
-| `macros/` | Wiederverwendbare Muster: `fields.html`, `dialog.html`, `table.html` |
+| `pages/` | `home`, `status`, `status_app`, `admin`, `admin_app` (eine App verwalten), `people` und `person` (Personen und ihre Rechte), `audit` (Änderungsprotokoll, HKA-141), `reviews` (offene Merge Requests), `profile` (Mein Profil), `connections`, `logout`, `error`, `dev_login`, `dev_app` |
+| `macros/` | Wiederverwendbare Muster: `fields.html`, `dialog.html`, `table.html`, `roles.html` (Rollen-Marken und Rollen-Schalter), `avatar.html` (Profilbild und RZ-Kürzel) |
 
 Seiten erben von `base.html` und füllen `{% block content %}`. Gerendert wird immer über `Views.page(...)` (`web/views.py`); das
 Template bekommt `user` (die Session oder `None`), `request_id`, `nav_html` und die übergebenen Werte. Global verfügbar sind `t`
@@ -103,6 +103,16 @@ kit/dist/   GENERIERT (make kit): kit-<hash>.css, kit-<hash>.js, icons-<hash>.sv
 Skip-Link als erstes Element, `<main tabindex="-1">`, eine Navigations-Landmark (der Menübaum wird zweimal gerendert, CSS blendet
 eine Kopie aus), sichtbarer Fokus, Fehlerhinweise per `role="alert"`, Dialoge mit `<dialog>`. Die Details stehen im Skill `hka-design`.
 
+## Profil
+
+Der Name oben rechts klappt das Profilmenü auf („Mein Profil“, „Abmelden“), ohne JavaScript (`<details>`).
+
+- **RZ-Kürzel:** steht im Subject der HKA-Konten (`f:<nummer>:<kürzel>`, `service/person_names.py`). Lokale Konten haben keines.
+- **Profilbild:** `service/profile_service.py` schneidet jedes Bild auf 256 × 256 Pixel zu und speichert es als WebP ohne
+  Zusatzdaten (Aufnahmeort, Kamera) unter `docs.dir/avatars/`. Ohne Bild oder ohne `docs.dir` erscheinen die Anfangsbuchstaben.
+- **Sichtbar** ist ein Bild für die Person selbst und für `platform-admin` (Seite „Personen“). Wird die Person dort entfernt,
+  löscht das Portal auch ihr Bild.
+
 ## Dokumentation (`/_portal/docs`)
 
 Die AWP-Dokumentation ist eine eigenständige Seite mit eigenem Stil (nicht das Kit), die das Portal aus Bausteinen zusammensetzt
@@ -110,7 +120,7 @@ Die AWP-Dokumentation ist eine eigenständige Seite mit eigenem Stil (nicht das 
 
 | Datei in `src/portal/docs/` | Inhalt |
 |---|---|
-| `shell.html` | Hülle: Stil, Kopf, Navigation, Suche, Skript; Platzhalter `<!--DOCS:PAGES-->` und `<!--DOCS:BOOT-->` |
+| `shell.html` | Hülle: Stil, Kopf mit „Zurück zum Portal“, Navigation, Suche, Skript; Platzhalter `<!--DOCS:PAGES-->` und `<!--DOCS:BOOT-->` |
 | `seed.html` | Ausgangsstand der Seiten, je Seite ein `<article class="page" data-page=… data-title=… data-group=…>` |
 | `editor.js`, `editor.css` | Zeile „Zuletzt aktualisiert“, Versionsverlauf, Editor |
 | `store.py` | `DocStore`: Seiten, Versionen, Änderungsprotokoll, hochgeladene Dateien |
@@ -118,10 +128,10 @@ Die AWP-Dokumentation ist eine eigenständige Seite mit eigenem Stil (nicht das 
 
 **Rollen.** Lesen dürfen `docs.read_roles` (`all` = alle Angemeldeten, so in allen Konfigurationen; sonst eine
 Liste von Rollen). Anlegen, bearbeiten, wiederherstellen und löschen dürfen `docs.edit_roles` (Standard `maintainer`) und
-Personen, die `platform-admin` auf der Verwaltungsseite im Abschnitt „Dokumentation – Maintainer“ freigibt. Eine Freigabe gilt
-sofort, ohne neue Anmeldung, und liegt in `editors.json` im Docs-Speicher. Zur Auswahl stehen alle, die das Portal schon
+Personen, die `platform-admin` unter „Personen“ (`/_portal/admin/personen`) freigibt. Eine Freigabe gilt
+sofort, ohne neue Anmeldung, und liegt in `editors.json` im Docs-Speicher. In der Liste stehen alle, die das Portal schon
 genutzt haben (`people.json`: Subject, Name, Rollen, letzter Besuch; aktualisiert beim Aufruf von Startseite und Docs,
-höchstens einmal pro Stunde); sonst wird das Subject eingegeben. Testperson: `entwickler` (Eva Entwicklerin, Rolle
+höchstens einmal pro Stunde); wer fehlt, muss sich erst einmal anmelden. Testperson: `entwickler` (Eva Entwicklerin, Rolle
 `maintainer`). Im Gateway-Modus kommt die Rolle aus dem Claim `eduPersonEntitlement` = `urn:hka:portal:maintainer`
 (`dev/roles.yml`).
 

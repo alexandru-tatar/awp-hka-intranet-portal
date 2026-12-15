@@ -141,5 +141,5 @@ class DocService:
         :return: Personen
         :rtype: list[PersonDTO]
         """
-        people = [PersonDTO(sub=p.sub, name=p.name, last_seen=p.last_seen) for p in self.repo.people()]
+        people = [PersonDTO(sub=p.sub, name=p.name, last_seen=p.last_seen, roles=p.roles) for p in self.repo.people()]
         return sorted(people, key=lambda p: p.name.lower())
