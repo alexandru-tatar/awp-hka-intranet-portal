@@ -108,7 +108,6 @@ maintenance.body: Das Portal ist gerade nicht erreichbar. Bitte versuchen Sie es
 
 status.title: Betriebsstatus
 status.caption: Alle registrierten Anwendungen
-status.col.app: Anwendung
 status.col.version: Version
 status.col.status: Status
 status.col.last_probe: Letzte Prüfung
@@ -150,9 +149,6 @@ monitor.col.availability: Verfügbarkeit (24 Std.)
 monitor.col.response: Antwortzeit
 monitor.col.backup: Sicherung
 monitor.availability_7d: "7 Tage: {value}"
-monitor.response.stats: "Ø {avg} · p95 {p95} ms"
-monitor.deployed: bereitgestellt
-monitor.checked: geprüft
 monitor.backup.all: Alle sichern
 monitor.backup.now: Jetzt sichern
 monitor.backup.requesting: Wird angefordert …
@@ -184,6 +180,26 @@ monitor.uptime.none: Noch keine Prüfungen in den letzten 24 Stunden
 monitor.uptime.label: "Verfügbarkeit in 24 Stunden {percent}, Stunden mit Ausfällen: {hours}"
 monitor.bucket.none: "{span} Uhr: keine Prüfung"
 monitor.bucket.label: "{span} Uhr: {checks} Prüfungen, {failures} fehlgeschlagen"
+monitor.hero.label: Aktuelle Lage
+monitor.hero.ok: Alle Anwendungen in Betrieb
+monitor.hero.warn: Keine Störung, aber Hinweise
+monitor.hero.bad_one: 1 Anwendung gestört
+monitor.hero.bad_many: "{n} Anwendungen gestört"
+monitor.hero.none: Noch keine Anwendungen
+monitor.hero.since: "Beginn {time}"
+monitor.hero.fleet: Alle Anwendungen, letzte 24 Stunden
+monitor.kpi.of: "von {total}"
+monitor.kpi.slowest: "Langsamste Antwort (p95) · {name}"
+monitor.legend.label: Legende
+monitor.legend.response: mittlere Antwortzeit je Stunde
+monitor.legend.ok: ohne Ausfall
+monitor.legend.partial: teilweise ausgefallen
+monitor.legend.down: ausgefallen
+monitor.legend.none: keine Prüfung
+monitor.bucket.response: ", Ø {ms} ms"
+monitor.backup.heading: Datensicherung
+monitor.backup.coverage: "{ok} von {total} Anwendungen aktuell gesichert"
+monitor.backup.last_run: Letzter Lauf
 monitor.ago.seconds: "vor {n} Sek."
 monitor.ago.minutes: "vor {n} Min."
 monitor.ago.hours: "vor {n} Std."

@@ -387,11 +387,11 @@ dialog h2 { font-size: var(--fs-2); }
 }
 .kpi__value {
   font-family: var(--font-heading);
-  font-size: var(--fs-2);
+  font-size: 2.25rem;
   font-weight: 700;
   line-height: 1.1;
-  font-variant-numeric: tabular-nums;
 }
+.kpi__unit { color: var(--ink-muted); font-size: var(--fs-1); }
 .kpi__label { color: var(--ink-muted); font-size: .9375rem; }
 .kpi--ok { border-left-color: var(--success); }
 .kpi--warn { border-left-color: var(--warn-ink); }
@@ -435,32 +435,15 @@ dialog h2 { font-size: var(--fs-2); }
 .seg__item[aria-current="page"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .seg__count { font-family: var(--font-mono); font-size: .8125rem; }
 
-.monitor__table th,
-.monitor__table td { vertical-align: middle; }
-.monitor__table .badge,
-.monitor__table time,
-.monitor__ms,
-.monitor__table td.num .small,
-.monitor__table .btn { white-space: nowrap; }
-.monitor__table .inline-form { margin-top: var(--s-1); }
 .btn--quiet { border-width: 1px; border-color: var(--border-ui); color: var(--ink); }
 .btn--quiet:hover { border-color: var(--accent-strong); }
-.monitor__table td > .small,
-.monitor__table th > .small { display: block; }
-.monitor__table tr.is-problem > th { box-shadow: inset 4px 0 0 var(--danger); }
-.monitor__name { display: block; color: var(--ink); font-weight: 700; text-decoration: none; }
-.monitor__name:hover { color: var(--accent); text-decoration: underline; }
-.monitor__table .mono.small { font-size: .8125rem; }
-.monitor__ms { display: block; font-variant-numeric: tabular-nums; }
-.monitor__error { display: block; max-width: 16rem; color: var(--danger); }
+.monitor__error { display: block; color: var(--danger); overflow-wrap: anywhere; }
 
-.uptime { display: flex; align-items: center; gap: var(--s-3); }
-.uptime__bars { display: inline-flex; gap: 2px; }
-.uptime__bar { width: 5px; height: 1.5rem; background: var(--border-soft); }
+/* Teilweise ausgefallen ist zusätzlich schraffiert, damit der Zustand nicht nur an der Farbe hängt. */
 .uptime__bar--ok { background: var(--success); }
-.uptime__bar--partial { background: var(--warn-ink); }
+.uptime__bar--partial { background: repeating-linear-gradient(135deg, var(--warn) 0 4px, var(--warn-ink) 4px 6px); }
 .uptime__bar--down { background: var(--danger); }
-.uptime__pct { min-width: 4.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.uptime__bar--none { background: var(--border-soft); }
 .uptime__pct--good { color: var(--success); }
 .uptime__pct--warn { color: var(--warn-ink); }
 .uptime__pct--bad { color: var(--danger); }
@@ -485,7 +468,98 @@ dialog h2 { font-size: var(--fs-2); }
 .events__item--down { border-left-color: var(--danger); }
 .events__time { min-width: 12rem; }
 
+/* Lagebanner: dunkles Band mit Gesamtlage, gestörten Apps und der Zeitleiste aller Apps. */
+.hero {
+  --state: var(--ink-muted-inv);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: var(--s-8) var(--s-12);
+  align-items: end;
+  margin: 0 0 var(--s-6);
+  padding: var(--s-8);
+  background: var(--ink);
+  color: var(--bg);
+}
+.hero--ok { --state: var(--success-on-ink); }
+.hero--warn { --state: var(--warn-on-ink); }
+.hero--bad { --state: var(--danger-on-ink); }
+.hero__main { align-self: start; }
+.hero__eyebrow { display: flex; align-items: center; gap: var(--s-3); margin: 0 0 var(--s-2); color: var(--ink-muted-inv); }
+.hero__lamp { width: .875rem; height: .875rem; border-radius: 50%; background: var(--state); }
+.hero__title { margin: 0; color: var(--state); font-size: clamp(2rem, 4vw, 3.25rem); line-height: 1.1; }
+.hero__list { margin: var(--s-6) 0 0; padding: 0; list-style: none; }
+.hero__list span { color: var(--ink-muted-inv); }
+.hero__list a { margin-right: var(--s-2); color: var(--bg); font-weight: 700; }
+.hero a:focus-visible { outline-color: var(--bg); }
+.hero__figure { margin: 0 0 var(--s-3); color: var(--ink-muted-inv); }
+.hero__value { margin-right: var(--s-2); color: var(--bg); font-family: var(--font-heading); font-size: var(--fs-3); font-weight: 700; line-height: 1; }
+.hero__timeline .uptime__bar--ok { background: var(--success-on-ink); }
+.hero__timeline .uptime__bar--partial { background: repeating-linear-gradient(135deg, var(--warn-on-ink) 0 4px, var(--ink) 4px 6px); }
+.hero__timeline .uptime__bar--down { background: var(--danger-on-ink); }
+.hero__timeline .uptime__bar--none { background: var(--ink-muted); }
+.hero .timeline__bar:hover { outline-color: var(--bg); }
+.hero .timeline__axis { color: var(--ink-muted-inv); }
+
+/* Ein Panel je App: Antwortzeit oben, Verfügbarkeit darunter, beide auf derselben Zeitachse (24 gleich breite Stunden). */
+.monitor__heading { margin: 0 0 var(--s-4); font-size: var(--fs-1); }
+.tiles-monitor {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--s-4);
+  margin: 0 0 var(--s-4);
+  padding: 0;
+  list-style: none;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--s-4) var(--s-4) var(--s-3);
+  border: 1px solid var(--border-soft);
+  border-top: 4px solid var(--border-ui);
+}
+.tile--healthy { border-top-color: var(--success); }
+.tile--unhealthy,
+.tile--failed { border-top-color: var(--danger); }
+.tile__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-3); margin-bottom: auto; }
+.tile__head .badge { flex: none; }
+.tile__title { margin: 0; font-size: var(--fs-1); line-height: 1.3; }
+.tile__title a { color: var(--ink); text-decoration: none; }
+.tile__title a:hover { color: var(--accent); text-decoration: underline; }
+.tile__title .mono { display: block; font-size: .8125rem; }
+.tile__stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); margin: var(--s-3) 0; }
+.tile__stats dt, .tile__label { color: var(--ink-muted); font-size: .875rem; font-weight: 400; }
+.tile__stats dd { margin: 0; font-family: var(--font-heading); font-size: var(--fs-2); font-weight: 700; line-height: 1.2; }
+.tile__unit { color: var(--ink-muted); font-size: var(--fs-0); }
+.tile__label { display: block; }
+.tile__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-top: var(--s-3); padding-top: var(--s-3); border-top: 1px solid var(--border-soft); }
+.tile__foot .inline-form { flex: none; margin: 0; }
+.plot { position: relative; }
+.plot__chart { display: block; width: 100%; height: 5rem; }
+.plot__chart path { vector-effect: non-scaling-stroke; }
+.plot__grid { fill: none; stroke: var(--border-soft); stroke-width: 1; }
+.plot__area { fill: var(--focus); fill-opacity: .12; }
+.plot__line { fill: none; stroke: var(--focus); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.plot__max { position: absolute; top: .5rem; left: 0; color: var(--ink-muted); font-size: .75rem; line-height: 1.2; }
+.plot__strip, .plot__hover { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); }
+.plot__strip { height: .875rem; margin-top: var(--s-2); }
+.plot__strip span { margin: 0 1px; }
+.plot__hover { position: absolute; inset: 0; }
+.plot__hover span:hover { background: rgb(0 0 0 / .1); }
+.legend { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-6); margin: 0 0 var(--s-12); padding: 0; list-style: none; color: var(--ink-muted); font-size: .875rem; }
+.legend li { display: inline-flex; align-items: center; gap: var(--s-2); }
+.legend__key { width: .875rem; height: .875rem; }
+.legend__key--line { height: 2px; background: var(--focus); }
+.monitor__columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: var(--s-8) var(--s-12); }
+.monitor__columns h2 { margin-top: 0; font-size: var(--fs-1); }
+.coverage { display: block; width: 100%; height: .75rem; margin: 0 0 var(--s-4); }
+.coverage__track { fill: var(--border-soft); }
+.coverage__fill { fill: var(--success); }
+.coverage__text { margin: 0 0 var(--s-2); font-weight: 600; }
+
 @media (prefers-reduced-motion: no-preference) {
+  .hero--bad .hero__lamp { animation: hero-pulse 1.6s ease-in-out infinite; }
+  @keyframes hero-pulse { 50% { opacity: .35; } }
   .monitor [data-monitor-body] { transition: opacity 150ms; }
 }
 
@@ -542,7 +616,7 @@ dialog h2 { font-size: var(--fs-2); }
 
 .timeline { display: flex; gap: 3px; height: 3rem; }
 .timeline__bar { flex: 1 1 0; min-width: 4px; }
-.timeline__bar.uptime__bar--none { background: var(--border-soft); }
+.timeline__bar:hover { outline: 2px solid var(--ink); outline-offset: 1px; }
 .timeline__axis { display: flex; justify-content: space-between; margin-top: var(--s-2); color: var(--ink-muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
 
 .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s-3); margin: 0; padding: 0; list-style: none; }
