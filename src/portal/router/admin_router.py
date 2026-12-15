@@ -16,7 +16,7 @@ from portal.web.deps import AdminServiceDep, AdminSession, AuditServiceDep, Port
 router: Final = APIRouter(prefix="/_portal/admin", tags=["Verwaltung"])
 
 # Meldungen nach einer Änderung (Post/Redirect/Get); nur diese Schlüssel erscheinen auf der Seite.
-NOTICES: Final = frozenset({"app_removed", "app_roles", "person_saved"})
+NOTICES: Final = frozenset({"app_removed", "app_roles", "person_saved", "person_removed"})
 
 
 def _page(request: Request, portal: PortalDep, service: AdminServiceDep, session: AdminSession, *,
@@ -192,14 +192,16 @@ def _person_page(request: Request, portal: PortalDep, service: AdminServiceDep, 
         request, "pages/person.html", title=person.name, session=session, status_code=status_code, person=person,
         rights=saved if rights is None else rights, extra=person.extra_roles if roles is None else roles,
         roles=people.extra_role_choices(person), can_grant_apps=people.can_grant_apps,
-        can_grant_docs=people.can_grant_docs, has_grants=service.has_grants,
+        can_grant_docs=people.can_grant_docs, has_extra_roles=people.has_extra_roles,
+        can_remove=people.tracks_visits and (service.can_manage_grants or not service.has_grants),
         can_manage_grants=service.can_manage_grants, notice=notice if notice in NOTICES else None, error=error,
     )
 
 
 @router.get("/personen", response_class=HTMLResponse)
 def people(request: Request, portal: PortalDep, session: AdminSession,
-           right_filter: str = Query("all", alias="filter"), q: str = "", page: int = Query(1, alias="seite")) -> Response:
+           right_filter: str = Query("all", alias="filter"), q: str = "", page: int = Query(1, alias="seite"),
+           notice: str | None = None) -> Response:
     """Alle Personen, die das Portal kennt, mit ihren Rechten.
 
     :param request: Injiziertes Request-Objekt
@@ -208,11 +210,13 @@ def people(request: Request, portal: PortalDep, session: AdminSession,
     :param right_filter: Filter der Liste (``?filter=``)
     :param q: Suchtext
     :param page: Nummer der Seite (``?seite=``)
+    :param notice: Schlüssel der Meldung nach einer Änderung
     :return: Die Seite
     :rtype: Response
     """
     return portal.views.page(request, "pages/people.html", title=portal.t("people.title"), session=session,
-                             p=portal.people_service.search(right_filter, q, page), error=None)
+                             p=portal.people_service.search(right_filter, q, page), error=None,
+                             notice=notice if notice in NOTICES else None, tracks_visits=portal.people_service.tracks_visits)
 
 
 @router.get("/person", response_class=HTMLResponse)
@@ -224,9 +228,9 @@ def person_detail(request: Request, portal: PortalDep, service: AdminServiceDep,
     :param portal: Injizierter Portal-Kontext
     :param service: Service der Verwaltungsseite
     :param session: Session mit Rolle platform-admin
-    :param sub: Subject der Person im IdP, auch ein noch unbekanntes
+    :param sub: Subject der Person im IdP
     :param notice: Schlüssel der Meldung nach einer Änderung
-    :return: Die Seite, bei ungültigem Subject die Liste mit Fehler (422)
+    :return: Die Seite, bei ungültigem oder unbekanntem Subject die Liste mit Fehler (422)
     :rtype: Response
     """
     try:
@@ -258,13 +262,35 @@ def save_person(request: Request, portal: PortalDep, service: AdminServiceDep, s
     try:
         portal.people_service.save(sub, rights, roles, session)
     except InvalidInputError as exc:
-        if exc.key == "grant_sub":
+        if exc.key in ("grant_sub", "person_unknown"):
             return _people_error(request, portal, session, exc.key)
         return _person_page(request, portal, service, session, sub, error=exc.key, rights=rights, roles=roles,
                             status_code=422)
     except DocsReadOnlyError:
         return _person_page(request, portal, service, session, sub, error="maintainer_read_only", status_code=403)
     return RedirectResponse(f"/_portal/admin/person?sub={quote(sub.strip(), safe='')}&notice=person_saved", status_code=303)
+
+
+@router.post("/person/remove")
+def remove_person(request: Request, portal: PortalDep, session: AdminSession, csrf: str = Form(""),
+                  sub: str = Form("")) -> Response:
+    """Eine Person aus der Liste nehmen und ihre hier vergebenen Rechte löschen.
+
+    :param request: Injiziertes Request-Objekt
+    :param portal: Injizierter Portal-Kontext
+    :param session: Session mit Rolle platform-admin
+    :param csrf: CSRF-Token aus dem Formular
+    :param sub: Subject der Person im IdP
+    :return: Redirect auf die Liste, bei unbekannter Person die Liste mit Fehler (422)
+    :rtype: Response
+    :raises InvalidCsrfError: Falls das CSRF-Token nicht passt
+    """
+    check_csrf(session, csrf)
+    try:
+        portal.people_service.remove(sub, session)
+    except InvalidInputError as exc:
+        return _people_error(request, portal, session, exc.key)
+    return RedirectResponse("/_portal/admin/personen?notice=person_removed", status_code=303)
 
 
 def _people_error(request: Request, portal: PortalDep, session: AdminSession, error: str) -> Response:
@@ -278,4 +304,5 @@ def _people_error(request: Request, portal: PortalDep, session: AdminSession, er
     :rtype: Response
     """
     return portal.views.page(request, "pages/people.html", title=portal.t("people.title"), session=session,
-                             p=portal.people_service.search(), error=error, status_code=422)
+                             p=portal.people_service.search(), error=error, notice=None,
+                             tracks_visits=portal.people_service.tracks_visits, status_code=422)

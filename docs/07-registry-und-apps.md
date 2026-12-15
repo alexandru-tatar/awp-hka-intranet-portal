@@ -296,15 +296,20 @@ apps:
 Für Personen mit der Rolle `platform-admin` (Link „Verwaltung“ im Kopf). Die Übersicht zeigt alle Apps als Karten mit Besitzer,
 Version, Status und Rollen, auch stillgelegte; Filter (`?filter=`) und Suche (`?q=`) laufen auf dem Server. Ein Klick öffnet die Seite der
 App (`/_portal/admin/apps/<slug>`). Die Seite „Personen“ (`/_portal/admin/personen`) zeigt
-alle, die das Portal schon genutzt haben (`people.json`) oder eine Freigabe haben, mit Filter, Suche und 50 Personen je Seite. Mit `registry.admin_write: true` kann sie außerdem ändern:
+alle, die das Portal schon genutzt haben (`people.json`) oder eine Freigabe haben, mit Filter, Suche und 50 Personen je Seite. Andere Subjects nimmt sie nicht an
+(außer ohne `docs.dir`, dann merkt sich das Portal keine Besuche). „HKA-Konto“ steht bei Subjects mit `f:` (Keycloak, LDAP ohne
+Import), sonst „Lokales Konto“; haben mehrere Konten denselben Namen, ist das zuletzt benutzte markiert. Mit `registry.admin_write: true` kann sie außerdem ändern:
 
 | Aktion | Aufruf | Wirkung |
 |---|---|---|
 | App entfernen | Seite der App, Button „Entfernen …“, Rückfrage im Dialog | wie `portal-deploy remove`, aber ohne `--owner` (`Registrar.remove_as_admin`): Manifest weg, Name bleibt an den Besitzer gebunden, Menü sofort aktualisiert |
 | Rollen einer App | Seite der App, ein Schalter je Rolle, „Speichern“ | `roles` im Manifest wird ersetzt und erneut geprüft (`Registrar.set_roles`), mindestens eine Rolle aus `role_vocabulary`, Menü sofort aktualisiert |
 | Recht „Apps anlegen“ | Personen → Person, Schalter, „Speichern“ | schreibt die Rolle `app-creator` nach `grants_file`. Das Portal liest die Freigabe bei jeder Anfrage selbst (`AppCreationService.may_create`): gilt **sofort**, ohne neue Anmeldung und unabhängig vom Anmeldesystem |
-| Weitere Rollen je Person | Personen → Person, „Weitere Rollen“ aufklappen | schreibt `grants_file`; ohne Rolle entfällt der Eintrag. Gilt erst ab der nächsten Anmeldung und nur, wenn das Anmeldesystem die Datei liest (siehe unten). Im Portal schalten diese Rollen nichts frei, auch `platform-admin` nicht |
+| Weitere Rollen je Person | Personen → Person, „Weitere Rollen“ aufklappen; nur mit `registry.extra_roles: true` (Standard `false`) | schreibt `grants_file`; ohne Rolle entfällt der Eintrag. Gilt erst ab der nächsten Anmeldung und nur, wenn das Anmeldesystem die Datei liest (siehe unten). Im Portal schalten diese Rollen nichts frei, auch `platform-admin` nicht |
 | Recht „Dokumentation bearbeiten“ | Personen → Person, Schalter, „Speichern“ | schreibt `editors.json` im Docs-Speicher (`docs.dir`); gilt **sofort**, ohne neue Anmeldung und unabhängig von `admin_write` ([06](06-oberflaeche.md#dokumentation-_portaldocs)) |
+| Person entfernen | Personen → Person, „Entfernen …“, Rückfrage im Dialog | löscht ihre Einträge in `people.json`, `grants_file` und `editors.json`. Das Konto im Anmeldesystem bleibt; beim nächsten Besuch erscheint sie wieder, ohne diese Rechte |
+
+`registry.extra_roles` erst einschalten, wenn das Security-Gateway die Datei liest (`GW_GRANTS_FILE`); ohne das hätten die Schalter keine Wirkung.
 
 Alle Änderungen sind POST mit CSRF-Token der Session, laufen über `AdminService` (nicht in den Handlern) und stehen im Log
 (`admin_action action=… admin=<sub>`). Registriert die Pipeline ein Manifest später erneut, gelten wieder die Rollen aus dem Repository

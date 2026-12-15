@@ -121,7 +121,7 @@ Liste von Rollen). Anlegen, bearbeiten, wiederherstellen und löschen dürfen `d
 Personen, die `platform-admin` unter „Personen“ (`/_portal/admin/personen`) freigibt. Eine Freigabe gilt
 sofort, ohne neue Anmeldung, und liegt in `editors.json` im Docs-Speicher. In der Liste stehen alle, die das Portal schon
 genutzt haben (`people.json`: Subject, Name, Rollen, letzter Besuch; aktualisiert beim Aufruf von Startseite und Docs,
-höchstens einmal pro Stunde); sonst öffnet man die Person über ihr Subject. Testperson: `entwickler` (Eva Entwicklerin, Rolle
+höchstens einmal pro Stunde); wer fehlt, muss sich erst einmal anmelden. Testperson: `entwickler` (Eva Entwicklerin, Rolle
 `maintainer`). Im Gateway-Modus kommt die Rolle aus dem Claim `eduPersonEntitlement` = `urn:hka:portal:maintainer`
 (`dev/roles.yml`).
 

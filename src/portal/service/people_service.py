@@ -7,8 +7,11 @@ das Portal selbst, sie gelten deshalb sofort: Apps anlegen (``grants_file``) und
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from typing import Final
+
+from loguru import logger
 
 from .admin_service import AdminService
 from .app_creation_service import grantable_creator_role
@@ -19,6 +22,9 @@ from .session_dto import SessionDTO
 
 #: So viele Personen zeigt eine Seite der Liste.
 PAGE_SIZE: Final = 50
+
+#: So beginnt in Keycloak das Subject eines Kontos aus dem LDAP der Hochschule (``importEnabled: false``).
+LDAP_PREFIX: Final = "f:"
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +58,7 @@ class AdminPersonDTO:
     :ivar extra_roles: Zusätzliche Rollen ohne die Rolle zum Anlegen von Apps
     :ivar create_apps: Recht, Apps anzulegen
     :ivar edit_docs: Recht, die Dokumentation zu bearbeiten
+    :ivar newest_of_name: Mehrere Konten haben diesen Namen, und dieses wurde zuletzt benutzt
     """
     sub: str
     name: str
@@ -60,6 +67,18 @@ class AdminPersonDTO:
     extra_roles: tuple[str, ...]
     create_apps: RightDTO
     edit_docs: RightDTO
+    newest_of_name: bool = False
+
+    @property
+    def account(self) -> str | None:
+        """Woher das Konto kommt.
+
+        :return: ``hka`` für das LDAP der Hochschule, ``local`` für ein Konto direkt im Anmeldesystem, ``None`` ohne Besuch
+        :rtype: str | None
+        """
+        if self.last_seen is None:
+            return None
+        return "hka" if self.sub.startswith(LDAP_PREFIX) else "local"
 
     @property
     def initials(self) -> str:
@@ -97,7 +116,7 @@ class PeopleService:
     """Liest Personen und ändert ihre Rechte."""
 
     def __init__(self, admin: AdminService, docs: DocService, docs_write: DocWriteService, *,
-                 creator_roles: tuple[str, ...], edit_roles: tuple[str, ...]) -> None:
+                 creator_roles: tuple[str, ...], edit_roles: tuple[str, ...], extra_roles: bool = False) -> None:
         """Konstruktor.
 
         :param admin: Service der Verwaltungsseite, hält die zusätzlichen Rollen
@@ -105,12 +124,14 @@ class PeopleService:
         :param docs_write: Schreibender Service der Dokumentation
         :param creator_roles: Rollen, die Apps anlegen dürfen
         :param edit_roles: Rollen, die die Dokumentation bearbeiten dürfen
+        :param extra_roles: Ob das Anmeldesystem weitere Rollen liest; sonst bietet die Seite sie nicht an
         """
         self._admin = admin
         self._docs = docs
         self._docs_write = docs_write
         self._creator_roles = frozenset(creator_roles)
         self._edit_roles = frozenset(edit_roles)
+        self.has_extra_roles: Final = extra_roles and admin.has_grants
         role = grantable_creator_role(creator_roles)
         self.creator_role: Final = role if role in admin.role_vocabulary else None
 
@@ -126,6 +147,15 @@ class PeopleService:
     @property
     def can_grant_docs(self) -> bool:
         """Ob das Recht, die Dokumentation zu bearbeiten, hier vergeben werden kann.
+
+        :return: ``True`` mit Speicherordner der Dokumentation
+        :rtype: bool
+        """
+        return self._docs.writable
+
+    @property
+    def tracks_visits(self) -> bool:
+        """Ob das Portal sich merkt, wer schon da war.
 
         :return: ``True`` mit Speicherordner der Dokumentation
         :rtype: bool
@@ -154,6 +184,10 @@ class PeopleService:
         seen = {p.sub: p for p in self._docs.find_people()}
         editors = {m.sub: m.name for m in self._docs.find_maintainers(tuple(self._edit_roles)) if m.added}
         grants = {g.sub: g.roles for g in self._admin.find_grants()}
+        names = Counter(p.name.casefold() for p in seen.values())
+        newest: dict[str, str] = {}
+        for p in sorted(seen.values(), key=lambda p: p.last_seen):
+            newest[p.name.casefold()] = p.sub
         result = []
         for sub in {**seen, **editors, **grants}:
             person = seen.get(sub)
@@ -165,22 +199,26 @@ class PeopleService:
                 extra_roles=tuple(r for r in extra if r != self.creator_role),
                 create_apps=RightDTO(self.creator_role in extra, bool(self._creator_roles & roles)),
                 edit_docs=RightDTO(sub in editors, bool(self._edit_roles & roles)),
+                newest_of_name=bool(person) and names[person.name.casefold()] > 1 and newest[person.name.casefold()] == sub,
             ))
         return sorted(result, key=lambda p: (p.name.casefold(), p.sub))
 
     def find(self, sub: str) -> AdminPersonDTO:
-        """Eine Person; auch eine, die das Portal noch nicht kennt, damit man sie vorab freigeben kann.
+        """Eine bekannte Person. Merkt sich das Portal keine Besuche (ohne ``docs.dir``), geht jedes Subject.
 
         :param sub: Subject des IdP
         :return: Die Person
         :rtype: AdminPersonDTO
-        :raises InvalidInputError: Falls das Subject leer oder zu lang ist
+        :raises InvalidInputError: Falls das Subject leer, zu lang oder unbekannt ist
         """
         sub = sub.strip()
         if not sub or len(sub) > 200:
             raise InvalidInputError("grant_sub")
+        person = next((p for p in self.find_all() if p.sub == sub), None)
+        if person is None and self.tracks_visits:
+            raise InvalidInputError("person_unknown")
         no = RightDTO(False, False)
-        return next((p for p in self.find_all() if p.sub == sub), AdminPersonDTO(sub, sub, None, (), (), no, no))
+        return person or AdminPersonDTO(sub, sub, None, (), (), no, no)
 
     def search(self, right_filter: str = "all", q: str = "", page: int = 1) -> PeoplePageDTO:
         """Personenliste: nach Recht gefiltert, Suche in Name und Subject, seitenweise.
@@ -197,7 +235,7 @@ class PeopleService:
             "apps": [p for p in everyone if p.create_apps.active],
             "docs": [p for p in everyone if p.edit_docs.active],
         }
-        if self._admin.has_grants:
+        if self.has_extra_roles:
             groups["extra"] = [p for p in everyone if p.extra_roles]
         right_filter = right_filter if right_filter in groups else "all"
         q = q.strip()[:100]
@@ -222,7 +260,8 @@ class PeopleService:
         person = self.find(sub)
         sub = person.sub
         before = next((set(g.roles) for g in self._admin.find_grants() if g.sub == sub), set())
-        wanted = set(roles)
+        # Ohne Auswahl auf der Seite bleiben weitere Rollen, wie sie sind.
+        wanted = set(roles) if self.has_extra_roles else before - {self.creator_role}
         if "apps" in rights and not (person.create_apps.via_login and not person.create_apps.granted):
             if self.creator_role is None:
                 raise AdminReadOnlyError
@@ -244,3 +283,19 @@ class PeopleService:
             self._docs_write.add_editor(admin, sub)
         elif change_docs:
             self._docs_write.remove_editor(admin, sub)
+
+    def remove(self, sub: str, admin: SessionDTO) -> None:
+        """Person aus der Liste nehmen und alle hier vergebenen Rechte löschen. Das Konto im Anmeldesystem bleibt.
+
+        :param sub: Subject des IdP
+        :param admin: Plattform-Admin, für Log und Änderungsprotokoll
+        :raises InvalidInputError: Falls es die Person nicht gibt
+        :raises AdminReadOnlyError: Falls die Person Rollen hat, die hier nicht geändert werden dürfen
+        """
+        person = self.find(sub)
+        if any(g.sub == person.sub for g in self._admin.find_grants()):  # zuerst: scheitert es, bleibt alles wie es war
+            self._admin.set_grant(person.sub, [], admin, label=person.name if person.name != person.sub else None)
+        if person.edit_docs.granted:
+            self._docs_write.remove_editor(admin, person.sub)
+        self._docs_write.forget_person(person.sub)
+        logger.info("admin_action action=remove_person sub={} admin={}", person.sub, admin.sub)

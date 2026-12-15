@@ -148,7 +148,7 @@ def build_portal(
         doc_service=doc_service,
         doc_write_service=doc_write_service,
         people_service=PeopleService(admin_service, doc_service, doc_write_service, creator_roles=creator_roles,
-                                     edit_roles=cfg.docs.edit_roles),
+                                     edit_roles=cfg.docs.edit_roles, extra_roles=cfg.registry.extra_roles),
         docs_page=DocsPage(),
         prober=(
             Prober(registry, cfg.apps, app_transport,

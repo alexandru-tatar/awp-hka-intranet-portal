@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {#- Personenverwaltung: wer das Portal schon genutzt hat und was die Person darf. Ein Klick öffnet die Person. -#}
 {% from "macros/fields.html" import error_summary %}
-{% from "macros/roles.html" import role_name %}
+{% from "macros/roles.html" import account_tags, role_name %}
 
 {% macro page_link(number, text) -%}
 <a class="btn btn--small" href="/_portal/admin/personen?filter={{ p.filter }}&amp;q={{ p.q | urlencode }}&amp;seite={{ number }}">{{ text }}</a>
@@ -14,7 +14,8 @@
 {% block content %}
 <h1>{{ t('people.title') }}</h1>
 <p class="lead">{{ t('people.intro') }}</p>
-{% if error %}{{ error_summary(t('admin.error.title'), [('person-sub', t('admin.error.' ~ error))]) }}{% endif %}
+{% if notice %}<div class="notice" role="status"><p>{{ t('admin.notice.' ~ notice) }}</p></div>{% endif %}
+{% if error %}{{ error_summary(t('admin.error.title'), [('person-sub' if not tracks_visits else 'person-add-heading', t('admin.error.' ~ error))]) }}{% endif %}
 
 <div class="monitor__toolbar">
   <nav aria-label="{{ t('people.filter.label') }}">
@@ -44,7 +45,7 @@
     <a class="person-row" href="/_portal/admin/person?sub={{ person.sub | urlencode }}">
       <span class="avatar" aria-hidden="true">{{ person.initials }}</span>
       <span class="person-row__who">
-        <span class="person-row__name">{{ person.name }}</span>
+        <span class="person-row__name">{{ person.name }}</span>{{ account_tags(person) }}
         <span class="person-row__meta">
           {%- for r in person.login_roles %}{{ role_name(r) }}{% if not loop.last %}, {% endif %}{% else %}{{ t('people.no_roles') }}{% endfor %} ·
           {% if person.last_seen %}{{ t('people.last_seen', date=person.last_seen | datum) }}{% else %}{{ t('people.never') }}{% endif -%}
@@ -73,12 +74,16 @@
 {% endif %}
 
 <section class="panel person-add" aria-labelledby="person-add-heading">
-  <h2 id="person-add-heading">{{ t('people.add.heading') }}</h2>
+  <h2 id="person-add-heading" tabindex="-1">{{ t('people.add.heading') }}</h2>
+  {%- if tracks_visits %}
+  <p>{{ t('people.add.sign_in') }}</p>
+  {%- else %}
   <p id="person-sub-hint">{{ t('people.add.hint') }}</p>
   <form method="get" action="/_portal/admin/person" class="person-add__form">
     <label for="person-sub">{{ t('people.sub') }}</label>
     <input id="person-sub" class="input" name="sub" type="text" maxlength="200" required aria-describedby="person-sub-hint">
     <button type="submit" class="btn btn--secondary">{{ t('people.add.button') }}</button>
   </form>
+  {%- endif %}
 </section>
 {% endblock %}

@@ -30,7 +30,7 @@ def make_client(env, *, write: bool = True, grants: bool = True, owners: bool = 
         (env / "grants.yml").write_text("grants:\n  - sub: abc-1\n    roles: [pilot-tester]\n", encoding="utf-8")
         text += "grants_file: grants.yml\n"
     if owners:
-        text += f"registry:\n  owners_file: owners.json\n  admin_write: {'true' if write else 'false'}\n"
+        text += f"registry:\n  owners_file: owners.json\n  admin_write: {'true' if write else 'false'}\n  extra_roles: true\n"
         if audit:
             text += "  audit_db: audit.db\n"
     cfg.write_text(text, encoding="utf-8")

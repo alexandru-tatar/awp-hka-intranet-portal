@@ -1,5 +1,6 @@
 """Personenverwaltung /_portal/admin/personen: Liste, Rechte „Apps anlegen“ und „Doku bearbeiten“, weitere Rollen."""
 
+import json
 import re
 
 import pytest
@@ -19,11 +20,14 @@ PERSON = "/_portal/admin/person"
 SUB = "dev:alexandru"
 
 
-def make_client(env, **options) -> TestClient:
+def make_client(env, *, extra: bool = True, docs: bool = True, **options) -> TestClient:
     """Verwaltungsseite wie in ``test_admin``, dazu ein Docs-Speicher: Er merkt sich, wer schon da war."""
     admin_client(env, **options)
     cfg = env / "gateway.dev.yml"
-    cfg.write_text(cfg.read_text(encoding="utf-8") + "docs:\n  dir: docs\n", encoding="utf-8")
+    text = cfg.read_text(encoding="utf-8")
+    if not extra:
+        text = text.replace("  extra_roles: true\n", "")
+    cfg.write_text(text + ("docs:\n  dir: docs\n" if docs else ""), encoding="utf-8")
     return TestClient(create_app(cfg), follow_redirects=False)
 
 
@@ -148,15 +152,67 @@ def test_both_rights_are_in_the_audit_log(admin):
                                      ("grant_set", "maintainer_add", "grant_delete", "maintainer_remove"))
 
 
-def test_person_who_never_signed_in_can_be_prepared(env, admin):
-    page = admin.get(f"{PERSON}?sub=neu-1").text
-    assert "war noch nie im Portal" in page and switches(page) == {"apps": "", "docs": ""}
-    assert save(admin, "neu-1", rights=["apps", "docs"]).status_code == 303
-    assert "neu-1" in shown(admin, "?filter=apps") and "neu-1" in shown(admin, "?filter=docs")
+def test_unknown_person_is_refused(env, admin):
+    before = (env / "grants.yml").read_bytes()
+    for r in (admin.get(f"{PERSON}?sub=taal1014"), save(admin, "taal1014", rights=["apps", "docs"])):
+        assert r.status_code == 422 and "muss sich zuerst einmal im Portal anmelden" in r.text
+    assert (env / "grants.yml").read_bytes() == before and "taal1014" not in shown(admin)
+    assert 'id="person-sub"' not in admin.get(LIST).text
+
+
+def test_without_visits_any_subject_is_accepted(env):
+    client = make_client(env, docs=False)
+    login(client, "admin")
+    assert 'id="person-sub"' in client.get(LIST).text
+    assert save(client, "neu-1", rights=["apps"]).status_code == 303 and "neu-1" in shown(client, "?filter=apps")
+
+
+def test_account_kind_and_newest_of_same_name(admin):
+    store = admin.app.state.portal.doc_service.repo
+    raw = {"88e2": {"name": "Max Muster", "roles": [], "last_seen": "2026-12-03T07:23:14+00:00"},
+           "f:b8:max": {"name": "Max Muster", "roles": [], "last_seen": "2026-12-15T14:38:44+00:00"},
+           "f:b8:eva": {"name": "Eva Einzeln", "roles": [], "last_seen": "2026-12-15T14:38:44+00:00"}}
+    (store._dir / "people.json").write_text(json.dumps(raw), encoding="utf-8")
+    people = {p.sub: (p.account, p.newest_of_name) for p in admin.app.state.portal.people_service.find_all()}
+    assert people == {"88e2": ("local", False), "f:b8:max": ("hka", True), "f:b8:eva": ("hka", False), "abc-1": (None, False)}
+    page = admin.get(f"{LIST}?q=Max+Muster").text
+    assert page.count("Zuletzt benutzt") == page.count("HKA-Konto") == page.count("Lokales Konto") == 1
+
+
+def test_remove_person_deletes_rights_and_entry_until_next_visit(env, admin):
+    save(admin, rights=["apps", "docs"], roles=["pilot-tester"])
+    url = f"{PERSON}/remove"
+    assert admin.post(url, data={"csrf": "falsch", "sub": SUB}).status_code == 400 and "Alexandru Tatar" in shown(admin)
+    r = admin.post(url, data={"csrf": csrf_of(admin), "sub": SUB})
+    assert r.status_code == 303 and "aus der Liste entfernt" in admin.get(r.headers["location"]).text
+    assert "Alexandru Tatar" not in shown(admin) and [g["sub"] for g in grants(env)] == ["abc-1"]
+    assert admin.post(url, data={"csrf": csrf_of(admin), "sub": SUB}).status_code == 422
+    visit(admin, "alexandru")
+    assert admin.post(url, data={"csrf": csrf_of(admin), "sub": "dev:admin"}).status_code == 403
+    visit(admin, "admin")
+    assert switches(admin.get(f"{PERSON}?sub={SUB}").text) == {"apps": "", "docs": ""}
+
+
+def test_extra_roles_are_hidden_by_default_but_kept(env):
+    client = visit(make_client(env, extra=False), "admin")
+    page = client.get(f"{PERSON}?sub=abc-1").text
+    assert 'name="roles"' not in page and "filter=extra" not in client.get(LIST).text
+    save(client, "abc-1", rights=["apps"])
+    assert grants(env) == [{"sub": "abc-1", "roles": ["app-creator", "pilot-tester"]}]
+    save(client, "abc-1")
+    assert grants(env) == [{"sub": "abc-1", "roles": ["pilot-tester"]}]
+
+
+def test_read_only_grants_offer_no_removal(env):
+    client = visit(make_client(env, write=False), "admin")
+    assert "/person/remove" not in client.get(f"{PERSON}?sub=abc-1").text
+    assert client.post(f"{PERSON}/remove", data={"csrf": csrf_of(client), "sub": "abc-1"}).status_code == 403
+    assert "abc-1" in shown(client)
 
 
 def test_subject_with_special_characters_survives_the_redirect(admin):
     sub = "a&b=c/ü#1"
+    admin.app.state.portal.doc_service.repo.touch_person(sub, "Sonder Zeichen", ())
     assert switches(admin.get(save(admin, sub, rights=["docs"]).headers["location"]).text)["docs"] == "checked"
 
 
