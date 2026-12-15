@@ -23,6 +23,37 @@
 
     {% if notice %}<div class="notice" role="status"><p>{{ t('monitor.notice.' ~ notice) }}</p></div>{% endif %}
     {% if error %}<div class="notice notice--warn" role="alert"><p>{{ t('monitor.error.' ~ error) }}</p></div>{% endif %}
+    <section class="hero hero--{{ m.level if m.total else 'none' }}" aria-labelledby="hero-heading">
+      <div class="hero__main">
+        <p class="hero__eyebrow"><span class="hero__lamp" aria-hidden="true"></span>{{ t('monitor.hero.label') }}</p>
+        <h2 id="hero-heading" class="hero__title">
+          {%- if not m.total %}{{ t('monitor.hero.none') }}
+          {%- elif m.affected | length == 1 %}{{ t('monitor.hero.bad_one') }}
+          {%- elif m.affected %}{{ t('monitor.hero.bad_many', n=m.affected | length) }}
+          {%- else %}{{ t('monitor.hero.' ~ m.level) }}{% endif -%}
+        </h2>
+        {%- if m.affected %}
+        <ul class="hero__list">
+          {%- for a in m.affected[:4] %}
+          <li><a href="{{ a.detail_url }}">{{ a.name }}</a> <span>{{ t('status.' ~ a.status) }}{% if a.since %} · <time datetime="{{ a.since.iso }}" title="{{ a.since.text }}">{{ t('monitor.hero.since', time=a.since.ago) }}</time>{% endif %}</span></li>
+          {%- endfor %}
+          {%- if m.affected | length > 4 %}
+          <li><a href="/_portal/status?filter=problems">+ {{ m.affected | length - 4 }}</a></li>
+          {%- endif %}
+        </ul>
+        {%- endif %}
+      </div>
+      {%- if m.history and m.fleet %}
+      <div class="hero__fleet">
+        <p class="hero__figure"><span class="hero__value">{{ m.availability_24h or t('status.unknown') }}</span> {{ t('monitor.kpi.availability') }}</p>
+        <div class="timeline hero__timeline" role="img" aria-label="{{ t('monitor.hero.fleet') }}: {{ m.availability_24h or t('status.unknown') }}">
+          {%- for b in m.fleet %}<span class="timeline__bar uptime__bar--{{ b.level }}" title="{{ b.label }}"></span>{% endfor -%}
+        </div>
+        <div class="timeline__axis" aria-hidden="true">{% for l in m.hour_labels %}<span>{{ l }}</span>{% endfor %}</div>
+      </div>
+      {%- endif %}
+    </section>
+
     {% if m.backup and m.backup.last_run and not m.backup.last_run_ok %}
     <div class="notice notice--warn" role="status"><p>{{ t('monitor.backup.run_failed', time=m.backup.last_run.text) }}</p></div>
     {% elif m.backup and m.backup.problems %}
@@ -30,22 +61,20 @@
     {% endif %}
 
     <ul class="kpis" aria-label="{{ t('monitor.kpi.label') }}">
-      <li class="kpi">
-        <span class="kpi__value">{{ m.total }}</span>
-        <span class="kpi__label">{{ t('monitor.kpi.apps') }}</span>
-      </li>
-      <li class="kpi kpi--ok">
-        <span class="kpi__value">{{ m.healthy }}</span>
-        <span class="kpi__label">{{ t('monitor.kpi.healthy') }}</span>
+      <li class="kpi{% if m.total and m.healthy == m.total %} kpi--ok{% endif %}">
+        <span class="kpi__value">{{ m.healthy }} <span class="kpi__unit">{{ t('monitor.kpi.of', total=m.total) }}</span></span>
+        <span class="kpi__label">{{ t('monitor.kpi.apps') }} {{ t('monitor.kpi.healthy') }}</span>
       </li>
       <li class="kpi{% if m.problems %} kpi--bad{% endif %}">
         <span class="kpi__value">{{ m.problems }}</span>
         <span class="kpi__label">{{ t('monitor.kpi.problems') }}{% if m.registering %} · {{ t('monitor.kpi.registering', n=m.registering) }}{% endif %}</span>
       </li>
+      {%- if m.slowest %}
       <li class="kpi">
-        <span class="kpi__value">{{ m.availability_24h or t('status.unknown') }}</span>
-        <span class="kpi__label">{{ t('monitor.kpi.availability') }}</span>
+        <span class="kpi__value">{{ m.slowest.p95_ms }} <span class="kpi__unit">ms</span></span>
+        <span class="kpi__label">{{ t('monitor.kpi.slowest', name=m.slowest.name) }}</span>
       </li>
+      {%- endif %}
       {%- if m.backup %}
       <li class="kpi{% if m.backup.last_run and not m.backup.last_run_ok or m.backup.problems %} kpi--warn{% elif m.backup.last_run %} kpi--ok{% endif %}">
         <span class="kpi__value">
@@ -82,76 +111,76 @@
       {%- endif %}
     </div>
 
+    <h2 id="apps-heading" class="monitor__heading">{{ t('status.caption') }}</h2>
     {% if m.rows %}
-    <div class="table-wrap" role="region" aria-labelledby="status-caption" tabindex="0">
-      <table class="table monitor__table">
-        <caption id="status-caption">{{ t('status.caption') }}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{{ t('status.col.app') }}</th>
-            <th scope="col">{{ t('status.col.status') }}</th>
-            <th scope="col">{{ t('monitor.col.availability') }}</th>
-            <th scope="col" class="num">{{ t('monitor.col.response') }}</th>
-            <th scope="col">{{ t('status.col.version') }}</th>
-            {%- if m.backup %}<th scope="col">{{ t('monitor.col.backup') }}</th>{% endif %}
-          </tr>
-        </thead>
-        <tbody>
-          {%- for r in m.rows %}
-          <tr{% if r.problem %} class="is-problem"{% endif %}>
-            <th scope="row">
-              <a class="monitor__name" href="{{ r.detail_url }}">{{ r.name }}</a>
-              <span class="muted small mono">{{ r.slug }}</span>
-            </th>
-            <td>
-              <span class="badge badge--{{ r.status }}">{{ t('status.' ~ r.status) }}</span>
-              <span class="muted small">{{ t('monitor.checked') }} {{ when(r.last_probe) }}</span>
-            </td>
-            <td>
-              <div class="uptime">
-                <span class="uptime__bars" role="img" aria-label="{{ r.uptime_label }}">
-                  {%- for b in r.buckets %}<span class="uptime__bar uptime__bar--{{ b.level }}" title="{{ b.label }}"></span>{% endfor -%}
-                </span>
-                <span class="uptime__pct uptime__pct--{{ r.availability_level }}">{{ r.availability_24h or t('status.unknown') }}</span>
-              </div>
-              {%- if r.availability_7d %}<span class="muted small">{{ t('monitor.availability_7d', value=r.availability_7d) }}</span>{% endif %}
-            </td>
-            <td class="num">
-              {%- if r.last_ms is not none %}<span class="monitor__ms">{{ r.last_ms }} ms</span>
-              {%- if r.avg_ms is not none %}<span class="muted small">{{ t('monitor.response.stats', avg=r.avg_ms, p95=r.p95_ms) }}</span>{% endif %}
-              {%- else %}{{ t('status.unknown') }}{% endif -%}
-            </td>
-            <td>
-              <span class="mono">{{ r.version }}</span>
-              {%- if r.last_deploy %}<span class="muted small">{{ t('monitor.deployed') }} {{ when(r.last_deploy) }}</span>{% endif %}
-            </td>
-            {%- if m.backup %}
-            <td>
-              {%- set b = r.backup %}
-              <span class="badge badge--backup-{{ b.state }}">{{ t('monitor.backup.state.' ~ b.state) }}</span>
-              {%- if b.last_ok %}<span class="muted small">{{ when(b.last_ok) }}{% if b.size %} · {{ b.size }}{% endif %}{% if b.databases %} · {{ t('monitor.backup.integrity', n=b.databases) }}{% endif %}</span>{% endif %}
-              {%- if b.error and b.state == 'failed' %}<span class="small monitor__error">{{ b.error }}</span>{% endif %}
-              {%- if m.backup.can_request %}
-              {{ backup_button(r.slug, t('monitor.backup.now'), b.state in ('requested', 'running'), quiet=True) }}
-              {%- endif %}
-            </td>
-            {%- endif %}
-          </tr>
-          {%- endfor %}
-        </tbody>
-      </table>
-    </div>
+    <ul class="tiles-monitor" aria-labelledby="apps-heading">
+      {%- for r in m.rows %}
+      <li class="tile tile--{{ r.status }}">
+        <div class="tile__head">
+          <h3 class="tile__title"><a href="{{ r.detail_url }}">{{ r.name }}</a>
+            <span class="muted small mono">{{ r.slug }}</span></h3>
+          <span class="badge badge--{{ r.status }}">{{ t('status.' ~ r.status) }}</span>
+        </div>
+        {%- if m.history %}
+        <dl class="tile__stats">
+          <div><dt>{{ t('monitor.col.response') }}</dt>
+            <dd>{% if r.status == 'healthy' and r.last_ms is not none %}{{ r.last_ms }} <span class="tile__unit">ms</span>{% else %}{{ t('status.unknown') }}{% endif %}</dd></div>
+          <div><dt>{{ t('monitor.col.availability') }}</dt>
+            <dd class="uptime__pct--{{ r.availability_level }}">{{ r.availability_24h or t('status.unknown') }}</dd></div>
+        </dl>
+        <div class="plot" role="img" aria-label="{{ r.uptime_label }}">
+          <svg class="plot__chart" viewBox="0 0 96 24" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <path class="plot__grid" d="M0 2H96M0 13H96M0 24H96"/>
+            {%- if r.spark %}<path class="plot__area" d="{{ r.spark_area }}"/><path class="plot__line" d="{{ r.spark }}"/>{% endif -%}
+          </svg>
+          {%- if r.peak_ms is not none %}<span class="plot__max" aria-hidden="true">{{ r.peak_ms }} ms</span>{% endif %}
+          <div class="plot__strip" aria-hidden="true">
+            {%- for b in r.buckets %}<span class="uptime__bar--{{ b.level }}"></span>{% endfor -%}
+          </div>
+          <div class="plot__hover" aria-hidden="true">
+            {%- for b in r.buckets %}<span title="{{ b.label }}"></span>{% endfor -%}
+          </div>
+        </div>
+        <div class="timeline__axis" aria-hidden="true">{% for l in m.hour_labels %}<span>{{ l }}</span>{% endfor %}</div>
+        {%- endif %}
+        {%- if m.backup %}
+        {%- set b = r.backup %}
+        <div class="tile__foot">
+          <div>
+            <span class="tile__label">{{ t('monitor.col.backup') }}</span>
+            <span class="badge badge--backup-{{ b.state }}">{{ t('monitor.backup.state.' ~ b.state) }}</span>
+            {%- if b.last_ok %} <span class="muted small">{{ when(b.last_ok) }}{% if b.size %} · {{ b.size }}{% endif %}</span>{% endif %}
+            {%- if b.error and b.state == 'failed' %}<span class="small monitor__error">{{ b.error }}</span>{% endif %}
+          </div>
+          {%- if m.backup.can_request %}
+          {{ backup_button(r.slug, t('monitor.backup.now'), b.state in ('requested', 'running'), quiet=True) }}
+          {%- endif %}
+        </div>
+        {%- endif %}
+      </li>
+      {%- endfor %}
+    </ul>
+    {%- if m.history %}
+    <ul class="legend" aria-label="{{ t('monitor.legend.label') }}">
+      <li><span class="legend__key legend__key--line" aria-hidden="true"></span>{{ t('monitor.legend.response') }}</li>
+      {%- for level in ('ok', 'partial', 'down', 'none') %}
+      <li><span class="legend__key uptime__bar--{{ level }}" aria-hidden="true"></span>{{ t('monitor.legend.' ~ level) }}</li>
+      {%- endfor %}
+    </ul>
+    {%- endif %}
     {% elif m.total %}
     <p>{{ t('monitor.empty_filter') }} <a href="/_portal/status">{{ t('monitor.filter.reset') }}</a></p>
     {% else %}
     <p>{{ t('status.none') }}</p>
     {% endif %}
 
+    <div class="monitor__columns">
+    <section>
     {% if m.history %}
     <h2 id="events-heading">{{ t('monitor.events.heading') }}</h2>
     {% if m.events %}
     <ol class="events" aria-labelledby="events-heading">
-      {%- for e in m.events %}
+      {%- for e in m.events[:6] %}
       <li class="events__item events__item--{{ e.kind }}">
         <span class="events__time">{{ when(e.at) }}<span class="muted small"> · {{ e.at.text }}</span></span>
         <span class="events__text"><strong>{{ e.name }}</strong>:
@@ -167,10 +196,23 @@
     <p class="muted small">{{ t('monitor.history.off') }}</p>
     {% endif %}
 
+    </section>
+
     {% if m.backup %}
-    <p class="muted small">{{ t('monitor.backup.note', hours=m.backup.stale_hours, days=m.backup.keep_days or t('status.unknown')) }}
-      {%- if not m.backup.can_request %} {{ t('monitor.backup.no_requests') }}{% endif %}</p>
+    <section aria-labelledby="backup-heading">
+      <h2 id="backup-heading">{{ t('monitor.backup.heading') }}</h2>
+      <p class="coverage__text">{{ t('monitor.backup.coverage', ok=m.backup.ok, total=m.total) }}</p>
+      {%- if m.total %}
+      <svg class="coverage" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="coverage__track" width="100" height="4"/><rect class="coverage__fill" width="{{ (100 * m.backup.ok / m.total) | round(1) }}" height="4"/></svg>
+      {%- endif %}
+      {%- if m.backup.last_run %}
+      <p>{{ t('monitor.backup.last_run') }}: {{ when(m.backup.last_run) }} <span class="muted small">· {{ m.backup.last_run.text }}</span></p>
+      {%- endif %}
+      <p class="muted small">{{ t('monitor.backup.note', hours=m.backup.stale_hours, days=m.backup.keep_days or t('status.unknown')) }}
+        {%- if not m.backup.can_request %} {{ t('monitor.backup.no_requests') }}{% endif %}</p>
+    </section>
     {% endif %}
+    </div>
   </div>
 </div>
 <script src="/_portal/status/monitor.js" defer></script>

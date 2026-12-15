@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone, tzinfo
-from typing import Callable, Final
+from typing import Callable, Final, Sequence
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from loguru import logger
@@ -104,6 +104,9 @@ class MonitorRowDTO:
     :ivar avg_ms: Mittlere Antwortzeit in 24 Stunden
     :ivar p95_ms: 95-%-Wert der Antwortzeit in 24 Stunden
     :ivar buckets: Zeitleiste, 24 Stunden
+    :ivar spark: SVG-Pfad der mittleren Antwortzeit je Stunde (96 × 24), ``None`` ohne Messung
+    :ivar spark_area: Fläche unter der Linie
+    :ivar peak_ms: Höchstes Stundenmittel, oberer Rand des Diagramms
     :ivar uptime_label: Zusammenfassung der Zeitleiste für Screenreader
     :ivar backup: Sicherung, ``None`` ohne ``backup.dir``
     :ivar problem: Ob die App Aufmerksamkeit braucht (Status oder Sicherung)
@@ -123,6 +126,9 @@ class MonitorRowDTO:
     avg_ms: int | None
     p95_ms: int | None
     buckets: tuple[BucketDTO, ...]
+    spark: str | None
+    spark_area: str | None
+    peak_ms: int | None
     uptime_label: str
     backup: BackupCellDTO | None
     problem: bool
@@ -215,6 +221,32 @@ class BackupSummaryDTO:
 
 
 @dataclass(frozen=True)
+class AffectedDTO:
+    """Eine gestörte App im Lagebanner.
+
+    :ivar name: Anzeigename
+    :ivar status: ``unhealthy`` oder ``failed``
+    :ivar detail_url: Detailseite der App im Monitor
+    :ivar since: Beginn der Störung, ``None`` falls nicht aufgezeichnet
+    """
+    name: str
+    status: str
+    detail_url: str
+    since: TimeDTO | None
+
+
+@dataclass(frozen=True)
+class SlowestDTO:
+    """Die App mit dem höchsten 95-%-Wert der Antwortzeit in 24 Stunden.
+
+    :ivar name: Anzeigename
+    :ivar p95_ms: 95-%-Wert in ms
+    """
+    name: str
+    p95_ms: int
+
+
+@dataclass(frozen=True)
 class MonitorDTO:
     """Alles für die Seite.
 
@@ -231,6 +263,11 @@ class MonitorDTO:
     :ivar filter: Aktiver Filter
     :ivar q: Suchtext
     :ivar counts: Anzahl Apps je Filter
+    :ivar level: Gesamtlage: ``bad`` (Störung), ``warn`` (Prüfung läuft oder Sicherung fehlt) oder ``ok``
+    :ivar affected: Gestörte Apps, unabhängig von Filter und Suche
+    :ivar fleet: Zeitleiste aller Apps zusammen, 24 Stunden
+    :ivar hour_labels: Beschriftung der Zeitleisten (alle 6 Stunden)
+    :ivar slowest: Langsamste App, ``None`` ohne Messung
     """
     generated: TimeDTO
     total: int
@@ -245,6 +282,11 @@ class MonitorDTO:
     filter: str
     q: str
     counts: dict[str, int] = field(default_factory=dict)
+    level: str = "ok"
+    affected: list[AffectedDTO] = field(default_factory=list)
+    fleet: tuple[BucketDTO, ...] = ()
+    hour_labels: list[str] = field(default_factory=list)
+    slowest: SlowestDTO | None = None
 
 
 @dataclass(frozen=True)
@@ -339,6 +381,11 @@ class MonitorService:
         }
         visible = [r for r in rows if self._matches(r, filter_, q)]
         known = [h.availability_24h for h in histories.values() if h.availability_24h is not None]
+        affected = [AffectedDTO(r.name, r.status, r.detail_url, self._since(r.slug, r.status, now))
+                    for r in rows if r.status in ("unhealthy", "failed")]
+        slow = max((r for r in rows if r.p95_ms is not None), key=lambda r: r.p95_ms, default=None)
+        fleet = [Bucket(hour[0].start, sum(b.checks for b in hour), sum(b.failures for b in hour))
+                 for hour in zip(*(h.buckets for h in histories.values()))]
         return MonitorDTO(
             generated=self._time(now, now),
             total=len(rows),
@@ -353,6 +400,11 @@ class MonitorService:
             filter=filter_,
             q=q,
             counts=counts,
+            level="bad" if affected else "warn" if counts["problems"] else "ok",
+            affected=affected,
+            fleet=tuple(self._bucket(b) for b in fleet),
+            hour_labels=self._hour_labels(fleet),
+            slowest=SlowestDTO(slow.name, slow.p95_ms) if slow else None,
         )
 
     def detail(self, slug: str) -> AppDetailDTO:
@@ -382,11 +434,7 @@ class MonitorService:
         if self._history is not None:
             offset = lambda ts: int(datetime.fromtimestamp(ts, BERLIN).utcoffset().total_seconds())  # noqa: E731
             days = [self._day(b) for b in self._history.daily(slug, 7, utc_offset=offset)]
-        first_hour = row.buckets and history and history.buckets[0].start
-        hour_labels = []
-        if first_hour:
-            hour_labels = [f"{datetime.fromtimestamp(first_hour + h * 3600, BERLIN):%H:%M}" for h in (0, 6, 12, 18)]
-            hour_labels.append(self._t("monitor.detail.now"))
+        hour_labels = self._hour_labels(history.buckets if history else ())
         volumes = []
         if backup_status is not None:
             for vol_name, v in sorted(backup_status.volumes.items()):
@@ -404,6 +452,20 @@ class MonitorService:
             backup=self._backup_summary(backup_status, [row], pending, now) if backup_status is not None else None,
             history=self._history is not None, generated=self._time(now, now),
         )
+
+    def _hour_labels(self, buckets: Sequence[Bucket]) -> list[str]:
+        """Uhrzeiten alle 6 Stunden und „jetzt“; leer ohne Zeitleiste."""
+        if not buckets:
+            return []
+        labels = [f"{datetime.fromtimestamp(buckets[i].start, BERLIN):%H:%M}" for i in range(0, len(buckets), 6)]
+        return [*labels, self._t("monitor.detail.now")]
+
+    def _since(self, slug: str, status: str, now: datetime) -> TimeDTO | None:
+        """Beginn des aktuellen Status, falls der letzte aufgezeichnete Wechsel dorthin führte."""
+        last = self._history.events(1, slug=slug) if self._history else []
+        if not last or last[0].to_state != status:
+            return None
+        return self._time(datetime.fromtimestamp(last[0].at, timezone.utc), now)
 
     def _day(self, bucket: Bucket) -> DayDTO:
         day = datetime.fromtimestamp(bucket.start, BERLIN)
@@ -434,7 +496,8 @@ class MonitorService:
         availability = history.availability_24h
         level = "none" if availability is None else "good" if availability >= 0.995 else \
             "warn" if availability >= 0.95 else "bad"
-        buckets = tuple(self._bucket(b.start, b.checks, b.failures, b.level) for b in history.buckets)
+        buckets = tuple(self._bucket(b) for b in history.buckets)
+        hourly = [b.avg_ms for b in history.buckets]
         down_hours = sum(b.level in ("down", "partial") for b in history.buckets)
         if availability is None:
             uptime_label = self._t("monitor.uptime.none")
@@ -456,17 +519,23 @@ class MonitorService:
             avg_ms=history.avg_ms_24h,
             p95_ms=history.p95_ms_24h,
             buckets=buckets,
+            spark=_spark(hourly),
+            spark_area=_spark(hourly, area=True),
+            peak_ms=max((ms for ms in hourly if ms is not None), default=None),
             uptime_label=uptime_label,
             backup=cell,
             problem=app.status != "healthy" or bool(cell and cell.state in BACKUP_PROBLEMS),
         )
 
-    def _bucket(self, start: int, checks: int, failures: int, level: str) -> BucketDTO:
-        begin = datetime.fromtimestamp(start, BERLIN)
+    def _bucket(self, bucket: Bucket) -> BucketDTO:
+        begin = datetime.fromtimestamp(bucket.start, BERLIN)
         span = f"{begin:%H:%M}–{begin + timedelta(hours=1):%H:%M}"
-        if level == "none":
-            return BucketDTO(level, self._t("monitor.bucket.none", span=span))
-        return BucketDTO(level, self._t("monitor.bucket.label", span=span, checks=checks, failures=failures))
+        if bucket.level == "none":
+            return BucketDTO(bucket.level, self._t("monitor.bucket.none", span=span))
+        label = self._t("monitor.bucket.label", span=span, checks=bucket.checks, failures=bucket.failures)
+        if bucket.avg_ms is not None:
+            label += self._t("monitor.bucket.response", ms=bucket.avg_ms)
+        return BucketDTO(bucket.level, label)
 
     def _running(self, backup: BackupStatus, now: datetime) -> bool:
         since = backup.running_since
@@ -690,6 +759,38 @@ def _size(num: int) -> str:
             return (text.replace(".", ",") if current_language.get() == "de" else text) + f" {unit}"
         value /= 1024
     return f"{num} B"
+
+
+def _spark(values: Sequence[int | None], *, area: bool = False, width: int = 96, height: int = 24) -> str | None:
+    """SVG-Pfad einer Linie ab null; Stunden ohne Messung unterbrechen sie.
+
+    Jeder Wert liegt in der Mitte seiner Stunde, damit Linie und Verfügbarkeitsleiste übereinander stehen.
+
+    :param values: Werte, älteste zuerst
+    :param area: Geschlossene Fläche bis zur Nulllinie statt der Linie
+    :param width: Breite der Zeichenfläche
+    :param height: Höhe der Zeichenfläche; oben bleiben 2 Einheiten frei
+    :return: Wert für ``<path d>``, ``None`` ohne Messung
+    """
+    known = [v for v in values if v is not None]
+    if not known:
+        return None
+    top = max(*known, 1)
+    step = width / len(values)
+    segments: list[list[tuple[float, float]]] = [[]]
+    for i, value in enumerate(values):
+        if value is None:
+            segments.append([])
+        else:
+            segments[-1].append(((i + .5) * step, height - value / top * (height - 2)))
+    parts = []
+    for points in filter(None, segments):
+        line = "L".join(f"{x:.1f} {y:.1f}" for x, y in points)
+        if area:
+            parts.append(f"M{points[0][0]:.1f} {height}L{line}V{height}Z")
+        else:
+            parts.append(f"M{line}h.01")   # h.01: ein einzelner Wert bleibt als Punkt sichtbar
+    return "".join(parts)
 
 
 def _first_error(failed: list[VolumeStatus]) -> str | None:

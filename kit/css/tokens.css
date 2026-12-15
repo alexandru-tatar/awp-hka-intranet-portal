@@ -9,6 +9,9 @@
   --accent-strong: #990b24;                          /* hover / pressed */
   --danger: #990b24;       --success: #288732;
   --warn-ink: #7a4b00;     --warn-bg: #fff4d6;
+  --warn: #f0a820;         /* chart fill, always hatched with --warn-ink; tells apart from green and red with colour blindness */
+  /* status colours on the dark situation banner (background --ink) */
+  --success-on-ink: #5fc46c; --warn-on-ink: #ffd98a; --danger-on-ink: #f0503c; --ink-muted-inv: #b8b8b8;
   --border-ui: #6e6e6e;    /* borders of inputs/buttons (non-text contrast) */
   --border-soft: #d8d8d8;  /* purely decorative dividers */
   --focus: #1e4696;        /* HKA blue: stays visible next to red buttons */

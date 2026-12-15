@@ -15,6 +15,7 @@ from portal.backup import BackupStatus, RunInfo, VolumeStatus, write_backup_stat
 from portal.core.config import ConfigError, load_config
 from portal.registry import Prober, ProbeHistory
 from portal.registry.history import HOUR, MIGRATIONS
+from portal.service.monitor_service import _spark
 
 T0 = 1_764_550_800  # 2026-12-01 01:00 UTC, volle Stunde
 
@@ -175,9 +176,9 @@ def csrf(client) -> str:
 
 
 def row(html: str, slug: str) -> str:
-    """Tabellenzeile einer App."""
+    """Panel einer App."""
     start = html.index(f'<span class="muted small mono">{slug}</span>')
-    return html[html.rindex("<tr", 0, start):html.index("</tr>", start)]
+    return html[html.rindex('<li class="tile ', 0, start):html.index("</li>", start)]
 
 
 def test_page_shows_kpis_and_backup_state_per_app(admin, backup_env):
@@ -192,6 +193,34 @@ def test_page_shows_kpis_and_backup_state_per_app(admin, backup_env):
     assert "Bei 5 Anwendung(en) fehlt eine aktuelle Sicherung." in html
     assert 'href="/_portal/status/noten"' in html
     assert 'src="/_portal/status/monitor.js"' in html
+
+
+def test_dashboard_shows_situation_timelines_and_response_curve(admin, history):
+    """Lagebanner, Zeitleiste aller Apps und Antwortzeit-Kurve aus dem Prüfverlauf; ohne Inline-Styles (CSP)."""
+    service = admin.app.state.portal.monitor_service
+    service._history = history
+    service._clock = lambda: datetime.fromtimestamp(history.now(), timezone.utc)
+    for hour, ok in ((3, True), (2, True), (1, False)):
+        history.clock.now = T0 - hour * HOUR
+        history.record_probe("raumbuchung", ok, 40 if ok else None)
+        history.record_probe("noten", True, 20)
+    history.record_event("raumbuchung", "healthy", "unhealthy")
+    history.clock.now = T0
+    html = admin.get("/_portal/status").text
+    assert "hero--bad" in html and "1 Anwendung gestört" in html and "Beginn vor 1 Std." in html
+    assert "2 Prüfungen, 1 fehlgeschlagen" in html                                   # alle Apps zusammen
+    assert 'class="plot__line"' in row(html, "raumbuchung") and "Ø 40 ms" in row(html, "raumbuchung")
+    assert 'class="plot__line"' not in row(html, "antraege")                              # nie geprüft
+    assert "Langsamste Antwort (p95) · Raumbuchung" in html
+    assert "style=" not in html
+    # Das Banner zeigt immer die Gesamtlage, auch wenn die Suche die gestörte App ausblendet.
+    assert "1 Anwendung gestört" in admin.get("/_portal/status?q=noten").text
+
+
+def test_spark_breaks_at_hours_without_measurement():
+    assert _spark([None, None]) is None
+    assert _spark([10, None, 5, 10]).count("M") == 2
+    assert _spark([10, None, 5, 10], area=True).count("Z") == 2
 
 
 def test_problems_come_first_and_filters_work(admin, backup_env):

@@ -106,7 +106,6 @@ maintenance.body: The portal is not reachable right now. Please try again later.
 
 status.title: Operating status
 status.caption: All registered apps
-status.col.app: App
 status.col.version: Version
 status.col.status: Status
 status.col.last_probe: Last check
@@ -148,9 +147,6 @@ monitor.col.availability: Availability (24 h)
 monitor.col.response: Response time
 monitor.col.backup: Backup
 monitor.availability_7d: "7 days: {value}"
-monitor.response.stats: "avg {avg} · p95 {p95} ms"
-monitor.deployed: deployed
-monitor.checked: checked
 monitor.backup.all: Back up all
 monitor.backup.now: Back up now
 monitor.backup.requesting: Requesting …
@@ -182,6 +178,26 @@ monitor.uptime.none: No checks in the last 24 hours yet
 monitor.uptime.label: "Availability in 24 hours {percent}, hours with failures: {hours}"
 monitor.bucket.none: "{span}: no check"
 monitor.bucket.label: "{span}: {checks} checks, {failures} failed"
+monitor.hero.label: Current situation
+monitor.hero.ok: All applications operational
+monitor.hero.warn: No outage, but items to check
+monitor.hero.bad_one: 1 application disrupted
+monitor.hero.bad_many: "{n} applications disrupted"
+monitor.hero.none: No applications yet
+monitor.hero.since: "started {time}"
+monitor.hero.fleet: All applications, last 24 hours
+monitor.kpi.of: "of {total}"
+monitor.kpi.slowest: "Slowest response (p95) · {name}"
+monitor.legend.label: Legend
+monitor.legend.response: average response time per hour
+monitor.legend.ok: no outage
+monitor.legend.partial: partial outage
+monitor.legend.down: down
+monitor.legend.none: no check
+monitor.bucket.response: ", avg {ms} ms"
+monitor.backup.heading: Backups
+monitor.backup.coverage: "{ok} of {total} applications have a current backup"
+monitor.backup.last_run: Last run
 monitor.ago.seconds: "{n} s ago"
 monitor.ago.minutes: "{n} min ago"
 monitor.ago.hours: "{n} h ago"
