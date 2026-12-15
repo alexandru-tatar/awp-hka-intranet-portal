@@ -1,8 +1,8 @@
 """AppCreationService: eine App im lokalen GitLab anlegen (HKA-177, vorher GitHub in HKA-82).
 
 Alle Prüfungen laufen vor dem ersten Schreiben. Danach: Name reservieren, den Golden Master in die Gruppe der Apps forken,
-auf den Fork warten und die Fork-Beziehung lösen, Slug im Manifest setzen, Zweig ``develop``, Topic, Person als Developer
-aufnehmen, zuletzt ``main`` schützen (danach pusht niemand mehr direkt auf ``main``). Scheitert ein Schritt nach dem
+auf den Fork warten, Slug im Manifest setzen, Zweig ``develop``, Topic und Ziel der Merge Requests (eigenes Projekt), Person
+als Developer aufnehmen, zuletzt ``main`` schützen (danach pusht niemand mehr direkt auf ``main``). Scheitert ein Schritt nach dem
 Anlegen, wird nichts gelöscht.
 """
 
@@ -173,8 +173,6 @@ class AppCreationService:
             url = str(project.get("web_url") or f"{self._cfg.gitlab_url}/{repo}")
             step = "warten"
             topics = self._wait_for_fork(project_id)
-            step = "fork_loesen"
-            self._gitlab.unlink_fork(project_id)
             step = "slug"
             found = self._gitlab.file(project_id, "manifest.json")
             if found is None:
@@ -184,8 +182,8 @@ class AppCreationService:
                                   f"Slug auf {slug} gesetzt (Portal)")
             step = "develop"
             self._gitlab.create_branch(project_id, "develop", "main")
-            step = "topic"
-            self._gitlab.add_topic(project_id, topics, self._cfg.topic)
+            step = "einstellungen"
+            self._gitlab.configure(project_id, topics, self._cfg.topic)
             step = "mitglied"
             self._gitlab.add_member(project_id, user_id)
             step = "schutz"

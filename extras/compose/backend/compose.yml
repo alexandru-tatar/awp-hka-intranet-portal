@@ -2,6 +2,7 @@
 # Das Portal prüft nur die Assertion des Security-Gateways und beantwortet dessen Registry-Fragen.
 # Aufruf: über awp-hka-security-gateway/server/compose.yml (lokal) bzw. vm/compose.yml (VM) per include.
 # Kein Hostport: erreichbar nur über das Gateway (Netz "portal"); Prober erreicht die Apps im Netz "apps".
+# Netz "egress" (HKA-177): ausgehende Verbindungen zum GitLab für "Neue App"; eingehend bleibt alles über das Gateway.
 # Werte, die sich zwischen lokal und VM unterscheiden, kommen aus der .env des einbindenden Ordners.
 name: hka-portal-backend
 
@@ -25,7 +26,7 @@ services:
       # Datensicherung (HKA-85): status.json gehört root und ist nur lesbar, requests/ gehört der UID des Portals.
       - ${PORTAL_BACKUP_SOURCE:-../../../.local/portal/backup}:/var/lib/portal/backup:rw
     secrets: [registry_service_token, gitlab_token, gitlab_ca]
-    networks: [portal, apps]
+    networks: [portal, apps, egress]
     # HKA-161: "healthy" erst, wenn das Portal bedient. Ohne Prüfung gilt der Container nach docker start schon nach 0,2 s als
     # "Up", bedient aber erst nach rund 5 s; das Gateway (depends_on) und docker ps sähen zu früh grün. /readyz ist von der
     # Anmeldung ausgenommen, die Prüfung braucht kein Secret und keinen Port nach außen (Aufruf im Container, Loopback).
@@ -47,6 +48,7 @@ networks:
   apps:
     name: hka-portal-apps       # fester Name: tools/deploy.sh startet App-Container darin (PORTAL_NETZ)
     internal: true
+  egress: {}                    # HKA-177: ausgehend, nur für die GitLab-API (iwi-hean-06); die VM selbst hat kein Internet
 
 secrets:
   registry_service_token:

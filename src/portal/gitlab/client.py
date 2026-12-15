@@ -158,14 +158,6 @@ class GitLabClient:
             raise GitLabError("fork", response.status_code)
         return data
 
-    def unlink_fork(self, project_id: int) -> None:
-        """Die Fork-Beziehung lösen: Merge Requests gehen dann nie aus Versehen an den Golden Master.
-
-        :param project_id: Nummer des Projekts
-        :raises GitLabError: Bei Fehlern
-        """
-        self._call("unlink_fork", "DELETE", f"/projects/{project_id}/fork", expect=(204, 304))
-
     def put_file(self, project_id: int, path: str, text: str, last_commit_id: str, message: str,
                  branch: str = "main") -> None:
         """Eine vorhandene Datei ersetzen. Scheitert, wenn sich die Datei inzwischen geändert hat.
@@ -192,16 +184,19 @@ class GitLabClient:
         self._call("create_branch", "POST", f"/projects/{project_id}/repository/branches", expect=(201,),
                    params={"branch": branch, "ref": ref})
 
-    def add_topic(self, project_id: int, topics: list[str], topic: str) -> None:
-        """Ein Topic ergänzen, vorhandene bleiben.
+    def configure(self, project_id: int, topics: list[str], topic: str) -> None:
+        """Topic ergänzen (vorhandene bleiben) und Merge Requests standardmäßig ins eigene Projekt richten.
+
+        Die Fork-Beziehung zum Golden Master bleibt: Sie zu lösen darf nur ein Owner, der Bot ist Maintainer. Mit
+        ``mr_default_target_self`` zeigt ein neuer Merge Request trotzdem nie auf den Golden Master.
 
         :param project_id: Nummer des Projekts
         :param topics: Topics des Projekts
         :param topic: Neues Topic
         :raises GitLabError: Bei Fehlern
         """
-        if topic not in topics:
-            self._call("add_topic", "PUT", f"/projects/{project_id}", json={"topics": [*topics, topic]})
+        self._call("configure", "PUT", f"/projects/{project_id}", json={
+            "topics": topics if topic in topics else [*topics, topic], "mr_default_target_self": True})
 
     def add_member(self, project_id: int, user_id: int, access_level: int = DEVELOPER) -> None:
         """Eine Person ins Projekt aufnehmen (Developer: darf auf ``develop`` pushen, nicht auf ``main``).

@@ -148,8 +148,9 @@ bekommen 403. Die Rolle `app-creator` vergibt ein Admin auf der Verwaltungsseite
 2. Golden Master gibt es, das Konto der Person ist im GitLab aktiv (mindestens einmal angemeldet und freigeschaltet), das Projekt
    `<namespace>/app-<slug>` gibt es noch nicht.
 3. Slug in der Registry reservieren (`reserve` in `Registrar` bzw. `DbRegistrar`, Besitzer `<namespace>/app-<slug>`). Ein vergebener oder gesperrter Name wird abgelehnt (PF-202).
-4. Golden Master in die Gruppe forken, warten bis der Fork fertig ist, die Fork-Beziehung lösen, nur den Slug in `manifest.json`
-   ersetzen, Zweig `develop`, Topic `hka-app`, Person als Developer aufnehmen, zuletzt `main` schützen (niemand pusht direkt,
+4. Golden Master in die Gruppe forken, warten bis der Fork fertig ist, nur den Slug in `manifest.json` ersetzen, Zweig `develop`,
+   Topic `hka-app` und Merge Requests standardmäßig ins eigene Projekt (`mr_default_target_self`; die Fork-Beziehung zu lösen
+   dürfte nur ein Owner), Person als Developer aufnehmen, zuletzt `main` schützen (niemand pusht direkt,
    mergen dürfen nur Maintainer, kein Force-Push). Eine Pflicht-Freigabe für Merge Requests gibt es nur in GitLab Premium.
 
 Scheitert ein Schritt vor dem Anlegen, wird die Reservierung aufgehoben. Scheitert er danach, bleibt alles stehen und die Antwort
@@ -177,8 +178,8 @@ mit Person, Zeit und App in `app_creation.audit_file` (JSON-Zeilen) und im Log.
    Gruppe nicht lesen darf.
 3. Token und das Zertifikat des GitLab (selbst signiert) als Docker-Secret auf den Server legen (`HKA_GITLAB_TOKEN_SOURCE`,
    `HKA_GITLAB_CA_SOURCE`, `docs/05-compose.md`). Das Token gehört nie in dieses Repository, in eine Antwort oder in ein Log.
-4. In der Konfiguration den Abschnitt `app_creation` eintragen (Beispiel, auskommentiert, in `dev/gateway.dev.yml` und
-   `dev/gateway.vm.yml`); `registry.db` oder `registry.owners_file` muss gesetzt sein.
+4. In der Konfiguration den Abschnitt `app_creation` eintragen (Beispiel, auskommentiert, in `dev/gateway.dev.yml`;
+   eingeschaltet in `dev/gateway.vm.yml`); `registry.db` oder `registry.owners_file` muss gesetzt sein.
 
 **Nachweis für AK1** (nur mit echtem GitLab): als Person mit der Rolle `app-creator` die Seite benutzen und den Link des Projekts in
 Jira festhalten. Erwartet: Projekt mit `main`, `develop` und geschütztem `main`, die Person als Developer, Zeile im Protokoll.

@@ -31,8 +31,8 @@ class FakeGitLab:
     :ivar users: Konten mit ihrem Zustand (``active``, ``blocked_pending_approval`` …)
     :ivar projects: Angelegte Projekte nach Nummer
     :ivar taken: Weitere vorhandene Projektpfade (ohne Inhalt)
-    :ivar fail: Schritt (``fork``, ``unlink_fork``, ``put_file``, ``create_branch``, ``topics``, ``add_member``,
-        ``protect``) und HTTP-Status
+    :ivar fail: Schritt (``fork``, ``put_file``, ``create_branch``, ``configure``, ``add_member``, ``protect``) und
+        HTTP-Status
     :ivar pending_polls: So oft meldet ein neuer Fork noch ``started``
     :ivar fork_status: Endzustand des Forks (``finished`` oder ``failed``)
     :ivar calls: Alle Aufrufe als ``(Methode, Pfad)``
@@ -143,12 +143,7 @@ class FakeGitLab:
         rest = m[2] or ""
 
         if rest == "/fork" and method == "DELETE":
-            if "unlink_fork" in self.fail:
-                return self._respond(self.fail["unlink_fork"])
-            if not project["forked"]:
-                return httpx.Response(304)
-            project["forked"] = False
-            return httpx.Response(204)
+            return self._respond(403, {"message": "403 Forbidden"})   # nur Owner; der Bot ist Maintainer
         if rest == "/repository/files/manifest.json":
             if method == "GET":
                 return self._respond(200, {"content": base64.b64encode(project["manifest"].encode()).decode(),
@@ -168,9 +163,10 @@ class FakeGitLab:
             project["branches"].add(query["branch"])
             return self._respond(201, {"name": query["branch"]})
         if rest == "" and method == "PUT":
-            if "topics" in self.fail:
-                return self._respond(self.fail["topics"])
+            if "configure" in self.fail:
+                return self._respond(self.fail["configure"])
             project["topics"] = body["topics"]
+            project["mr_target_self"] = body.get("mr_default_target_self", False)
             return self._respond(200, self._project_view(project))
         if rest == "/members" and method == "POST":
             if "add_member" in self.fail:

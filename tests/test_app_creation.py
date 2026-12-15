@@ -94,7 +94,8 @@ def test_api_creates_project_with_branches_topic_member_and_protected_main(creat
     assert r.json() == {"slug": "urlaubsantrag", "repo": REPO, "url": f"{WEB}/{REPO}"}
     project = creator.project()
     assert project["from"] == "vorlagen/awp-hka-gold-python" and project["visibility"] == "private"
-    assert project["forked"] is False                                 # keine Merge Requests an den Golden Master
+    assert project["mr_target_self"] is True                          # Merge Requests nie an den Golden Master
+    assert not any(method == "DELETE" and path.endswith("/fork") for method, path, _ in writes(creator))   # nur Owner
     assert project["branches"] == {"main", "develop"}
     assert project["topics"] == ["hka-app"]
     assert project["members"] == {105: 30}                            # erika als Developer
@@ -330,8 +331,8 @@ def test_failure_before_the_project_exists_releases_the_name(creator):
     assert creator.post_api().status_code == 201     # derselbe Name ist wieder frei
 
 
-@pytest.mark.parametrize("step,fail", [("fork_loesen", "unlink_fork"), ("slug", "put_file"),
-                                       ("develop", "create_branch"), ("topic", "topics"),
+@pytest.mark.parametrize("step,fail", [("slug", "put_file"),
+                                       ("develop", "create_branch"), ("einstellungen", "configure"),
                                        ("mitglied", "add_member"), ("schutz", "protect")])
 def test_failure_after_creation_reports_the_step_and_keeps_everything(creator, step, fail):
     creator.fake.fail[fail] = 500

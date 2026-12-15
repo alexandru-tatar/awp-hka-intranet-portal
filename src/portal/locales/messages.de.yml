@@ -381,10 +381,9 @@ neue_app.step.reservieren: Namen reservieren
 neue_app.step.protokollieren: Anlage protokollieren
 neue_app.step.anlegen: Projekt anlegen
 neue_app.step.warten: Auf die Dateien der Vorlage warten
-neue_app.step.fork_loesen: Verbindung zur Vorlage lösen
 neue_app.step.slug: Kurznamen in manifest.json setzen
 neue_app.step.develop: Zweig develop anlegen
-neue_app.step.topic: Topic setzen
+neue_app.step.einstellungen: Projekt einstellen
 neue_app.step.mitglied: Sie ins Projekt aufnehmen
 neue_app.step.schutz: Schutz für main einrichten
 neue_app.done.eyebrow: Fertig
