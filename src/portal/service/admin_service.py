@@ -31,6 +31,7 @@ class AdminAppDTO:
     :ivar category: Menükategorie, ``None`` bei einer stillgelegten App
     :ivar roles: Rollen, die die App sehen dürfen
     :ivar retired_at: Zeitpunkt der Stilllegung, sonst ``None``
+    :ivar icon: Icon aus dem Manifest
     """
     slug: str
     name: str
@@ -40,6 +41,22 @@ class AdminAppDTO:
     category: str | None
     roles: tuple[str, ...]
     retired_at: str | None = None
+    icon: str = "info"
+
+
+@dataclass(frozen=True, slots=True)
+class AdminAppListDTO:
+    """Die Übersicht der Apps nach Filter und Suche.
+
+    :ivar apps: Gefundene Apps, nach Namen sortiert, stillgelegte zuletzt
+    :ivar counts: Anzahl je Filter, ohne die Suche
+    :ivar filter: Aktiver Filter
+    :ivar q: Suchtext
+    """
+    apps: list[AdminAppDTO]
+    counts: dict[str, int]
+    filter: str
+    q: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,6 +131,7 @@ class AdminService:
             AdminAppDTO(
                 slug=app.slug, name=app.name, owner=entries[app.slug].owner if app.slug in entries else None,
                 version=app.version, status=app.status, category=app.category, roles=tuple(sorted(app.roles)),
+                icon=app.menu_icon,
             )
             for app in snapshot.values()
         ]
@@ -125,6 +143,41 @@ class AdminService:
             for entry in entries.values() if entry.retired_at is not None and entry.slug not in snapshot
         ]
         return sorted(result, key=lambda app: app.slug)
+
+    def find_app(self, slug: str) -> AdminAppDTO:
+        """Eine aktive oder stillgelegte App.
+
+        :param slug: Name der App
+        :return: Die App
+        :rtype: AdminAppDTO
+        :raises NotFoundError: Falls es die App nicht gibt
+        """
+        for app in self.find_apps():
+            if app.slug == slug:
+                return app
+        raise NotFoundError(slug)
+
+    def search_apps(self, status_filter: str = "all", q: str = "") -> AdminAppListDTO:
+        """Apps für die Übersicht: nach Status gefiltert, Suche in Name, Kurzname und Besitzer.
+
+        :param status_filter: ``all``, ``healthy``, ``attention`` (aktiv, aber nicht in Betrieb) oder ``retired``;
+            Unbekanntes gilt als ``all``
+        :param q: Suchtext
+        :return: Gefundene Apps und die Anzahl je Filter
+        :rtype: AdminAppListDTO
+        """
+        groups = {"all": self.find_apps()}
+        groups["healthy"] = [app for app in groups["all"] if app.status == "healthy"]
+        groups["attention"] = [app for app in groups["all"] if app.status not in ("healthy", "retired")]
+        groups["retired"] = [app for app in groups["all"] if app.status == "retired"]
+        status_filter = status_filter if status_filter in groups else "all"
+        q = q.strip()[:100]
+        needle = q.casefold()
+        found = [app for app in groups[status_filter]
+                 if needle in f"{app.name} {app.slug} {app.owner or ''}".casefold()]
+        return AdminAppListDTO(
+            apps=sorted(found, key=lambda app: (app.status == "retired", app.name.casefold())),
+            counts={key: len(apps) for key, apps in groups.items()}, filter=status_filter, q=q)
 
     def find_grants(self) -> list[GrantDTO]:
         """Alle Grants, nach Subject sortiert.
@@ -181,14 +234,16 @@ class AdminService:
         app = self._registry.snapshot().apps.get(slug)
         self._record(admin, "app_roles", slug, before, sorted(set(roles)), label=app.name if app else None)
 
-    def set_grant(self, sub: str, roles: list[str], admin: SessionDTO) -> None:
+    def set_grant(self, sub: str, roles: list[str], admin: SessionDTO, *, label: str | None = None) -> None:
         """Die zusätzlichen Rollen eines Subjects setzen; ohne Rollen entfällt der Eintrag.
 
-        Die Rollen gelten ab der nächsten Anmeldung der Person.
+        Das Anmeldesystem wertet die Rollen bei der nächsten Anmeldung aus, sofern es die Datei liest. Das Recht,
+        Apps anzulegen, prüft das Portal selbst und sofort (``AppCreationService.may_create``).
 
         :param sub: Subject des IdP
         :param roles: Zusätzliche Rollen, alle aus dem Vokabular
         :param admin: Plattform-Admin, für Log und Änderungsprotokoll
+        :param label: Anzeigename der Person für das Änderungsprotokoll
         :raises AdminReadOnlyError: Falls nicht geschrieben werden darf
         :raises InvalidInputError: Falls das Subject leer ist oder eine Rolle unbekannt
         :raises RegistryError: Falls die Datei nicht geschrieben werden kann
@@ -205,28 +260,9 @@ class AdminService:
             raise RegistryError(f"Schreiben nicht möglich: {exc}") from exc
         logger.info("admin_action action=set_grant sub={} roles={} admin={}", sub, sorted(roles), admin.sub)
         if roles:
-            self._record(admin, "grant_set", sub, before, roles)
+            self._record(admin, "grant_set", sub, before, roles, label=label)
         elif before is not None:  # ohne Rollen entfällt der Eintrag: wie Löschen
-            self._record(admin, "grant_delete", sub, before, None)
-
-    def delete_grant(self, sub: str, admin: SessionDTO) -> None:
-        """Den Grant eines Subjects löschen.
-
-        :param sub: Subject des IdP
-        :param admin: Plattform-Admin, für Log und Änderungsprotokoll
-        :raises AdminReadOnlyError: Falls nicht geschrieben werden darf
-        :raises NotFoundError: Falls es keinen Grant für das Subject gibt
-        :raises RegistryError: Falls die Datei nicht geschrieben werden kann
-        """
-        grants = self._grant_store()
-        try:
-            before = grants.delete(sub)
-        except OSError as exc:
-            raise RegistryError(f"Schreiben nicht möglich: {exc}") from exc
-        if before is None:
-            raise NotFoundError(sub)
-        logger.info("admin_action action=delete_grant sub={} admin={}", sub, admin.sub)
-        self._record(admin, "grant_delete", sub, before, None)
+            self._record(admin, "grant_delete", sub, before, None, label=label)
 
     def _record(self, admin: SessionDTO, action: str, obj: str, old: Collection[str] | None,
                 new: Collection[str] | None, *, label: str | None = None) -> None:

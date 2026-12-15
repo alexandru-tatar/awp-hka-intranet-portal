@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{#- Eine Person: große Schalter für das, was das Portal selbst prüft, weitere Rollen eingeklappt darunter. -#}
+{% from "macros/fields.html" import error_summary %}
+{% from "macros/roles.html" import role_bar, role_name, role_picker, switch_card %}
+
+{% macro right_card(key, r, on, may_change) -%}
+{%- set from_login = r.via_login and not r.granted %}
+{{ switch_card('rights', key, t('person.' ~ key ~ '.name'), t('person.from_login') if from_login else t('person.' ~ key ~ '.desc'),
+               on or from_login, from_login or not may_change, big=True) }}
+{%- endmacro %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="{{ t('monitor.detail.breadcrumb') }}">
+  <a href="/_portal/admin/personen">{{ t('people.title') }}</a> <span aria-hidden="true">/</span> <span aria-current="page">{{ person.name }}</span>
+</nav>
+<header class="app-head">
+  <span class="avatar avatar--big" aria-hidden="true">{{ person.initials }}</span>
+  <div>
+    <h1 class="detail__title">{{ person.name }}</h1>
+    <p class="muted">{% if person.last_seen %}{{ t('people.last_seen', date=person.last_seen | datum) }}{% else %}{{ t('person.unknown') }}{% endif %}</p>
+  </div>
+</header>
+
+{% if notice %}<div class="notice" role="status"><p>{{ t('admin.notice.' ~ notice) }}</p></div>{% endif %}
+{% if error %}{{ error_summary(t('admin.error.title'), [('rights-heading', t('admin.error.' ~ error))]) }}{% endif %}
+
+<div class="admin-app">
+  <section aria-labelledby="rights-heading">
+    <h2 id="rights-heading" tabindex="-1">{{ t('person.heading') }}</h2>
+    <p class="muted">{{ t('person.intro') }}</p>
+    {% if not can_grant_apps %}<div class="notice notice--warn"><p>{{ t('person.apps.read_only') }}</p></div>{% endif %}
+    {% if not can_grant_docs %}<div class="notice notice--warn"><p>{{ t('person.docs.read_only') }}</p></div>{% endif %}
+    <form class="role-form" method="post" action="/_portal/admin/person">
+      <input type="hidden" name="csrf" value="{{ user.csrf }}">
+      <input type="hidden" name="sub" value="{{ person.sub }}">
+      <div class="right-cards">
+        {{ right_card('apps', person.create_apps, 'apps' in rights, can_grant_apps) }}
+        {{ right_card('docs', person.edit_docs, 'docs' in rights, can_grant_docs) }}
+      </div>
+      {% if has_grants %}
+      <details class="more-roles"{% if extra or error %} open{% endif %}>
+        <summary>{{ t('person.more') }}{% if extra %} <span class="seg__count">{{ extra | length }}</span>{% endif %}</summary>
+        <div class="notice notice--warn"><p>{{ t('person.more_hint') }}</p></div>
+        {{ role_picker(roles, extra, not can_manage_grants) }}
+      </details>
+      {% endif %}
+      {% if can_grant_apps or can_grant_docs %}{{ role_bar(t('admin.roles.save'), person.name, count=False) }}{% endif %}
+    </form>
+  </section>
+
+  <aside>
+    <section class="panel" aria-labelledby="facts-heading">
+      <h2 id="facts-heading">{{ t('admin.app.facts') }}</h2>
+      <dl class="facts">
+        <div><dt>{{ t('person.login_roles') }}</dt><dd>{% for r in person.login_roles %}{{ role_name(r) }}{% if not loop.last %}<br>{% endif %}{% else %}{{ t('people.no_roles') }}{% endfor %}</dd></div>
+        <div><dt>{{ t('people.sub') }}</dt><dd class="mono small">{{ person.sub }}</dd></div>
+      </dl>
+    </section>
+  </aside>
+</div>
+{% endblock %}

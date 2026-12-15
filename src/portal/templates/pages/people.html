@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{#- Personenverwaltung: wer das Portal schon genutzt hat und was die Person darf. Ein Klick öffnet die Person. -#}
+{% from "macros/fields.html" import error_summary %}
+{% from "macros/roles.html" import role_name %}
+
+{% macro page_link(number, text) -%}
+<a class="btn btn--small" href="/_portal/admin/personen?filter={{ p.filter }}&amp;q={{ p.q | urlencode }}&amp;seite={{ number }}">{{ text }}</a>
+{%- endmacro %}
+
+{% macro right(label, r) -%}
+<span class="right{% if r.active %} right--on{% endif %}"><span class="right__box" aria-hidden="true"></span>{{ label }}<span class="visually-hidden">: {{ t('people.on' if r.active else 'people.off') }}</span></span>
+{%- endmacro %}
+
+{% block content %}
+<h1>{{ t('people.title') }}</h1>
+<p class="lead">{{ t('people.intro') }}</p>
+{% if error %}{{ error_summary(t('admin.error.title'), [('person-sub', t('admin.error.' ~ error))]) }}{% endif %}
+
+<div class="monitor__toolbar">
+  <nav aria-label="{{ t('people.filter.label') }}">
+    <ul class="seg">
+      {%- for f in p.counts %}
+      <li><a class="seg__item" href="/_portal/admin/personen?filter={{ f }}{% if p.q %}&amp;q={{ p.q | urlencode }}{% endif %}"
+             {%- if p.filter == f %} aria-current="page"{% endif %}>{{ t('people.filter.' ~ f) }} <span class="seg__count">{{ p.counts[f] }}</span></a></li>
+      {%- endfor %}
+    </ul>
+  </nav>
+  <form method="get" action="/_portal/admin/personen" role="search" class="monitor__search">
+    <input type="hidden" name="filter" value="{{ p.filter }}">
+    <label for="people-q" class="visually-hidden">{{ t('people.search.label') }}</label>
+    <span class="search__field">
+      <svg class="icon search__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input id="people-q" class="input search__input" name="q" type="search" value="{{ p.q }}" maxlength="100"
+             placeholder="{{ t('people.search.placeholder') }}">
+    </span>
+    <button type="submit" class="btn btn--small search__button">{{ t('monitor.search.button') }}</button>
+  </form>
+</div>
+
+{% if p.people %}
+<ul class="person-list">
+  {%- for person in p.people %}
+  <li>
+    <a class="person-row" href="/_portal/admin/person?sub={{ person.sub | urlencode }}">
+      <span class="avatar" aria-hidden="true">{{ person.initials }}</span>
+      <span class="person-row__who">
+        <span class="person-row__name">{{ person.name }}</span>
+        <span class="person-row__meta">
+          {%- for r in person.login_roles %}{{ role_name(r) }}{% if not loop.last %}, {% endif %}{% else %}{{ t('people.no_roles') }}{% endfor %} ·
+          {% if person.last_seen %}{{ t('people.last_seen', date=person.last_seen | datum) }}{% else %}{{ t('people.never') }}{% endif -%}
+        </span>
+      </span>
+      <span class="person-row__rights">
+        {{ right(t('people.right.apps'), person.create_apps) }}
+        {{ right(t('people.right.docs'), person.edit_docs) }}
+      </span>
+      <span class="cta person-row__cta" aria-hidden="true"></span>
+    </a>
+  </li>
+  {%- endfor %}
+</ul>
+{% if p.pages > 1 %}
+<nav class="pager" aria-label="{{ t('people.pager') }}">
+  {% if p.page > 1 %}{{ page_link(p.page - 1, t('people.previous')) }}{% endif %}
+  <span>{{ t('people.page', page=p.page, pages=p.pages) }}</span>
+  {% if p.page < p.pages %}{{ page_link(p.page + 1, t('people.next')) }}{% endif %}
+</nav>
+{% endif %}
+{% elif p.counts.all %}
+<div class="notice"><p>{{ t('people.no_match') }} <a href="/_portal/admin/personen">{{ t('admin.filter.reset') }}</a></p></div>
+{% else %}
+<div class="notice"><p>{{ t('people.empty') }}</p></div>
+{% endif %}
+
+<section class="panel person-add" aria-labelledby="person-add-heading">
+  <h2 id="person-add-heading">{{ t('people.add.heading') }}</h2>
+  <p id="person-sub-hint">{{ t('people.add.hint') }}</p>
+  <form method="get" action="/_portal/admin/person" class="person-add__form">
+    <label for="person-sub">{{ t('people.sub') }}</label>
+    <input id="person-sub" class="input" name="sub" type="text" maxlength="200" required aria-describedby="person-sub-hint">
+    <button type="submit" class="btn btn--secondary">{{ t('people.add.button') }}</button>
+  </form>
+</section>
+{% endblock %}

@@ -10,8 +10,8 @@ Die Oberfläche ist serverseitig gerendertes HTML (Jinja2) ohne JavaScript-Frame
 |---|---|
 | `base.html` | Rahmen: „Zum Inhalt springen", Entwicklungsbanner (nur `env: dev`), Kopf, Menü (nur angemeldet), Hauptbereich, Fußzeile |
 | `partials/` | `header.html`, `footer.html`, `nav.html` (Menübaum; auch Body von `GET /nav`) |
-| `pages/` | `home`, `status`, `status_app`, `admin`, `audit` (Änderungsprotokoll, HKA-141), `connections`, `logout`, `error`, `dev_login`, `dev_app` |
-| `macros/` | Wiederverwendbare Muster: `fields.html`, `dialog.html`, `table.html` |
+| `pages/` | `home`, `status`, `status_app`, `admin`, `admin_app` (eine App verwalten), `people` und `person` (Personen und ihre Rechte), `audit` (Änderungsprotokoll, HKA-141), `connections`, `logout`, `error`, `dev_login`, `dev_app` |
+| `macros/` | Wiederverwendbare Muster: `fields.html`, `dialog.html`, `table.html`, `roles.html` (Rollen-Marken und Rollen-Schalter) |
 
 Seiten erben von `base.html` und füllen `{% block content %}`. Gerendert wird immer über `Views.page(...)` (`web/views.py`); das
 Template bekommt `user` (die Session oder `None`), `request_id`, `nav_html` und die übergebenen Werte. Global verfügbar sind `t`
@@ -118,10 +118,10 @@ Die AWP-Dokumentation ist eine eigenständige Seite mit eigenem Stil (nicht das 
 
 **Rollen.** Lesen dürfen `docs.read_roles` (`all` = alle Angemeldeten, so in allen Konfigurationen; sonst eine
 Liste von Rollen). Anlegen, bearbeiten, wiederherstellen und löschen dürfen `docs.edit_roles` (Standard `maintainer`) und
-Personen, die `platform-admin` auf der Verwaltungsseite im Abschnitt „Dokumentation – Maintainer“ freigibt. Eine Freigabe gilt
-sofort, ohne neue Anmeldung, und liegt in `editors.json` im Docs-Speicher. Zur Auswahl stehen alle, die das Portal schon
+Personen, die `platform-admin` unter „Personen“ (`/_portal/admin/personen`) freigibt. Eine Freigabe gilt
+sofort, ohne neue Anmeldung, und liegt in `editors.json` im Docs-Speicher. In der Liste stehen alle, die das Portal schon
 genutzt haben (`people.json`: Subject, Name, Rollen, letzter Besuch; aktualisiert beim Aufruf von Startseite und Docs,
-höchstens einmal pro Stunde); sonst wird das Subject eingegeben. Testperson: `entwickler` (Eva Entwicklerin, Rolle
+höchstens einmal pro Stunde); sonst öffnet man die Person über ihr Subject. Testperson: `entwickler` (Eva Entwicklerin, Rolle
 `maintainer`). Im Gateway-Modus kommt die Rolle aus dem Claim `eduPersonEntitlement` = `urn:hka:portal:maintainer`
 (`dev/roles.yml`).
 

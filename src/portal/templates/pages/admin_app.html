@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{#- Eine App verwalten: wer sie sehen darf, Angaben aus dem Manifest, Entfernen. -#}
+{% from "macros/dialog.html" import dialog %}
+{% from "macros/fields.html" import error_summary %}
+{% from "macros/roles.html" import role_picker, role_bar %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="{{ t('monitor.detail.breadcrumb') }}">
+  <a href="/_portal/admin">{{ t('admin.title') }}</a> <span aria-hidden="true">/</span> <span aria-current="page">{{ app.name }}</span>
+</nav>
+
+<header class="app-head">
+  <span class="app-head__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="{{ kit.icons_url }}#i-{{ app.icon }}"></use></svg></span>
+  <div>
+    <h1 class="detail__title">{{ app.name }} <span class="badge badge--{{ app.status }} detail__badge">{{ t('status.' ~ app.status) }}</span></h1>
+    <p class="muted mono small">{{ app.slug }}</p>
+  </div>
+  {%- if app.status != 'retired' %}
+  <div class="detail__actions">
+    <a class="btn btn--small" href="/apps/{{ app.slug }}/">{{ t('monitor.detail.open') }}</a>
+    <a class="btn btn--small btn--quiet" href="/_portal/status/{{ app.slug }}">{{ t('admin.app.monitor') }}</a>
+  </div>
+  {%- endif %}
+</header>
+
+{% if notice %}<div class="notice" role="status"><p>{{ t('admin.notice.' ~ notice) }}</p></div>{% endif %}
+{% if error %}{{ error_summary(t('admin.error.title'), [('roles-heading', t('admin.error.' ~ error))]) }}{% endif %}
+{% if app.status == 'retired' %}<div class="notice"><p>{{ t('admin.app.retired', date=app.retired_at) }}</p></div>
+{% elif not can_manage_apps %}<div class="notice notice--warn"><p>{{ t('admin.read_only') }}</p></div>{% endif %}
+
+<div class="admin-app">
+  {%- if app.status != 'retired' %}
+  <section aria-labelledby="roles-heading">
+    <h2 id="roles-heading" tabindex="-1">{{ t('admin.app.roles_heading') }}</h2>
+    <p class="muted">{{ t('admin.app.roles_intro') }}</p>
+    <form id="roles-form" class="role-form" method="post" action="/_portal/admin/apps/{{ app.slug }}/roles">
+      <input type="hidden" name="csrf" value="{{ user.csrf }}">
+      {{ role_picker(roles, selected, not can_manage_apps) }}
+      {% if can_manage_apps %}{{ role_bar(t('admin.roles.save'), app.name) }}{% endif %}
+    </form>
+    <p class="muted small">{{ t('admin.apps.note') }}</p>
+  </section>
+  {%- endif %}
+
+  <aside>
+    <section class="panel" aria-labelledby="facts-heading">
+      <h2 id="facts-heading">{{ t('admin.app.facts') }}</h2>
+      <dl class="facts">
+        <div><dt>{{ t('admin.col.owner') }}</dt><dd>{{ app.owner or t('admin.owner.none') }}</dd></div>
+        <div><dt>{{ t('admin.col.version') }}</dt><dd>{{ app.version or t('status.unknown') }}</dd></div>
+        {%- if app.category %}
+        <div><dt>{{ t('admin.app.category') }}</dt><dd>{{ t('category.' ~ app.category) }}</dd></div>
+        {%- endif %}
+      </dl>
+    </section>
+    {%- if can_manage_apps and app.status != 'retired' %}
+    <section class="danger-zone" aria-labelledby="remove-heading">
+      <h2 id="remove-heading">{{ t('admin.app.remove_heading') }}</h2>
+      <p class="small">{{ t('admin.app.remove_intro') }}</p>
+      <form id="remove-form" method="post" action="/_portal/admin/apps/{{ app.slug }}/remove">
+        <input type="hidden" name="csrf" value="{{ user.csrf }}">
+        <button type="button" class="btn btn--secondary" data-dialog-open="remove-app">{{ t('admin.remove.button') }} …</button>
+      </form>
+    </section>
+    {{ dialog('remove-app', t('admin.remove.title', name=app.name), t('admin.remove.body', slug=app.slug), t('admin.remove.confirm'), submit_form='remove-form') }}
+    {%- endif %}
+  </aside>
+</div>
+{% endblock %}

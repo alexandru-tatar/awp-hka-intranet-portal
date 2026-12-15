@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Callable
 
 from fastapi import Request
 from fastapi.responses import HTMLResponse
@@ -35,7 +36,8 @@ def error_message_key(status: int) -> str:
 
 class Views:
     """Rendert Seiten im Rahmen des Portals."""
-    def __init__(self, templates_dir: Path, *, apps: AppService, t: Messages, kit: Kit, cfg: Config):
+    def __init__(self, templates_dir: Path, *, apps: AppService, t: Messages, kit: Kit, cfg: Config,
+                 may_create_apps: Callable[[SessionDTO], bool] = lambda _: False):
         """Konstruktor mit Templates und globalen Werten.
 
         :param templates_dir: Ordner mit den Jinja2-Templates
@@ -43,12 +45,13 @@ class Views:
         :param t: UI-Texte
         :param kit: Asset-URLs des Design-Kits
         :param cfg: Konfiguration
+        :param may_create_apps: Ob eine Person Apps anlegen darf (Link „Neue App“ im Kopf)
         """
         self._templates = Jinja2Templates(directory=str(templates_dir))
         docs_all = "*" in cfg.docs.read_roles
         docs_roles = frozenset(cfg.docs.read_roles) | frozenset(cfg.docs.edit_roles)
         self._templates.env.globals.update(
-            t=t, kit=kit, cfg=cfg,
+            t=t, kit=kit, cfg=cfg, may_create_apps=may_create_apps,
             can_read_docs=lambda user: bool(user and (docs_all or user.roles & docs_roles)))
         self._templates.env.filters["datum"] = _german_date
         self._apps = apps

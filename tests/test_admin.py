@@ -25,6 +25,7 @@ def make_client(env, *, write: bool = True, grants: bool = True, owners: bool = 
     """
     cfg = env / "gateway.dev.yml"
     text = cfg.read_text(encoding="utf-8").split("\nregistry:")[0].rstrip("\n") + "\n"
+    text = re.sub(r"(?m)^grants_file:.*\n", "", text)
     if grants:
         (env / "grants.yml").write_text("grants:\n  - sub: abc-1\n    roles: [pilot-tester]\n", encoding="utf-8")
         text += "grants_file: grants.yml\n"
@@ -47,7 +48,6 @@ def test_page_only_for_platform_admin(env):
     login(client, "alexandru")
     assert client.get(BASE).status_code == 403
     assert client.post(f"{BASE}/apps/noten/remove", data={"csrf": "x"}).status_code == 403
-    assert client.post(f"{BASE}/grants", data={"csrf": "x", "sub": "a"}).status_code == 403
 
 
 def test_header_link_only_for_platform_admin(env):
@@ -57,14 +57,13 @@ def test_header_link_only_for_platform_admin(env):
     assert BASE in login(client, "admin").get("/").text
 
 
-def test_page_lists_all_apps_with_status_roles_and_grants(admin):
+def test_page_lists_all_apps_with_status_and_roles(admin):
     r = admin.get(BASE)
     assert r.status_code == 200
     for slug in ("noten", "stundenplan", "nachricht", "antraege", "raumbuchung", "abschlussarbeiten"):
-        assert f"/_portal/admin/apps/{slug}/remove" in r.text
+        assert f'href="/_portal/admin/apps/{slug}"' in r.text
     assert "gestört" in r.text and "wird geprüft" in r.text and "in Betrieb" in r.text
     assert "von Hand eingerichtet" in r.text            # noch keine Besitzerdatei
-    assert "abc-1" in r.text and "pilot-tester" in r.text
 
 
 def test_remove_app_needs_csrf_and_removes_from_menu(env, admin):
@@ -84,7 +83,7 @@ def test_remove_app_needs_csrf_and_removes_from_menu(env, admin):
 
 def test_set_app_roles_rewrites_manifest_and_menu(env, admin):
     r = admin.post(f"{BASE}/apps/noten/roles", data={"csrf": csrf_of(admin), "roles": ["student", "pilot-tester"]})
-    assert r.status_code == 303 and r.headers["location"] == f"{BASE}?notice=app_roles"
+    assert r.status_code == 303 and r.headers["location"] == f"{BASE}/apps/noten?notice=app_roles"
     import json
     manifest = json.loads((env / "manifests" / "noten.json").read_text(encoding="utf-8"))
     assert manifest["roles"] == ["pilot-tester", "student"] and manifest["slug"] == "noten"
@@ -104,48 +103,23 @@ def test_set_app_roles_rejects_empty_and_unknown(admin, env):
     assert (env / "manifests" / "noten.json").read_bytes() == before
 
 
-def test_grants_set_change_and_delete(env, admin):
-    token = csrf_of(admin)
-    r = admin.post(f"{BASE}/grants", data={"csrf": token, "sub": "neu-2", "roles": ["employee", "pilot-tester"]})
-    assert r.status_code == 303
-    data = yaml.safe_load((env / "grants.yml").read_text(encoding="utf-8"))
-    assert data["grants"] == [{"sub": "abc-1", "roles": ["pilot-tester"]},
-                              {"sub": "neu-2", "roles": ["employee", "pilot-tester"]}]
-    admin.post(f"{BASE}/grants", data={"csrf": token, "sub": "abc-1", "roles": ["employee"]})
-    assert yaml.safe_load((env / "grants.yml").read_text(encoding="utf-8"))["grants"][0] == {"sub": "abc-1", "roles": ["employee"]}
-    assert admin.post(f"{BASE}/grants/delete", data={"csrf": "falsch", "sub": "abc-1"}).status_code == 400
-    assert admin.post(f"{BASE}/grants/delete", data={"csrf": token, "sub": "abc-1"}).status_code == 303
-    assert admin.post(f"{BASE}/grants/delete", data={"csrf": token, "sub": "abc-1"}).status_code == 404
-    # ohne Rollen entfällt der Eintrag
-    admin.post(f"{BASE}/grants", data={"csrf": token, "sub": "neu-2"})
-    assert yaml.safe_load((env / "grants.yml").read_text(encoding="utf-8"))["grants"] == []
-
-
-def test_grants_reject_empty_sub_and_unknown_role(admin, env):
-    before = (env / "grants.yml").read_bytes()
-    assert admin.post(f"{BASE}/grants", data={"csrf": csrf_of(admin), "sub": "  ", "roles": ["student"]}).status_code == 422
-    r = admin.post(f"{BASE}/grants", data={"csrf": csrf_of(admin), "sub": "x", "roles": ["gott"]})
-    assert r.status_code == 422
-    assert (env / "grants.yml").read_bytes() == before
-
-
-
-
 def test_read_only_page_shows_notice_and_refuses_changes(env):
     client = login(make_client(env, write=False), "admin")
     r = client.get(BASE)
-    assert r.status_code == 200 and "nur lesend" in r.text and "/remove" not in r.text
+    assert r.status_code == 200 and "nur lesend" in r.text
+    detail = client.get(f"{BASE}/apps/noten").text
+    assert "nur lesend" in detail and "/remove" not in detail and "Speichern" not in detail
+    assert re.search(r'value="student"[^>]* checked disabled', detail)
     token = csrf_of(client)
     assert client.post(f"{BASE}/apps/noten/remove", data={"csrf": token}).status_code == 403
     assert client.post(f"{BASE}/apps/noten/roles", data={"csrf": token, "roles": ["student"]}).status_code == 403
-    assert client.post(f"{BASE}/grants", data={"csrf": token, "sub": "x", "roles": ["student"]}).status_code == 403
     assert (env / "manifests" / "noten.json").exists()
 
 
 def test_without_registry_section_page_still_renders_read_only(env):
     client = login(make_client(env, owners=False, grants=False), "admin")
     r = client.get(BASE)
-    assert r.status_code == 200 and "nur lesend" in r.text and "Zusätzliche Rollen je Person" not in r.text
+    assert r.status_code == 200 and "nur lesend" in r.text
 
 
 def test_admin_config_needs_owners_file(env):
@@ -172,7 +146,7 @@ def test_missing_grants_file_is_allowed_with_admin_write_and_created_on_first_ch
     client = login(TestClient(create_app(cfg), follow_redirects=False), "admin")
     assert client.get(BASE).status_code == 200
     token = csrf_of(client)
-    assert client.post(f"{BASE}/grants", data={"csrf": token, "sub": "x", "roles": ["student"]}).status_code == 303
+    assert client.post(f"{BASE}/person", data={"csrf": token, "sub": "x", "roles": ["student"]}).status_code == 303
     assert yaml.safe_load((env / "neu" / "grants.yml").read_text(encoding="utf-8"))["grants"] == [
         {"sub": "x", "roles": ["student"]}]
 
@@ -187,7 +161,7 @@ def test_set_app_roles_on_old_manifest_without_english_fields(env, admin):
     path.write_text(json.dumps(manifest), encoding="utf-8")
     client = login(make_client(env), "admin")
     r = client.post(f"{BASE}/apps/noten/roles", data={"csrf": csrf_of(client), "roles": ["student"]})
-    assert r.status_code == 303 and r.headers["location"] == f"{BASE}?notice=app_roles"
+    assert r.status_code == 303 and r.headers["location"] == f"{BASE}/apps/noten?notice=app_roles"
     assert json.loads(path.read_text(encoding="utf-8"))["roles"] == ["student"]
 
 
@@ -195,3 +169,50 @@ def test_switcher_after_post_goes_home(admin):
     """Nach einem POST zeigt der Umschalter auf die Startseite, nicht auf die POST-Adresse."""
     r = admin.post(f"{BASE}/apps/noten/roles", data={"csrf": csrf_of(admin)})
     assert r.status_code == 422 and 'href="/sprache/en?next=/"' in r.text
+
+
+def checked_roles(html: str) -> set[str]:
+    """Eingeschaltete Rollen der Seite einer App."""
+    return set(re.findall(r'name="roles" value="([^"]+)" checked', html))
+
+
+def test_app_page_shows_roles_as_switches_with_plain_names(admin):
+    r = admin.get(f"{BASE}/apps/noten")
+    assert r.status_code == 200 and "<h1" in r.text and 'action="/_portal/admin/apps/noten/remove"' in r.text
+    assert checked_roles(r.text) == {"student"}
+    assert r.text.count('name="roles"') == 8 and "Studierende" in r.text and "Plattform-Admins" in r.text
+    admin.post(f"{BASE}/apps/noten/roles", data={"csrf": csrf_of(admin), "roles": ["employee", "lecturer"]})
+    page = admin.get(f"{BASE}/apps/noten?notice=app_roles").text
+    assert checked_roles(page) == {"employee", "lecturer"} and "wurden gespeichert" in page
+
+
+def test_app_page_is_only_for_platform_admin_and_known_apps(env, admin):
+    assert admin.get(f"{BASE}/apps/gibtsnicht").status_code == 404
+    client = login(make_client(env), "alexandru")
+    assert client.get(f"{BASE}/apps/noten").status_code == 403
+
+
+def test_app_page_keeps_the_selection_after_an_error(admin):
+    r = admin.post(f"{BASE}/apps/noten/roles", data={"csrf": csrf_of(admin)})
+    assert r.status_code == 422 and checked_roles(r.text) == set() and 'action="/_portal/admin/apps/noten/roles"' in r.text
+
+
+def test_retired_app_has_a_page_without_actions(admin):
+    admin.post(f"{BASE}/apps/noten/remove", data={"csrf": csrf_of(admin)})
+    r = admin.get(f"{BASE}/apps/noten")
+    assert r.status_code == 200 and "stillgelegt" in r.text
+    assert "/apps/noten/remove" not in r.text and 'name="roles"' not in r.text
+
+
+def test_overview_filters_and_searches(admin):
+    def found(query: str) -> set[str]:
+        return set(re.findall(r'class="app-card" href="/_portal/admin/apps/([^"]+)"', admin.get(BASE + query).text))
+    everything = found("")
+    assert found("?q=NOTEN") == {"noten"} and found("?q=gibtsnicht") == set()
+    assert "Keine Anwendung passt" in admin.get(f"{BASE}?q=gibtsnicht").text
+    healthy, attention = found("?filter=healthy"), found("?filter=attention")
+    assert healthy and attention and not healthy & attention and healthy | attention == everything
+    assert found("?filter=quatsch") == everything and found("?filter=retired") == set()
+    admin.post(f"{BASE}/apps/noten/remove", data={"csrf": csrf_of(admin)})
+    assert found("?filter=retired") == {"noten"}
+    assert "<script>x" not in admin.get(f"{BASE}?q=<script>x").text

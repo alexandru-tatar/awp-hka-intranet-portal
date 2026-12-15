@@ -65,6 +65,8 @@ docs/              diese Dokumentation (Markdown); docs/api/ = Sphinx-Konfigurat
 |---|---|---|
 | `/` | Session | Startseite mit Menü |
 | `/_portal/status` | `platform-admin` | Status aller Apps |
+| `/_portal/admin` | `platform-admin` | Apps verwalten ([07](07-registry-und-apps.md#verwaltungsseite-_portaladmin)) |
+| `/_portal/admin/personen`, `/_portal/admin/person?sub=…` | `platform-admin` | Personen und ihre Rechte |
 | `/_portal/connections` | Session | „Meine Verbindungen" |
 | `/_portal/docs` | Session (`docs.read_roles: all`); bearbeiten: Rolle `maintainer` oder Freigabe auf der Verwaltungsseite | AWP-Dokumentation mit Editor, Versionsverlauf und Seite „Letzte Änderungen“ ([06](06-oberflaeche.md#dokumentation-_portaldocs)) |
 | `/_portal/docs/api/…` | wie oben; ändern nur Maintainer, mit `X-CSRF-Token` | JSON: Seiten, Versionen, Wiederherstellen, Löschen, Hochladen von Bildern und PDFs |

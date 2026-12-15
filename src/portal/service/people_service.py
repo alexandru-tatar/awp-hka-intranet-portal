@@ -1,0 +1,246 @@
+"""PeopleService: Personen und ihre Rechte für die Verwaltungsseite (nur platform-admin).
+
+Bekannt ist, wer das Portal schon genutzt hat, wer eine Freigabe hat oder wer zusätzliche Rollen hat. Zwei Rechte prüft
+das Portal selbst, sie gelten deshalb sofort: Apps anlegen (``grants_file``) und Dokumentation bearbeiten
+(``editors.json``). Alle anderen zusätzlichen Rollen wertet erst das Anmeldesystem aus.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Final
+
+from .admin_service import AdminService
+from .app_creation_service import grantable_creator_role
+from .doc_service import DocService
+from .doc_write_service import DocWriteService
+from .exceptions import AdminReadOnlyError, DocsReadOnlyError, InvalidInputError
+from .session_dto import SessionDTO
+
+#: So viele Personen zeigt eine Seite der Liste.
+PAGE_SIZE: Final = 50
+
+
+@dataclass(frozen=True, slots=True)
+class RightDTO:
+    """Ein Recht einer Person.
+
+    :ivar granted: Auf der Verwaltungsseite freigegeben
+    :ivar via_login: Kommt aus einer Rolle der Anmeldung (Stand des letzten Besuchs), hier nicht änderbar
+    """
+    granted: bool
+    via_login: bool
+
+    @property
+    def active(self) -> bool:
+        """Ob die Person das Recht hat.
+
+        :return: ``True`` bei einer Freigabe oder einer Rolle aus der Anmeldung
+        :rtype: bool
+        """
+        return self.granted or self.via_login
+
+
+@dataclass(frozen=True, slots=True)
+class AdminPersonDTO:
+    """Eine Person auf der Verwaltungsseite.
+
+    :ivar sub: Subject des IdP
+    :ivar name: Anzeigename, ohne Besuch das Subject
+    :ivar last_seen: Letzter Besuch (ISO 8601), ``None`` ohne Besuch
+    :ivar login_roles: Rollen aus der Anmeldung beim letzten Besuch
+    :ivar extra_roles: Zusätzliche Rollen ohne die Rolle zum Anlegen von Apps
+    :ivar create_apps: Recht, Apps anzulegen
+    :ivar edit_docs: Recht, die Dokumentation zu bearbeiten
+    """
+    sub: str
+    name: str
+    last_seen: str | None
+    login_roles: tuple[str, ...]
+    extra_roles: tuple[str, ...]
+    create_apps: RightDTO
+    edit_docs: RightDTO
+
+    @property
+    def initials(self) -> str:
+        """Ein bis zwei Anfangsbuchstaben für das Namensfeld.
+
+        :return: Anfangsbuchstaben des ersten und letzten Namens, ohne Titel wie ``Prof.``
+        :rtype: str
+        """
+        words = [w for w in self.name.split() if w[0].isalpha() and not w.endswith(".")]
+        return (words[0][0] + (words[-1][0] if len(words) > 1 else "")).upper() if words else self.name[:1].upper()
+
+
+@dataclass(frozen=True, slots=True)
+class PeoplePageDTO:
+    """Eine Seite der Personenliste.
+
+    :ivar people: Personen dieser Seite, nach Namen sortiert
+    :ivar counts: Anzahl je Filter, ohne die Suche
+    :ivar filter: Aktiver Filter
+    :ivar q: Suchtext
+    :ivar found: Anzahl der Treffer auf allen Seiten
+    :ivar page: Nummer der Seite, ab 1
+    :ivar pages: Anzahl der Seiten, mindestens 1
+    """
+    people: list[AdminPersonDTO]
+    counts: dict[str, int]
+    filter: str
+    q: str
+    found: int
+    page: int
+    pages: int
+
+
+class PeopleService:
+    """Liest Personen und ändert ihre Rechte."""
+
+    def __init__(self, admin: AdminService, docs: DocService, docs_write: DocWriteService, *,
+                 creator_roles: tuple[str, ...], edit_roles: tuple[str, ...]) -> None:
+        """Konstruktor.
+
+        :param admin: Service der Verwaltungsseite, hält die zusätzlichen Rollen
+        :param docs: Lesender Service der Dokumentation, kennt Personen und Freigaben
+        :param docs_write: Schreibender Service der Dokumentation
+        :param creator_roles: Rollen, die Apps anlegen dürfen
+        :param edit_roles: Rollen, die die Dokumentation bearbeiten dürfen
+        """
+        self._admin = admin
+        self._docs = docs
+        self._docs_write = docs_write
+        self._creator_roles = frozenset(creator_roles)
+        self._edit_roles = frozenset(edit_roles)
+        role = grantable_creator_role(creator_roles)
+        self.creator_role: Final = role if role in admin.role_vocabulary else None
+
+    @property
+    def can_grant_apps(self) -> bool:
+        """Ob das Recht, Apps anzulegen, hier vergeben werden kann.
+
+        :return: ``True`` mit ``grants_file``, ``admin_write`` und einer passenden Rolle
+        :rtype: bool
+        """
+        return self._admin.can_manage_grants and self.creator_role is not None
+
+    @property
+    def can_grant_docs(self) -> bool:
+        """Ob das Recht, die Dokumentation zu bearbeiten, hier vergeben werden kann.
+
+        :return: ``True`` mit Speicherordner der Dokumentation
+        :rtype: bool
+        """
+        return self._docs.writable
+
+    def extra_role_choices(self, person: AdminPersonDTO) -> list[str]:
+        """Weitere Rollen zur Auswahl: ohne die, für die es einen eigenen Schalter gibt.
+
+        Eine Doku-Rolle, die die Person schon als zusätzliche Rolle hat, bleibt sichtbar, sonst ginge sie beim
+        Speichern verloren.
+
+        :param person: Die Person
+        :return: Rollen aus dem Vokabular
+        :rtype: list[str]
+        """
+        return [r for r in self._admin.role_vocabulary
+                if r != self.creator_role and (r not in self._edit_roles or r in person.extra_roles)]
+
+    def find_all(self) -> list[AdminPersonDTO]:
+        """Alle bekannten Personen, nach Namen sortiert.
+
+        :return: Die Personen
+        :rtype: list[AdminPersonDTO]
+        """
+        seen = {p.sub: p for p in self._docs.find_people()}
+        editors = {m.sub: m.name for m in self._docs.find_maintainers(tuple(self._edit_roles)) if m.added}
+        grants = {g.sub: g.roles for g in self._admin.find_grants()}
+        result = []
+        for sub in {**seen, **editors, **grants}:
+            person = seen.get(sub)
+            roles = frozenset(person.roles if person else ())
+            extra = grants.get(sub, ())
+            result.append(AdminPersonDTO(
+                sub=sub, name=(person.name if person else editors.get(sub)) or sub,
+                last_seen=person.last_seen if person else None, login_roles=tuple(sorted(roles)),
+                extra_roles=tuple(r for r in extra if r != self.creator_role),
+                create_apps=RightDTO(self.creator_role in extra, bool(self._creator_roles & roles)),
+                edit_docs=RightDTO(sub in editors, bool(self._edit_roles & roles)),
+            ))
+        return sorted(result, key=lambda p: (p.name.casefold(), p.sub))
+
+    def find(self, sub: str) -> AdminPersonDTO:
+        """Eine Person; auch eine, die das Portal noch nicht kennt, damit man sie vorab freigeben kann.
+
+        :param sub: Subject des IdP
+        :return: Die Person
+        :rtype: AdminPersonDTO
+        :raises InvalidInputError: Falls das Subject leer oder zu lang ist
+        """
+        sub = sub.strip()
+        if not sub or len(sub) > 200:
+            raise InvalidInputError("grant_sub")
+        no = RightDTO(False, False)
+        return next((p for p in self.find_all() if p.sub == sub), AdminPersonDTO(sub, sub, None, (), (), no, no))
+
+    def search(self, right_filter: str = "all", q: str = "", page: int = 1) -> PeoplePageDTO:
+        """Personenliste: nach Recht gefiltert, Suche in Name und Subject, seitenweise.
+
+        :param right_filter: ``all``, ``apps``, ``docs`` oder ``extra`` (weitere Rollen); Unbekanntes gilt als ``all``
+        :param q: Suchtext
+        :param page: Nummer der Seite; zu große oder kleine Werte landen auf der nächsten gültigen
+        :return: Die Seite
+        :rtype: PeoplePageDTO
+        """
+        everyone = self.find_all()
+        groups = {
+            "all": everyone,
+            "apps": [p for p in everyone if p.create_apps.active],
+            "docs": [p for p in everyone if p.edit_docs.active],
+        }
+        if self._admin.has_grants:
+            groups["extra"] = [p for p in everyone if p.extra_roles]
+        right_filter = right_filter if right_filter in groups else "all"
+        q = q.strip()[:100]
+        found = [p for p in groups[right_filter] if q.casefold() in f"{p.name} {p.sub}".casefold()]
+        pages = max(1, -(-len(found) // PAGE_SIZE))
+        page = min(max(page, 1), pages)
+        return PeoplePageDTO(
+            people=found[(page - 1) * PAGE_SIZE:page * PAGE_SIZE], counts={k: len(v) for k, v in groups.items()},
+            filter=right_filter, q=q, found=len(found), page=page, pages=pages)
+
+    def save(self, sub: str, rights: list[str], roles: list[str], admin: SessionDTO) -> None:
+        """Rechte und weitere Rollen einer Person setzen. Nur was sich ändert, wird geschrieben und protokolliert.
+
+        :param sub: Subject des IdP
+        :param rights: Eingeschaltete Rechte: ``apps`` und ``docs``
+        :param roles: Weitere zusätzliche Rollen
+        :param admin: Plattform-Admin, für Log und Änderungsprotokoll
+        :raises InvalidInputError: Bei ungültigem Subject oder unbekannter Rolle; dann ist nichts geändert
+        :raises AdminReadOnlyError: Falls zusätzliche Rollen hier nicht geändert werden dürfen
+        :raises DocsReadOnlyError: Falls die Dokumentation keinen Speicherordner hat
+        """
+        person = self.find(sub)
+        sub = person.sub
+        before = next((set(g.roles) for g in self._admin.find_grants() if g.sub == sub), set())
+        wanted = set(roles)
+        if "apps" in rights and not (person.create_apps.via_login and not person.create_apps.granted):
+            if self.creator_role is None:
+                raise AdminReadOnlyError
+            wanted.add(self.creator_role)
+        if not self._admin.can_manage_grants:  # gesperrte Schalter schickt der Browser nicht mit
+            if wanted - before:
+                raise AdminReadOnlyError
+            wanted = before
+        change_docs = ("docs" in rights) != person.edit_docs.granted and \
+            not (person.edit_docs.via_login and not person.edit_docs.granted)
+        # Erst alles prüfen, dann schreiben: ein Fehler soll keine halbe Änderung hinterlassen.
+        if any(role not in self._admin.role_vocabulary for role in wanted):
+            raise InvalidInputError("grant_roles_unknown")
+        if change_docs and not self.can_grant_docs:
+            raise DocsReadOnlyError
+        if wanted != before:
+            self._admin.set_grant(sub, sorted(wanted), admin, label=person.name if person.name != sub else None)
+        if change_docs and "docs" in rights:
+            self._docs_write.add_editor(admin, sub)
+        elif change_docs:
+            self._docs_write.remove_editor(admin, sub)

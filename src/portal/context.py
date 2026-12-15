@@ -26,7 +26,7 @@ from .registry.sources import RegistrySource
 from .service import AdminService, AppService, AuditService, DocService, DocWriteService, MonitorService, SessionService, \
     SessionWriteService
 from .gitlab import GitLabClient
-from .service import AppCreationService, CreationLog
+from .service import AppCreationService, CreationLog, PeopleService
 from .web.docs_page import DocsPage
 from .web.views import Views
 
@@ -53,6 +53,7 @@ class Portal:
     :ivar dev_users: Testpersonen, leer bei ``auth_mode: gateway``
     :ivar doc_service: Lesender Service der Dokumentation
     :ivar doc_write_service: Schreibender Service der Dokumentation
+    :ivar people_service: Personen und ihre Rechte auf der Verwaltungsseite
     :ivar docs_page: Rendert die Docs-Seite
     :ivar prober: Prüft ``/healthz`` der Apps und setzt den Status, ``None`` ohne ``registry.probe``
     :ivar monitor_service: Betriebsstatus mit Verlauf und Datensicherung (HKA-85)
@@ -75,6 +76,7 @@ class Portal:
     dev_users: Mapping[str, DevUser]
     doc_service: DocService
     doc_write_service: DocWriteService
+    people_service: PeopleService
     docs_page: DocsPage
     prober: Prober | None = None
     monitor_service: MonitorService | None = None
@@ -122,9 +124,13 @@ def build_portal(
     history = _build_history(cfg)
     gitlab = GitLabClient(cfg.app_creation, gitlab_http_client) if cfg.app_creation is not None else None
     app_creation_service = (
-        AppCreationService(cfg.app_creation, gitlab, registrar, CreationLog(cfg.app_creation.audit_file), sleep=sleep)
+        AppCreationService(cfg.app_creation, gitlab, registrar, CreationLog(cfg.app_creation.audit_file),
+                           grants=grants, sleep=sleep)
         if gitlab is not None and registrar is not None else None
     )
+    doc_service = DocService(docs)
+    doc_write_service = DocWriteService(docs, max_upload_bytes=cfg.docs.max_upload_bytes, audit=audit)
+    creator_roles = cfg.app_creation.creator_roles if cfg.app_creation is not None else ("app-creator", "platform-admin")
     return Portal(
         cfg=cfg,
         kit=kit,
@@ -136,10 +142,13 @@ def build_portal(
         session_service=SessionService(sessions) if sessions is not None else None,
         session_write_service=session_write_service,
         session_store=sessions,
-        views=Views(TEMPLATES_DIR, apps=app_service, t=t, kit=kit, cfg=cfg),
+        views=Views(TEMPLATES_DIR, apps=app_service, t=t, kit=kit, cfg=cfg,
+                    may_create_apps=app_creation_service.may_create if app_creation_service else lambda _: False),
         dev_users=dev_users,
-        doc_service=DocService(docs),
-        doc_write_service=DocWriteService(docs, max_upload_bytes=cfg.docs.max_upload_bytes, audit=audit),
+        doc_service=doc_service,
+        doc_write_service=doc_write_service,
+        people_service=PeopleService(admin_service, doc_service, doc_write_service, creator_roles=creator_roles,
+                                     edit_roles=cfg.docs.edit_roles),
         docs_page=DocsPage(),
         prober=(
             Prober(registry, cfg.apps, app_transport,

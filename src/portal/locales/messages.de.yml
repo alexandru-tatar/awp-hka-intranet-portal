@@ -219,73 +219,107 @@ monitor.day.none: "{day}: keine Prüfung"
 monitor.day.label: "{day}: {percent} verfügbar, {checks} Prüfungen, {failures} fehlgeschlagen"
 
 admin.title: Verwaltung
-admin.intro: Hier sehen Sie alle Anwendungen im Portal. Sie können Rollen einer Anwendung ändern, Anwendungen entfernen und Personen zusätzliche Rollen geben.
+admin.intro: Hier sehen Sie alle Anwendungen im Portal. Wählen Sie eine Anwendung, um zu ändern, wer sie sieht, oder um sie zu entfernen.
 admin.read_only: Die Verwaltung ist hier nur lesend eingerichtet. Änderungen sind nicht möglich.
 admin.notice.app_removed: Die Anwendung wurde entfernt. Sie ist nicht mehr im Menü.
 admin.notice.app_roles: Die Rollen der Anwendung wurden gespeichert. Das Menü zeigt sie sofort.
-admin.notice.grant_set: Die zusätzlichen Rollen wurden gespeichert. Sie gelten ab der nächsten Anmeldung der Person.
-admin.notice.grant_deleted: Die zusätzlichen Rollen wurden gelöscht. Das gilt ab der nächsten Anmeldung der Person.
 admin.error.title: Ihre Eingabe konnte nicht gespeichert werden
 admin.error.app_roles_empty: Wählen Sie mindestens eine Rolle. Eine Anwendung ohne Rolle sieht niemand.
 admin.error.app_roles_unknown: Eine der gewählten Rollen gibt es nicht. Bitte laden Sie die Seite neu.
 admin.error.grant_sub: Geben Sie das Subject der Person an (höchstens 200 Zeichen).
 admin.error.grant_roles_unknown: Eine der gewählten Rollen gibt es nicht. Bitte laden Sie die Seite neu.
 admin.apps.heading: Anwendungen
-admin.apps.caption: Alle Anwendungen mit Besitzer, Status und Rollen
 admin.apps.note: Registriert die Pipeline ein Manifest erneut, gelten wieder die Rollen aus dem Repository der Anwendung.
-admin.col.app: Anwendung
 admin.col.owner: Besitzer
 admin.col.version: Version
-admin.col.status: Status
-admin.col.roles: Rollen
-admin.col.actions: Aktion
-admin.col.sub: Subject
 admin.owner.none: von Hand eingerichtet
 admin.retired_since: seit {date}
-admin.roles.legend: Rollen
 admin.roles.save: Speichern
 admin.remove.button: Entfernen
 admin.remove.title: „{name}“ entfernen?
 admin.remove.body: Die Anwendung „{slug}“ verschwindet sofort aus dem Menü. Dasselbe Repository kann den Namen später wieder registrieren.
 admin.remove.confirm: Entfernen
-admin.grants.heading: Zusätzliche Rollen je Person
-admin.grants.intro: Diese Rollen bekommt eine Person zusätzlich zu den Rollen aus der Anmeldung. Sie gelten ab der nächsten Anmeldung.
-admin.grants.caption: Zusätzliche Rollen je Person
-admin.grants.none: Es gibt noch keine zusätzlichen Rollen.
-admin.grants.add: Zusätzliche Rollen hinzufügen
-admin.grants.sub_hint: Das Subject steht im Anmeldesystem. Ohne Rolle wird der Eintrag gelöscht.
-admin.grants.save: Speichern
-admin.grants.delete: Löschen
-admin.grants.delete_title: Rollen von „{sub}“ löschen?
-admin.grants.delete_body: Die Person verliert ihre zusätzlichen Rollen ab der nächsten Anmeldung.
-admin.grants.delete_confirm: Löschen
-admin.notice.maintainer_added: Die Person ist jetzt Maintainer. Sie kann die Dokumentation sofort bearbeiten, ohne sich neu anzumelden.
-admin.notice.maintainer_removed: Die Person ist kein Maintainer mehr. Sie kann die Dokumentation ab sofort nur noch lesen.
-admin.error.maintainer_sub: Wählen Sie eine Person aus der Liste oder geben Sie ihr Subject ein (höchstens 200 Zeichen).
 admin.error.maintainer_read_only: Die Dokumentation hat hier keinen Speicherordner. Maintainer lassen sich deshalb nicht verwalten.
-admin.col.person: Person
-admin.col.via: Darf bearbeiten durch
-admin.col.last_seen: Zuletzt im Portal
-admin.maintainers.heading: Dokumentation – Maintainer
-admin.maintainers.intro: "Alle Angemeldeten können die Dokumentation lesen. Bearbeiten dürfen nur Maintainer: Personen mit der Rolle aus der Anmeldung ({roles}) und Personen, die Sie hier freigeben. Eine Freigabe gilt sofort."
-admin.maintainers.caption: Personen, die die Dokumentation bearbeiten dürfen
-admin.maintainers.read_only: Die Dokumentation hat hier keinen Speicherordner. Maintainer lassen sich deshalb nicht verwalten.
-admin.maintainers.none: Es gibt noch keine Maintainer. Personen mit der Rolle aus der Anmeldung erscheinen hier, sobald sie das Portal einmal genutzt haben.
-admin.maintainers.via_admin: Freigabe von {name} am {date}
-admin.maintainers.via_role: Rolle aus der Anmeldung
-admin.maintainers.never: noch nicht
-admin.maintainers.role_only: kommt aus der Anmeldung
-admin.maintainers.remove: Entfernen
-admin.maintainers.remove_title: „{name}“ als Maintainer entfernen?
-admin.maintainers.remove_body: Die Person kann die Dokumentation danach nur noch lesen. Ihre bisherigen Änderungen bleiben im Versionsverlauf.
-admin.maintainers.remove_confirm: Entfernen
-admin.maintainers.add: Maintainer hinzufügen
-admin.maintainers.person_hint: Hier stehen alle, die das Portal schon einmal genutzt haben.
-admin.maintainers.choose: Person auswählen …
-admin.maintainers.seen: zuletzt {date}
-admin.maintainers.manual: Oder Subject eingeben
-admin.maintainers.manual_hint: Für Personen, die noch nicht in der Liste stehen. Das Subject steht im Anmeldesystem.
-admin.maintainers.submit: Als Maintainer hinzufügen
+admin.filter.label: Anwendungen filtern
+admin.filter.all: Alle
+admin.filter.healthy: In Betrieb
+admin.filter.attention: Nicht in Betrieb
+admin.filter.retired: Stillgelegt
+admin.filter.none: Keine Anwendung passt zu Filter und Suche.
+admin.filter.reset: Alle anzeigen
+admin.search.placeholder: Name, Kurzname oder Besitzer
+admin.app.manage: verwalten
+admin.app.view: ansehen
+admin.app.monitor: Im Betriebsstatus ansehen
+admin.app.roles_heading: Wer darf diese Anwendung sehen?
+admin.app.roles_intro: Schalten Sie ein, wer die Anwendung im Menü sieht und öffnen darf. Mindestens eine Rolle muss an sein.
+admin.app.facts: Angaben
+admin.app.category: Bereich im Menü
+admin.app.remove_heading: Anwendung entfernen
+admin.app.remove_intro: Die Anwendung verschwindet sofort aus dem Menü. Vorher kommt eine Rückfrage.
+admin.app.retired: "Diese Anwendung ist seit {date} stillgelegt. Sie steht nicht mehr im Menü."
+admin.roles.group.hochschule: Personen der Hochschule
+admin.roles.group.plattform: Aufgaben im Portal
+admin.roles.group.weitere: Weitere Rollen
+admin.roles.selected: ausgewählt
+admin.roles.reset: Zurücksetzen
+role.student.name: Studierende
+role.student.desc: Alle, die an der Hochschule studieren
+role.employee.name: Beschäftigte
+role.employee.desc: Alle, die an der Hochschule arbeiten
+role.professor.name: Professorinnen und Professoren
+role.professor.desc: Professur an der Hochschule
+role.lecturer.name: Lehrbeauftragte
+role.lecturer.desc: Lehre im Auftrag der Hochschule
+role.pilot-tester.name: Testpersonen
+role.pilot-tester.desc: Probieren neue Anwendungen aus
+role.app-creator.name: App-Erstellende
+role.app-creator.desc: Dürfen neue Anwendungen anlegen
+role.maintainer.name: Doku-Pflege
+role.maintainer.desc: Dürfen die Dokumentation bearbeiten
+role.platform-admin.name: Plattform-Admins
+role.platform-admin.desc: Verwalten das Portal
+admin.notice.person_saved: Die Rechte der Person wurden gespeichert.
+nav.people: Personen
+people.title: Personen
+people.intro: Hier stehen alle, die das Portal schon einmal genutzt haben. Wählen Sie eine Person, um ihr Rechte zu geben oder zu nehmen.
+people.filter.label: Personen filtern
+people.filter.all: Alle
+people.filter.apps: App-Erstellende
+people.filter.docs: Doku-Pflege
+people.filter.extra: Weitere Rollen
+people.search.label: Person suchen
+people.search.placeholder: Name oder Kennung
+people.right.apps: Apps anlegen
+people.right.docs: Doku bearbeiten
+people.on: ja
+people.off: nein
+people.no_roles: keine Rolle aus der Anmeldung
+people.last_seen: zuletzt da am {date}
+people.never: noch nie angemeldet
+people.empty: Es war noch niemand im Portal angemeldet.
+people.no_match: Keine Person passt zu Filter und Suche.
+people.pager: Seiten der Personenliste
+people.previous: Zurück
+people.next: Weiter
+people.page: Seite {page} von {pages}
+people.sub: Kennung
+people.add.heading: Person fehlt in der Liste?
+people.add.hint: Sie können auch einer Person Rechte geben, die noch nie im Portal war. Dafür brauchen Sie ihre Kennung (Subject) aus dem Anmeldesystem.
+people.add.button: Person öffnen
+person.unknown: Diese Person war noch nie im Portal angemeldet.
+person.heading: Was darf diese Person?
+person.intro: Eine Änderung gilt sofort nach dem Speichern. Die Person muss sich nicht neu anmelden.
+person.apps.name: Apps anlegen
+person.apps.desc: Sieht „Neue App“ im Kopf des Portals und kann eigene Anwendungen anlegen.
+person.apps.read_only: Das Recht „Apps anlegen“ lässt sich hier nur ansehen.
+person.docs.name: Dokumentation bearbeiten
+person.docs.desc: Kann Seiten der Dokumentation anlegen, ändern und löschen.
+person.docs.read_only: Die Dokumentation hat hier keinen Speicherordner. Das Recht „Dokumentation bearbeiten“ lässt sich deshalb nicht ändern.
+person.from_login: Kommt aus der Anmeldung und lässt sich hier nicht ändern.
+person.more: Weitere Rollen
+person.more_hint: Diese Rollen gelten erst ab der nächsten Anmeldung und nur, wenn das Anmeldesystem die zusätzlichen Rollen des Portals liest.
+person.login_roles: Rollen aus der Anmeldung
 admin.audit_link: "Änderungsprotokoll: wer hat wann eine Anwendung, Rolle oder Freigabe geändert"
 
 audit.title: Änderungsprotokoll
