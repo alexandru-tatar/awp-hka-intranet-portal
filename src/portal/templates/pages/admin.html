@@ -1,15 +1,5 @@
 {% extends "base.html" %}
-{% from "macros/dialog.html" import dialog %}
-{% from "macros/fields.html" import error_summary %}
-
-{% macro role_checks(prefix, selected, disabled) -%}
-<fieldset class="checks">
-  <legend class="visually-hidden">{{ t('admin.roles.legend') }}</legend>
-  {%- for r in roles %}
-  <label><input type="checkbox" name="roles" value="{{ r }}"{% if r in selected %} checked{% endif %}{% if disabled %} disabled{% endif %}> {{ r }}</label>
-  {%- endfor %}
-</fieldset>
-{%- endmacro %}
+{% from "macros/roles.html" import role_chips %}
 
 {% block content %}
 <h1>{{ t('admin.title') }}</h1>
@@ -17,205 +7,51 @@
 <p><a href="/_portal/admin/protokoll">{{ t('admin.audit_link') }}</a></p>
 
 {% if notice %}<div class="notice" role="status"><p>{{ t('admin.notice.' ~ notice) }}</p></div>{% endif %}
-{% if error %}{{ error_summary(t('admin.error.title'), [('maintainer-sub' if error.startswith('maintainer') else 'apps-heading', t('admin.error.' ~ error))]) }}{% endif %}
 {% if not can_manage_apps %}<div class="notice notice--warn"><p>{{ t('admin.read_only') }}</p></div>{% endif %}
 
 <h2 id="apps-heading">{{ t('admin.apps.heading') }}</h2>
-{% if apps %}
-<div class="table-wrap" role="region" aria-labelledby="apps-caption" tabindex="0">
-  <table class="table">
-    <caption id="apps-caption">{{ t('admin.apps.caption') }}</caption>
-    <thead>
-      <tr>
-        <th scope="col">{{ t('admin.col.app') }}</th>
-        <th scope="col">{{ t('admin.col.owner') }}</th>
-        <th scope="col">{{ t('admin.col.version') }}</th>
-        <th scope="col">{{ t('admin.col.status') }}</th>
-        <th scope="col">{{ t('admin.col.roles') }}</th>
-        <th scope="col">{{ t('admin.col.actions') }}</th>
-      </tr>
-    </thead>
-    <tbody>
-      {%- for a in apps %}
-      <tr>
-        <th scope="row">{{ a.name }}{% if a.name != a.slug %} <span class="muted small">({{ a.slug }})</span>{% endif %}</th>
-        <td>{{ a.owner or t('admin.owner.none') }}</td>
-        <td>{{ a.version or t('status.unknown') }}</td>
-        <td>
-          <span class="badge badge--{{ a.status }}">{{ t('status.' ~ a.status) }}</span>
-          {%- if a.retired_at %} <span class="muted small">{{ t('admin.retired_since', date=a.retired_at) }}</span>{% endif %}
-        </td>
-        {%- if a.status == 'retired' %}
-        <td>{{ t('status.unknown') }}</td>
-        <td>{{ t('status.unknown') }}</td>
-        {%- else %}
-        <td>
-          <form id="roles-form-{{ a.slug }}" method="post" action="/_portal/admin/apps/{{ a.slug }}/roles">
-            <input type="hidden" name="csrf" value="{{ user.csrf }}">
-            {{ role_checks('app-' ~ a.slug, a.roles, not can_manage_apps) }}
-            {% if can_manage_apps %}<button type="submit" class="btn btn--secondary">{{ t('admin.roles.save') }}<span class="visually-hidden"> {{ a.slug }}</span></button>{% endif %}
-          </form>
-        </td>
-        <td>
-          {%- if can_manage_apps %}
-          <form id="remove-form-{{ a.slug }}" method="post" action="/_portal/admin/apps/{{ a.slug }}/remove">
-            <input type="hidden" name="csrf" value="{{ user.csrf }}">
-            <button type="button" class="btn btn--secondary" data-dialog-open="remove-{{ a.slug }}">{{ t('admin.remove.button') }} …<span class="visually-hidden"> {{ a.slug }}</span></button>
-          </form>
-          {%- else %}{{ t('status.unknown') }}{% endif %}
-        </td>
-        {%- endif %}
-      </tr>
+<div class="monitor__toolbar">
+  <nav aria-label="{{ t('admin.filter.label') }}">
+    <ul class="seg">
+      {%- for f in app_list.counts %}
+      <li><a class="seg__item" href="/_portal/admin?filter={{ f }}{% if app_list.q %}&amp;q={{ app_list.q | urlencode }}{% endif %}"
+             {%- if app_list.filter == f %} aria-current="page"{% endif %}>{{ t('admin.filter.' ~ f) }} <span class="seg__count">{{ app_list.counts[f] }}</span></a></li>
       {%- endfor %}
-    </tbody>
-  </table>
+    </ul>
+  </nav>
+  <form method="get" action="/_portal/admin" role="search" class="monitor__search">
+    <input type="hidden" name="filter" value="{{ app_list.filter }}">
+    <label for="admin-q" class="visually-hidden">{{ t('monitor.search.label') }}</label>
+    <span class="search__field">
+      <svg class="icon search__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input id="admin-q" class="input search__input" name="q" type="search" value="{{ app_list.q }}" maxlength="100"
+             placeholder="{{ t('admin.search.placeholder') }}">
+    </span>
+    <button type="submit" class="btn btn--small search__button">{{ t('monitor.search.button') }}</button>
+  </form>
 </div>
-{% if can_manage_apps %}
-{%- for a in apps if a.status != 'retired' %}
-{{ dialog('remove-' ~ a.slug, t('admin.remove.title', name=a.name), t('admin.remove.body', slug=a.slug), t('admin.remove.confirm'), submit_form='remove-form-' ~ a.slug) }}
-{%- endfor %}
-{% endif %}
-<p class="muted small">{{ t('admin.apps.note') }}</p>
+{% if app_list.apps %}
+<ul class="app-list app-list--admin">
+  {%- for a in app_list.apps %}
+  <li>
+    <a class="app-card" href="/_portal/admin/apps/{{ a.slug }}">
+      <span class="app-card__top">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="{{ kit.icons_url }}#i-{{ a.icon }}"></use></svg>
+        <span class="badge badge--{{ a.status }} small">{{ t('status.' ~ a.status) }}</span>
+      </span>
+      <span class="app-card__name">{{ a.name }}</span>
+      <span class="app-card__meta">{{ a.owner or t('admin.owner.none') }}
+        {%- if a.version %} · {{ a.version }}{% endif %}
+        {%- if a.retired_at %} · {{ t('admin.retired_since', date=a.retired_at) }}{% endif %}</span>
+      {%- if a.roles %}{{ role_chips(a.roles) }}{% endif %}
+      <span class="app-card__cta cta" aria-hidden="true">{{ t('admin.app.manage') if can_manage_apps and a.status != 'retired' else t('admin.app.view') }}</span>
+    </a>
+  </li>
+  {%- endfor %}
+</ul>
+{% elif app_list.counts.all %}
+<div class="notice"><p>{{ t('admin.filter.none') }} <a href="/_portal/admin">{{ t('admin.filter.reset') }}</a></p></div>
 {% else %}
 <p>{{ t('status.none') }}</p>
-{% endif %}
-
-{% if has_grants %}
-<h2 id="grants-heading">{{ t('admin.grants.heading') }}</h2>
-<p class="prose">{{ t('admin.grants.intro') }}</p>
-{% if not can_manage_grants %}<div class="notice notice--warn"><p>{{ t('admin.read_only') }}</p></div>{% endif %}
-{% if grants %}
-<div class="table-wrap" role="region" aria-labelledby="grants-caption" tabindex="0">
-  <table class="table">
-    <caption id="grants-caption">{{ t('admin.grants.caption') }}</caption>
-    <thead>
-      <tr>
-        <th scope="col">{{ t('admin.col.sub') }}</th>
-        <th scope="col">{{ t('admin.col.roles') }}</th>
-        <th scope="col">{{ t('admin.col.actions') }}</th>
-      </tr>
-    </thead>
-    <tbody>
-      {%- for g in grants %}
-      {%- set gid = loop.index %}
-      <tr>
-        <th scope="row">{{ g.sub }}</th>
-        <td>
-          <form id="grant-form-{{ gid }}" method="post" action="/_portal/admin/grants">
-            <input type="hidden" name="csrf" value="{{ user.csrf }}">
-            <input type="hidden" name="sub" value="{{ g.sub }}">
-            {{ role_checks('grant-' ~ gid, g.roles, not can_manage_grants) }}
-            {% if can_manage_grants %}<button type="submit" class="btn btn--secondary">{{ t('admin.roles.save') }}<span class="visually-hidden"> {{ g.sub }}</span></button>{% endif %}
-          </form>
-        </td>
-        <td>
-          {%- if can_manage_grants %}
-          <form id="grant-delete-form-{{ gid }}" method="post" action="/_portal/admin/grants/delete">
-            <input type="hidden" name="csrf" value="{{ user.csrf }}">
-            <input type="hidden" name="sub" value="{{ g.sub }}">
-            <button type="button" class="btn btn--secondary" data-dialog-open="grant-delete-{{ gid }}">{{ t('admin.grants.delete') }} …<span class="visually-hidden"> {{ g.sub }}</span></button>
-          </form>
-          {%- else %}{{ t('status.unknown') }}{% endif %}
-        </td>
-      </tr>
-      {%- endfor %}
-    </tbody>
-  </table>
-</div>
-{% if can_manage_grants %}
-{%- for g in grants %}
-{{ dialog('grant-delete-' ~ loop.index, t('admin.grants.delete_title', sub=g.sub), t('admin.grants.delete_body'), t('admin.grants.delete_confirm'), submit_form='grant-delete-form-' ~ loop.index) }}
-{%- endfor %}
-{% endif %}
-{% else %}
-<p>{{ t('admin.grants.none') }}</p>
-{% endif %}
-
-{% if can_manage_grants %}
-<h3>{{ t('admin.grants.add') }}</h3>
-<form method="post" action="/_portal/admin/grants" class="prose">
-  <input type="hidden" name="csrf" value="{{ user.csrf }}">
-  <div class="field">
-    <label for="grant-sub">{{ t('admin.col.sub') }} <span class="field__required">({{ t('dev.app.required') }})</span></label>
-    <p id="grant-sub-hint" class="field__hint">{{ t('admin.grants.sub_hint') }}</p>
-    <input id="grant-sub" name="sub" type="text" maxlength="200" required aria-describedby="grant-sub-hint">
-  </div>
-  {{ role_checks('grant-new', [], false) }}
-  <div class="actions"><button type="submit" class="btn btn--primary">{{ t('admin.grants.save') }}</button></div>
-</form>
-{% endif %}
-{% endif %}
-
-<h2 id="maintainers-heading">{{ t('admin.maintainers.heading') }}</h2>
-<p class="prose">{{ t('admin.maintainers.intro', roles=docs_edit_roles|join(', ')) }}</p>
-{% if not docs_writable %}<div class="notice notice--warn"><p>{{ t('admin.maintainers.read_only') }}</p></div>{% endif %}
-{% if maintainers %}
-<div class="table-wrap" role="region" aria-labelledby="maintainers-caption" tabindex="0">
-  <table class="table">
-    <caption id="maintainers-caption">{{ t('admin.maintainers.caption') }}</caption>
-    <thead>
-      <tr>
-        <th scope="col">{{ t('admin.col.person') }}</th>
-        <th scope="col">{{ t('admin.col.via') }}</th>
-        <th scope="col">{{ t('admin.col.last_seen') }}</th>
-        <th scope="col">{{ t('admin.col.actions') }}</th>
-      </tr>
-    </thead>
-    <tbody>
-      {%- for m in maintainers %}
-      <tr>
-        <th scope="row">{{ m.name }}{% if m.name != m.sub %}<br><span class="muted small">{{ m.sub }}</span>{% endif %}</th>
-        <td>
-          {%- if m.added %}{{ t('admin.maintainers.via_admin', name=m.added_by, date=m.added_at|datum) }}{% endif %}
-          {%- if m.added and m.via_role %}<br>{% endif %}
-          {%- if m.via_role %}{{ t('admin.maintainers.via_role') }}{% endif %}
-        </td>
-        <td>{{ m.last_seen|datum if m.last_seen else t('admin.maintainers.never') }}</td>
-        <td>
-          {%- if m.added and docs_writable %}
-          <form id="maintainer-delete-form-{{ loop.index }}" method="post" action="/_portal/admin/maintainers/delete">
-            <input type="hidden" name="csrf" value="{{ user.csrf }}">
-            <input type="hidden" name="sub" value="{{ m.sub }}">
-            <button type="button" class="btn btn--secondary" data-dialog-open="maintainer-delete-{{ loop.index }}">{{ t('admin.maintainers.remove') }} …<span class="visually-hidden"> {{ m.name }}</span></button>
-          </form>
-          {%- else %}<span class="muted small">{{ t('admin.maintainers.role_only') }}</span>{% endif %}
-        </td>
-      </tr>
-      {%- endfor %}
-    </tbody>
-  </table>
-</div>
-{%- for m in maintainers if m.added and docs_writable %}
-{{ dialog('maintainer-delete-' ~ loop.index, t('admin.maintainers.remove_title', name=m.name), t('admin.maintainers.remove_body'), t('admin.maintainers.remove_confirm'), submit_form='maintainer-delete-form-' ~ loop.index) }}
-{%- endfor %}
-{% else %}
-<p>{{ t('admin.maintainers.none') }}</p>
-{% endif %}
-
-{% if docs_writable %}
-<h3>{{ t('admin.maintainers.add') }}</h3>
-<form method="post" action="/_portal/admin/maintainers" class="prose">
-  <input type="hidden" name="csrf" value="{{ user.csrf }}">
-  {%- set taken = maintainers|selectattr('added')|map(attribute='sub')|list %}
-  {%- set choices = people|rejectattr('sub', 'in', taken)|list %}
-  {% if choices %}
-  <div class="field">
-    <label for="maintainer-sub">{{ t('admin.col.person') }}</label>
-    <p id="maintainer-sub-hint" class="field__hint">{{ t('admin.maintainers.person_hint') }}</p>
-    <select id="maintainer-sub" name="sub" aria-describedby="maintainer-sub-hint">
-      <option value="">{{ t('admin.maintainers.choose') }}</option>
-      {%- for p in choices %}
-      <option value="{{ p.sub }}">{{ p.name }} ({{ t('admin.maintainers.seen', date=p.last_seen|datum) }})</option>
-      {%- endfor %}
-    </select>
-  </div>
-  {% endif %}
-  <div class="field">
-    <label for="{{ 'maintainer-sub-manual' if choices else 'maintainer-sub' }}">{{ t('admin.maintainers.manual') if choices else t('admin.col.sub') }}</label>
-    <p id="maintainer-manual-hint" class="field__hint">{{ t('admin.maintainers.manual_hint') }}</p>
-    <input id="{{ 'maintainer-sub-manual' if choices else 'maintainer-sub' }}" name="sub_manual" type="text" maxlength="200" aria-describedby="maintainer-manual-hint">
-  </div>
-  <div class="actions"><button type="submit" class="btn btn--primary">{{ t('admin.maintainers.submit') }}</button></div>
-</form>
 {% endif %}
 {% endblock %}

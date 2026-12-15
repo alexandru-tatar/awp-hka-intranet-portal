@@ -12,7 +12,7 @@ import json
 import re
 import time
 from dataclasses import dataclass
-from typing import Callable, Final
+from typing import Callable, Final, Mapping
 from urllib.parse import quote
 
 from loguru import logger
@@ -72,33 +72,53 @@ class CreatedAppDTO:
         return VSCODE_LINK + quote(self.clone_url, safe="") if self.clone_url else ""
 
 
+def grantable_creator_role(creator_roles: tuple[str, ...]) -> str | None:
+    """Die Rolle, die auf der Verwaltungsseite für „Apps anlegen“ vergeben wird.
+
+    ``platform-admin`` zählt nicht: Als zusätzliche Rolle darf sie im Portal nichts freischalten.
+
+    :param creator_roles: Rollen, die Apps anlegen dürfen
+    :return: Die erste passende Rolle, ``None`` falls es keine gibt
+    :rtype: str | None
+    """
+    return next((role for role in creator_roles if role != "platform-admin"), None)
+
+
 class AppCreationService:
     """Legt App-Projekte an. Prüft die Rolle, die Eingabe und den Namen vor jedem Schreiben."""
 
     def __init__(self, cfg: AppCreationConfig, gitlab: GitLabClient, registrar: Registrar | DbRegistrar,
-                 audit: CreationLog, *, sleep: Callable[[float], None] = time.sleep) -> None:
+                 audit: CreationLog, *, grants: Mapping[str, frozenset[str]] | None = None,
+                 sleep: Callable[[float], None] = time.sleep) -> None:
         """Konstruktor.
 
         :param cfg: Einstellungen des Abschnitts ``app_creation``
         :param gitlab: Client der GitLab-API
         :param registrar: Reserviert den Namen in der Registry
         :param audit: Protokoll der Anlagen
+        :param grants: Zusätzliche Rollen je Subject, ``None`` ohne ``grants_file``
         :param sleep: Wartefunktion, für Tests
         """
         self._cfg = cfg
         self._gitlab = gitlab
         self._registrar = registrar
         self._audit = audit
+        self._grants = grants if grants is not None else {}
         self._sleep = sleep
 
     def may_create(self, session: SessionDTO) -> bool:
-        """Ob die Person Apps anlegen darf.
+        """Ob die Person Apps anlegen darf: Rolle aus der Anmeldung oder Freigabe auf der Verwaltungsseite.
+
+        Die Freigabe liest das Portal bei jeder Anfrage selbst. Sie gilt damit sofort, auch wenn das Anmeldesystem die
+        zusätzlichen Rollen nicht kennt.
 
         :param session: Session der Person
-        :return: ``True``, falls sie eine Rolle aus ``creator_roles`` hat
+        :return: ``True``, falls sie Apps anlegen darf
         :rtype: bool
         """
-        return bool(set(session.roles) & set(self._cfg.creator_roles))
+        if session.roles & set(self._cfg.creator_roles):
+            return True
+        return grantable_creator_role(self._cfg.creator_roles) in self._grants.get(session.sub, ())
 
     def check_allowed(self, session: SessionDTO) -> None:
         """Die Rolle prüfen und einen Verstoß festhalten.

@@ -217,73 +217,107 @@ monitor.day.none: "{day}: no check"
 monitor.day.label: "{day}: {percent} available, {checks} checks, {failures} failed"
 
 admin.title: Administration
-admin.intro: Here you see all apps in the portal. You can change the roles of an app, remove apps and give people extra roles.
+admin.intro: Here you see all apps in the portal. Choose an app to change who can see it or to remove it.
 admin.read_only: Administration is read-only here. Changes are not possible.
 admin.notice.app_removed: The app was removed. It is no longer in the menu.
 admin.notice.app_roles: The roles of the app were saved. The menu shows them right away.
-admin.notice.grant_set: The extra roles were saved. They apply from the person's next login.
-admin.notice.grant_deleted: The extra roles were deleted. This applies from the person's next login.
-admin.notice.maintainer_added: The person is now a maintainer. They can edit the docs right away without logging in again.
-admin.notice.maintainer_removed: The person is no longer a maintainer. From now on they can only read the docs.
 admin.error.title: Your input could not be saved
 admin.error.app_roles_empty: Choose at least one role. Nobody can see an app without a role.
 admin.error.app_roles_unknown: One of the chosen roles does not exist. Please reload the page.
 admin.error.grant_sub: Enter the subject of the person (at most 200 characters).
 admin.error.grant_roles_unknown: One of the chosen roles does not exist. Please reload the page.
-admin.error.maintainer_sub: Choose a person from the list or enter their subject (at most 200 characters).
 admin.error.maintainer_read_only: The docs have no storage folder here. Maintainers therefore cannot be managed.
 admin.apps.heading: Apps
-admin.apps.caption: All apps with owner, status and roles
 admin.apps.note: If the pipeline registers a manifest again, the roles from the app's repository apply again.
-admin.col.app: App
 admin.col.owner: Owner
 admin.col.version: Version
-admin.col.status: Status
-admin.col.roles: Roles
-admin.col.actions: Action
-admin.col.sub: Subject
-admin.col.person: Person
-admin.col.via: May edit through
-admin.col.last_seen: Last in the portal
 admin.owner.none: set up by hand
 admin.retired_since: since {date}
-admin.roles.legend: Roles
 admin.roles.save: Save
 admin.remove.button: Remove
 admin.remove.title: Remove “{name}”?
 admin.remove.body: The app “{slug}” disappears from the menu at once. The same repository can register the name again later.
 admin.remove.confirm: Remove
-admin.grants.heading: Extra roles per person
-admin.grants.intro: A person gets these roles in addition to the roles from the login. They apply from the next login.
-admin.grants.caption: Extra roles per person
-admin.grants.none: There are no extra roles yet.
-admin.grants.add: Add extra roles
-admin.grants.sub_hint: The subject is shown in the login system. Without a role, the entry is deleted.
-admin.grants.save: Save
-admin.grants.delete: Delete
-admin.grants.delete_title: Delete the roles of “{sub}”?
-admin.grants.delete_body: The person loses their extra roles from the next login.
-admin.grants.delete_confirm: Delete
-admin.maintainers.heading: Docs – maintainers
-admin.maintainers.intro: "Everyone who is logged in can read the docs. Only maintainers may edit them: people with the role from the login ({roles}) and people you approve here. An approval applies right away."
-admin.maintainers.caption: People who may edit the docs
-admin.maintainers.read_only: The docs have no storage folder here. Maintainers therefore cannot be managed.
-admin.maintainers.none: There are no maintainers yet. People with the role from the login appear here as soon as they have used the portal once.
-admin.maintainers.via_admin: Approved by {name} on {date}
-admin.maintainers.via_role: Role from the login
-admin.maintainers.never: not yet
-admin.maintainers.role_only: comes from the login
-admin.maintainers.remove: Remove
-admin.maintainers.remove_title: Remove “{name}” as maintainer?
-admin.maintainers.remove_body: The person can then only read the docs. Their earlier changes stay in the version history.
-admin.maintainers.remove_confirm: Remove
-admin.maintainers.add: Add maintainer
-admin.maintainers.person_hint: Everyone who has used the portal at least once is listed here.
-admin.maintainers.choose: Choose a person …
-admin.maintainers.seen: last {date}
-admin.maintainers.manual: Or enter a subject
-admin.maintainers.manual_hint: For people who are not in the list yet. The subject is shown in the login system.
-admin.maintainers.submit: Add as maintainer
+admin.filter.label: Filter apps
+admin.filter.all: All
+admin.filter.healthy: Running
+admin.filter.attention: Not running
+admin.filter.retired: Retired
+admin.filter.none: No app matches the filter and search.
+admin.filter.reset: Show all
+admin.search.placeholder: Name, short name or owner
+admin.app.manage: manage
+admin.app.view: view
+admin.app.monitor: View in service status
+admin.app.roles_heading: Who can see this app?
+admin.app.roles_intro: Switch on who sees the app in the menu and may open it. At least one role must be on.
+admin.app.facts: Details
+admin.app.category: Menu section
+admin.app.remove_heading: Remove app
+admin.app.remove_intro: The app disappears from the menu at once. You will be asked to confirm first.
+admin.app.retired: "This app has been retired since {date}. It is no longer in the menu."
+admin.roles.group.hochschule: People at the university
+admin.roles.group.plattform: Tasks in the portal
+admin.roles.group.weitere: Other roles
+admin.roles.selected: selected
+admin.roles.reset: Reset
+role.student.name: Students
+role.student.desc: Everyone who studies at the university
+role.employee.name: Staff
+role.employee.desc: Everyone who works at the university
+role.professor.name: Professors
+role.professor.desc: Hold a professorship at the university
+role.lecturer.name: Lecturers
+role.lecturer.desc: Teach on behalf of the university
+role.pilot-tester.name: Testers
+role.pilot-tester.desc: Try out new apps
+role.app-creator.name: App creators
+role.app-creator.desc: May create new apps
+role.maintainer.name: Documentation editors
+role.maintainer.desc: May edit the documentation
+role.platform-admin.name: Platform admins
+role.platform-admin.desc: Manage the portal
+admin.notice.person_saved: The person's rights have been saved.
+nav.people: People
+people.title: People
+people.intro: This list shows everyone who has used the portal. Choose a person to give them rights or take rights away.
+people.filter.label: Filter people
+people.filter.all: All
+people.filter.apps: App creators
+people.filter.docs: Documentation editors
+people.filter.extra: Other roles
+people.search.label: Search for a person
+people.search.placeholder: Name or ID
+people.right.apps: Create apps
+people.right.docs: Edit docs
+people.on: "yes"
+people.off: "no"
+people.no_roles: no role from the login
+people.last_seen: last seen on {date}
+people.never: never signed in
+people.empty: Nobody has signed in to the portal yet.
+people.no_match: Nobody matches the filter and search.
+people.pager: Pages of the people list
+people.previous: Back
+people.next: Next
+people.page: Page {page} of {pages}
+people.sub: ID
+people.add.heading: Is someone missing?
+people.add.hint: You can also give rights to a person who has never used the portal. You need their ID (subject) from the login system.
+people.add.button: Open person
+person.unknown: This person has never signed in to the portal.
+person.heading: What may this person do?
+person.intro: A change applies as soon as you save. The person does not need to sign in again.
+person.apps.name: Create apps
+person.apps.desc: Sees “New app” at the top of the portal and can create their own apps.
+person.apps.read_only: The right “Create apps” is read-only here.
+person.docs.name: Edit the documentation
+person.docs.desc: Can create, change and delete documentation pages.
+person.docs.read_only: The documentation has no storage folder here, so the right “Edit the documentation” cannot be changed.
+person.from_login: Comes from the login and cannot be changed here.
+person.more: Other roles
+person.more_hint: These roles apply only from the next login, and only if the login system reads the portal's extra roles.
+person.login_roles: Roles from the login
 admin.audit_link: "Change log: who changed an app, role or permission, and when"
 
 audit.title: Change log

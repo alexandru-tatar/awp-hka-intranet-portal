@@ -167,12 +167,15 @@ class PersonDTO:
     sub: str
     name: str
     last_seen: str
+    roles: tuple[str, ...]
 
-    def __init__(self, *, sub: str, name: str, last_seen: str) -> None:
+    def __init__(self, *, sub: str, name: str, last_seen: str, roles: tuple[str, ...] = ()) -> None:
         """:param sub: Subject des IdP
         :param name: Anzeigename
         :param last_seen: Letzter Besuch (ISO 8601)
+        :param roles: Rollen aus der Anmeldung beim letzten Besuch
         """
         self.sub = sub
         self.name = name
         self.last_seen = last_seen
+        self.roles = roles

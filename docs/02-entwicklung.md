@@ -140,7 +140,8 @@ Das Portal legt neue Apps selbst im lokalen GitLab an (HKA-177, vorher GitHub in
 | JSON-Schnittstelle | `POST /_portal/api/apps` mit `{"slug", "language", "gitlab_login"}` und dem Header `X-CSRF-Token` | Werkzeuge, die mit der Portal-Anmeldung arbeiten. Der Befehl in der Entwicklungsumgebung folgt (braucht eine Anmeldung ohne Browser im Security-Gateway) |
 
 Wer darf: nur Personen mit einer Rolle aus `app_creation.creator_roles` (Standard `app-creator`, `platform-admin`). Alle anderen
-bekommen 403. Die Rolle `app-creator` vergibt ein Admin auf der Verwaltungsseite als zusätzliche Rolle (Grants).
+bekommen 403. Das Recht vergibt ein Admin unter „Personen“ (`/_portal/admin/personen`, Schalter „Apps anlegen“); es gilt
+sofort, ohne neue Anmeldung.
 
 **Ablauf.** Alles, was nur liest, kommt zuerst; vor dem ersten Schreiben ist noch nichts entstanden:
 

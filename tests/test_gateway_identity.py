@@ -101,7 +101,7 @@ def test_csrf_and_admin_roles_remain_required(integrated):
     assert csrf == 'c' * 22
     url = '/_portal/admin/apps/noten/roles'
     # Find the existing form action rather than assume a new administrative API.
-    actions = re.findall(r'action="([^"]+)"', page.text)
+    actions = re.findall(r'action="([^"]+)"', client.get('/_portal/admin/apps/noten', headers=admin).text)
     url = next(action for action in actions if 'noten' in action and 'roles' in action)
     assert client.post(url, headers=admin, data={'roles': 'student', 'csrf': 'wrong'}).status_code == 400
     assert client.post(url, headers={**headers(token()), 'Origin': 'http://localhost:18080'}, data={'roles': 'student', 'csrf': csrf}).status_code == 403
