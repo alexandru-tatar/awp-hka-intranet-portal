@@ -390,4 +390,11 @@ neue_app.done.next_title: Next steps
 neue_app.done.body: "The project “{repo}” is ready. It has the branches main and develop. The branch main is protected: changes only come in through a merge request that the team reviews and merges."
 neue_app.done.invite: "“{login}” is a developer in the project. You can clone it now and work on develop."
 neue_app.done.open: Open project in GitLab
-neue_app.done.next: The guide explains the next steps under “Open your workspace”.
+neue_app.done.open_vscode: Open in VS Code
+neue_app.done.setup: "Set up once beforehand:"
+neue_app.done.setup_vscode: install VS Code, Git and Dev Containers
+neue_app.done.setup_docker: install Docker
+neue_app.done.vscode: Start Docker and click “Open in VS Code”. VS Code fetches the project and starts the dev container. The first time takes a few minutes.
+neue_app.done.develop: VS Code opens the branch main. Click main at the bottom left and choose origin/develop before you change anything.
+neue_app.done.fallback: "The button does not work? Fetch the project in the terminal:"
+neue_app.done.next: The guide lists all steps under “Arbeitsplatz öffnen” (in German).

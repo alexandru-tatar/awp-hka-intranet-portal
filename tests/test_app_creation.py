@@ -158,6 +158,25 @@ def test_page_creates_app_and_shows_the_link(creator):
     assert creator.fake.by_path(REPO) is not None
 
 
+def test_page_offers_to_open_the_project_in_vscode(creator):   # HKA-129 AK1
+    r = creator.client.post(PAGE, data={**GOOD, "csrf": creator.csrf()})
+    link = re.search(r'href="(vscode:[^"]+)"', r.text).group(1)
+    assert link == ("vscode://ms-vscode-remote.remote-containers/cloneInVolume"
+                    "?url=https%3A%2F%2Fgitlab.test%2Fapps%2Fapp-urlaubsantrag.git")
+    assert "In VS Code öffnen" in r.text and f"git clone -b develop {WEB}/{REPO}.git" in r.text
+    docs = creator.client.get("/_portal/docs").text
+    for page in ("vscode", "docker", "t3"):   # die verlinkten Anleitungen gibt es
+        assert f'href="/_portal/docs#{page}"' in r.text and f'data-page="{page}"' in docs
+
+
+def test_page_has_no_vscode_button_without_a_repository(creator):   # HKA-129 AK2
+    assert "vscode:" not in creator.client.get(PAGE).text
+    creator.fake.clone_urls = False
+    r = creator.client.post(PAGE, data={**GOOD, "csrf": creator.csrf()})
+    assert r.status_code == 200 and f'href="{WEB}/{REPO}"' in r.text
+    assert "vscode:" not in r.text and "In VS Code öffnen" not in r.text and "git clone" not in r.text
+
+
 def test_page_shows_the_form_with_both_templates(creator):
     r = creator.client.get(PAGE)
     assert r.status_code == 200 and 'value="python"' in r.text and 'value="js"' in r.text

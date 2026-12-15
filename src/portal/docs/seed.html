@@ -632,15 +632,32 @@
 
 <article class="page" data-page="vscode" data-title="VS Code &amp; Erweiterungen" data-group="Einrichtung" data-level="Einsteiger">
   <h1>VS Code und Erweiterungen</h1>
-  <p class="lede">Zwei Erweiterungen machen VS Code zum AWP-Arbeitsplatz.</p>
-  <h2>Dev Containers</h2>
+  <p class="lede">VS Code ist das Programm, in dem Sie Ihre App bauen. Diese Seite richtet es Schritt für Schritt ein. Das machen Sie nur einmal pro Rechner.</p>
+  <h2>Das brauchen Sie</h2>
+  <ul><li><b>VS Code</b>: das Programm zum Bearbeiten Ihrer App.</li><li><b>Git</b>: holt Ihr Projekt auf den Rechner und sichert Ihre Änderungen.</li><li><b>Docker</b>: startet den Dev Container. Anleitung: <a href="#docker">Docker installieren</a>.</li><li><b>Dev Containers</b>: eine Erweiterung. Sie verbindet VS Code mit dem Dev Container.</li></ul>
+  <h2>1. VS Code installieren</h2>
+  <div class="tabs os" data-sync="os"><div class="tabs-bar" role="tablist" aria-label="Betriebssystem"><button type="button" role="tab" data-t="win" class="on"><svg class="i i-os" aria-hidden="true"><use href="#i-os-win"/></svg>Windows</button><button type="button" role="tab" data-t="mac"><svg class="i i-os" aria-hidden="true"><use href="#i-os-mac"/></svg>macOS</button><button type="button" role="tab" data-t="linux"><svg class="i i-os" aria-hidden="true"><use href="#i-os-linux"/></svg>Linux (Ubuntu)</button></div><div class="tab-p on" data-t="win" role="tabpanel"><ol class="do"><li><a href="https://code.visualstudio.com/download">code.visualstudio.com/download</a> im Browser öffnen und <b>Windows</b> anklicken.</li><li>Die heruntergeladene Datei doppelt anklicken.</li><li>Den Lizenzvertrag annehmen und immer auf <b>Weiter</b> klicken. Der Haken bei <b>Zu PATH hinzufügen</b> bleibt gesetzt.</li><li><b>Installieren</b> klicken und VS Code starten.</li></ol></div><div class="tab-p" data-t="mac" role="tabpanel"><ol class="do"><li><a href="https://code.visualstudio.com/download">code.visualstudio.com/download</a> im Browser öffnen und <b>Mac</b> anklicken.</li><li>Die heruntergeladene Datei im Ordner <b>Downloads</b> doppelt anklicken.</li><li><b>Visual Studio Code</b> in den Ordner <b>Programme</b> ziehen. Wichtig: nicht aus „Downloads“ starten.</li><li>VS Code starten. Fragt der Mac nach, <b>Öffnen</b> klicken.</li></ol></div><div class="tab-p" data-t="linux" role="tabpanel"><p><b>Terminal</b> öffnen: <kbd>Strg</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>.</p><div class="code"><button class="copy" data-copy="sudo snap install code --classic">Kopieren</button><span class="p">$ </span>sudo snap install code --classic</div></div></div>
+  <h2>2. Git installieren</h2>
+  <div class="tabs os" data-sync="os"><div class="tabs-bar" role="tablist" aria-label="Betriebssystem"><button type="button" role="tab" data-t="win" class="on"><svg class="i i-os" aria-hidden="true"><use href="#i-os-win"/></svg>Windows</button><button type="button" role="tab" data-t="mac"><svg class="i i-os" aria-hidden="true"><use href="#i-os-mac"/></svg>macOS</button><button type="button" role="tab" data-t="linux"><svg class="i i-os" aria-hidden="true"><use href="#i-os-linux"/></svg>Linux (Ubuntu)</button></div><div class="tab-p on" data-t="win" role="tabpanel"><p><b>PowerShell</b> öffnen: Startmenü, „PowerShell“ eintippen, Enter.</p><div class="code"><button class="copy" data-copy="winget install -e --id Git.Git">Kopieren</button><span class="p">PS&gt; </span>winget install -e --id Git.Git</div><p>Danach VS Code einmal schließen und neu öffnen.</p></div><div class="tab-p" data-t="mac" role="tabpanel"><p><b>Terminal</b> öffnen: <kbd>⌘</kbd>+<kbd>Leertaste</kbd>, „Terminal“ eintippen, Enter.</p><div class="code"><button class="copy" data-copy="git --version">Kopieren</button><span class="p">$ </span>git --version</div><p>Erscheint eine Versionsnummer, ist Git schon da. Sonst öffnet sich ein Fenster: <b>Installieren</b> klicken und warten.</p></div><div class="tab-p" data-t="linux" role="tabpanel"><div class="code"><button class="copy" data-copy="sudo apt update&#10;sudo apt install -y git">Kopieren</button><span class="p">$ </span>sudo apt update<br><span class="p">$ </span>sudo apt install -y git</div></div></div>
+  <h2>3. Docker installieren und starten</h2>
+  <p>Folgen Sie der Seite <a href="#docker">Docker installieren</a>. Docker muss laufen, wenn Sie den Dev Container öffnen.</p>
+  <h2>4. Erweiterung „Dev Containers“ installieren</h2>
   <ol class="do"><li>Links auf <b>Erweiterungen</b> (vier Quadrate) – oder <span class="os-v win"><svg class="i" aria-hidden="true"><use href="#i-os-win"/></svg><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>X</kbd></span><span class="os-v linux"><svg class="i" aria-hidden="true"><use href="#i-os-linux"/></svg><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>X</kbd></span><span class="os-v mac"><svg class="i" aria-hidden="true"><use href="#i-os-mac"/></svg><kbd>⌘</kbd>+<kbd>Umschalt</kbd>+<kbd>X</kbd></span>.</li><li><b>Dev Containers</b> suchen – Anbieter <b>Microsoft</b>, Kennung <code>ms-vscode-remote.remote-containers</code>.</li><li><b>Installieren</b>.</li></ol>
-  <h2>Claude Code</h2>
+  <h2>5. Claude Code installieren</h2>
   <ol class="do"><li>In <b>Erweiterungen</b> nach <b>Claude Code</b> suchen und installieren.</li><li>Mit Ihrem Konto anmelden.</li></ol>
-  <h2>Per Befehl installieren</h2>
-  <p>Schneller geht es im Terminal. Der Befehl <code>code</code> steht nach der Installation von VS Code bereit.</p>
+  <h2>Beide Erweiterungen per Befehl installieren</h2>
+  <p>Das ersetzt die Schritte 4 und 5 und geht schneller. Der Befehl <code>code</code> steht nach der Installation von VS Code bereit.</p>
   <div class="tabs os" data-sync="os"><div class="tabs-bar" role="tablist" aria-label="Betriebssystem"><button type="button" role="tab" data-t="win" class="on"><svg class="i i-os" aria-hidden="true"><use href="#i-os-win"/></svg>Windows</button><button type="button" role="tab" data-t="mac"><svg class="i i-os" aria-hidden="true"><use href="#i-os-mac"/></svg>macOS</button><button type="button" role="tab" data-t="linux"><svg class="i i-os" aria-hidden="true"><use href="#i-os-linux"/></svg>Linux (Ubuntu)</button></div><div class="tab-p on" data-t="win" role="tabpanel"><p><b>PowerShell</b> öffnen: Startmenü, „PowerShell“ eintippen, Enter.</p><div class="code"><button class="copy" data-copy="code --install-extension ms-vscode-remote.remote-containers&#10;code --install-extension anthropic.claude-code">Kopieren</button><span class="p">PS&gt; </span>code --install-extension ms-vscode-remote.remote-containers<br><span class="p">PS&gt; </span>code --install-extension anthropic.claude-code</div></div><div class="tab-p" data-t="mac" role="tabpanel"><p>Fehlt der Befehl <code>code</code>: in VS Code <kbd>⌘</kbd>+<kbd>Umschalt</kbd>+<kbd>P</kbd> → <b>Shell Command: Install ‘code’ command in PATH</b>.</p><div class="code"><button class="copy" data-copy="code --install-extension ms-vscode-remote.remote-containers&#10;code --install-extension anthropic.claude-code">Kopieren</button><span class="p">$ </span>code --install-extension ms-vscode-remote.remote-containers<br><span class="p">$ </span>code --install-extension anthropic.claude-code</div></div><div class="tab-p" data-t="linux" role="tabpanel"><p><b>Terminal</b> öffnen: <kbd>Strg</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>.</p><div class="code"><button class="copy" data-copy="code --install-extension ms-vscode-remote.remote-containers&#10;code --install-extension anthropic.claude-code">Kopieren</button><span class="p">$ </span>code --install-extension ms-vscode-remote.remote-containers<br><span class="p">$ </span>code --install-extension anthropic.claude-code</div></div></div>
   <div class="callout c-info"><div class="ic"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></div><div><h5>Gut zu wissen</h5><p>Im Dev Container müssen Sie sich bei Claude Code <b>erneut anmelden</b> – auch nach jedem Rebuild. Der Container ist eine eigene Umgebung.</p></div></div>
+  <h2>Checkliste</h2>
+  <div class="check-bar"><div class="track"><div class="fill"></div></div><span>0 von 4</span></div>
+  <ul class="check" data-store="awp-vscode">
+    <li><label><input type="checkbox"><span>VS Code startet</span><span class="pill">Ihr Rechner</span></label></li>
+    <li><label><input type="checkbox"><span><code>git --version</code> zeigt eine Versionsnummer</span><span class="pill">Ihr Rechner</span></label></li>
+    <li><label><input type="checkbox"><span>Docker läuft: <code>docker version</code> zeigt „Client“ und „Server“</span><span class="pill">Ihr Rechner</span></label></li>
+    <li><label><input type="checkbox"><span>„Dev Containers“ steht in VS Code unter den installierten Erweiterungen</span><span class="pill">VS Code</span></label></li>
+  </ul>
+  <p>Alles erledigt? Weiter mit <a href="#t3">Arbeitsplatz öffnen</a>.</p>
 </article>
 
 <!-- ======================================================== -->
@@ -784,8 +801,23 @@
 
 <article class="page" data-page="t3" data-title="Arbeitsplatz öffnen" data-group="Anleitung: Eigene App" data-tut="1" data-time="10">
   <h1>Arbeitsplatz öffnen</h1>
-  <p class="lede">VS Code verbindet sich mit dem Dev Container – einem fertig eingerichteten Arbeitsplatz. Sie müssen nichts weiter installieren. Voraussetzung: Docker läuft.</p>
-  <h2>Schritte</h2>
+  <p class="lede">VS Code verbindet sich mit dem Dev Container – einem fertig eingerichteten Arbeitsplatz. Voraussetzung: <a href="#vscode">VS Code ist eingerichtet</a> und Docker läuft.</p>
+  <h2>Weg 1: Mit dem Knopf im Portal</h2>
+  <p>Haben Sie die App im Portal angelegt? Dann geht es am schnellsten so:</p>
+  <ol class="do">
+    <li>Docker starten. Mit dem Hochschulnetz verbunden sein, von zu Hause per <b>VPN</b>.</li>
+    <li>Im Portal auf der Seite „Ihre App ist angelegt“ auf <b>In VS Code öffnen</b> klicken.</li>
+    <li>Der Browser fragt, ob er VS Code öffnen darf. Erlauben Sie das. Auch in VS Code die Nachfrage bestätigen.</li>
+    <li>Fehlt die Erweiterung <b>Dev Containers</b>, bietet VS Code sie an. Installieren Sie sie und klicken Sie im Portal noch einmal.</li>
+    <li>Fragt VS Code nach einer Anmeldung, geben Sie Ihren Namen und Ihr Passwort für das GitLab der Hochschule ein.</li>
+    <li>Warten, bis unten links <b>„Dev Container“</b> steht. Beim ersten Mal dauert das einige Minuten.</li>
+    <li>Unten links auf <code>main</code> klicken und <b>origin/develop</b> wählen. Auf <code>main</code> können Sie nicht sichern.</li>
+    <li><b>Terminal → Neues Terminal</b> öffnen. Danach Claude Code öffnen und anmelden.</li>
+  </ol>
+  <div class="callout c-warn"><div class="ic"><svg class="i" aria-hidden="true"><use href="#i-warn"/></svg></div><div><h5>Wo liegen Ihre Dateien?</h5><p>Bei Weg 1 liegen die Dateien in einem Speicher von Docker auf Ihrem Rechner, einem „Volume“. Sie sehen sie nicht als normalen Ordner. Sichern Sie deshalb regelmäßig ins GitLab (<a href="#t8">Sichern</a>). Löschen Sie das Volume in Docker, sind nicht gesicherte Änderungen weg.</p></div></div>
+  <p>Später öffnen Sie das Projekt in VS Code über <b>Datei → Zuletzt verwendete öffnen</b>, nicht noch einmal über den Knopf.</p>
+  <h2>Weg 2: Projektordner von Hand öffnen</h2>
+  <p>Das Projekt liegt schon als Ordner auf Ihrem Rechner und ist in VS Code offen.</p>
   <ol class="do">
     <li>Befehlspalette öffnen: <span class="os-v win"><svg class="i" aria-hidden="true"><use href="#i-os-win"/></svg><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>P</kbd></span><span class="os-v linux"><svg class="i" aria-hidden="true"><use href="#i-os-linux"/></svg><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>P</kbd></span><span class="os-v mac"><svg class="i" aria-hidden="true"><use href="#i-os-mac"/></svg><kbd>⌘</kbd>+<kbd>Umschalt</kbd>+<kbd>P</kbd></span>.</li>
     <li><b>Dev Containers: Reopen in Container</b> wählen.</li>
@@ -805,7 +837,7 @@
     </div>
     <div class="vs-status"><span class="remote"><svg class="i" aria-hidden="true"><use href="#i-remote"/></svg> Dev Container</span><span>develop</span></div>
   </div>
-  <details class="bg"><summary>Was im Hintergrund passiert</summary><div class="bg-body"><p>Docker lädt ein Basis-Image, installiert alle Werkzeuge in festen Versionen und bindet Ihren Projektordner ein. Ihre Dateien bleiben immer auf Ihrem Rechner. Mehr: <a href="#dev-container">Dev Container</a>.</p></div></details>
+  <details class="bg"><summary>Was im Hintergrund passiert</summary><div class="bg-body"><p>Docker lädt ein Basis-Image, installiert alle Werkzeuge in festen Versionen und bindet Ihren Projektordner ein (Weg 2) oder holt das Projekt in ein Volume (Weg 1). Ihre Dateien bleiben in beiden Fällen auf Ihrem Rechner. Mehr: <a href="#dev-container">Dev Container</a>.</p></div></details>
   <h2>Checkliste</h2>
   <div class="check-bar"><div class="track"><div class="fill"></div></div><span>0 von 3</span></div>
   <ul class="check" data-store="awp-t3">
@@ -1373,6 +1405,8 @@
   <div class="acc">
     <details><summary>„Docker ist nicht erreichbar“</summary><div class="ab">Docker starten und mit <code>docker version</code> prüfen – „Server“ muss erscheinen.<div class="tabs os" data-sync="os"><div class="tabs-bar" role="tablist" aria-label="Betriebssystem"><button type="button" role="tab" data-t="win" class="on"><svg class="i i-os" aria-hidden="true"><use href="#i-os-win"/></svg>Windows</button><button type="button" role="tab" data-t="mac"><svg class="i i-os" aria-hidden="true"><use href="#i-os-mac"/></svg>macOS</button><button type="button" role="tab" data-t="linux"><svg class="i i-os" aria-hidden="true"><use href="#i-os-linux"/></svg>Linux (Ubuntu)</button></div><div class="tab-p on" data-t="win" role="tabpanel"><p>Docker Desktop aus dem Startmenü starten und warten, bis „Engine running“ erscheint.</p><div class="code"><button class="copy" data-copy="docker version">Kopieren</button><span class="p">PS&gt; </span>docker version</div></div><div class="tab-p" data-t="mac" role="tabpanel"><div class="code"><button class="copy" data-copy="open -a Docker&#10;docker version">Kopieren</button><span class="p">$ </span>open -a Docker <span class="c"># startet Docker Desktop</span><br><span class="p">$ </span>docker version</div></div><div class="tab-p" data-t="linux" role="tabpanel"><div class="code"><button class="copy" data-copy="sudo systemctl start docker&#10;sudo systemctl enable docker&#10;docker version">Kopieren</button><span class="p">$ </span>sudo systemctl start docker <span class="c"># startet den Dienst</span><br><span class="p">$ </span>sudo systemctl enable docker <span class="c"># künftig automatisch</span><br><span class="p">$ </span>docker version</div></div></div></div></details>
     <details><summary>Dev Container startet nicht</summary><div class="ab"><b>Dev Containers: Show Container Log</b>. Netzwerk und Speicher prüfen; bei Proxy/Zertifikaten die IT fragen.</div></details>
+    <details><summary>„In VS Code öffnen“ im Portal tut nichts</summary><div class="ab">VS Code ist nicht installiert, oder der Browser hat das Öffnen blockiert. Folgen Sie <a href="#vscode">VS Code &amp; Erweiterungen</a> und klicken Sie noch einmal.</div></details>
+    <details><summary>VS Code meldet „Cannot access the repository“</summary><div class="ab">VS Code erreicht das GitLab nicht, oder die Anmeldung stimmt nicht. Prüfen Sie VPN, Name und Passwort. Steht im Terminal bei <code>git clone</code> „SSL certificate problem“, vertraut Ihr Rechner dem GitLab noch nicht. Melden Sie sich dann beim Plattform-Team. Schalten Sie die Prüfung des Zertifikats nicht selbst ab.</div></details>
     <details><summary><code>make</code> oder <code>uv</code> fehlt</summary><div class="ab">Terminal läuft nicht im Container. Unten links muss „Dev Container“ stehen.</div></details>
     <details><summary>Claude Code will erneut eine Anmeldung</summary><div class="ab">Normal nach Start oder Rebuild des Containers.</div></details>
   </div>
