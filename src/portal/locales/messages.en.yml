@@ -394,6 +394,7 @@ neue_app.done.open_vscode: Open in VS Code
 neue_app.done.setup: "Set up once beforehand:"
 neue_app.done.setup_vscode: install VS Code, Git and Dev Containers
 neue_app.done.setup_docker: install Docker
+neue_app.done.setup_ssh: set up an SSH key
 neue_app.done.vscode: Start Docker and click “Open in VS Code”. VS Code fetches the project and starts the dev container. The first time takes a few minutes.
 neue_app.done.develop: VS Code opens the branch main. Click main at the bottom left and choose origin/develop before you change anything.
 neue_app.done.fallback: "The button does not work? Fetch the project in the terminal:"

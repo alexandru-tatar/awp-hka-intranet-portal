@@ -54,7 +54,7 @@ class CreatedAppDTO:
     :ivar repo: ``gruppe/name``
     :ivar url: Adresse des Projekts
     :ivar template: Projekt des Golden Master
-    :ivar clone_url: HTTPS-Adresse zum Klonen, leer, falls GitLab keine nennt
+    :ivar clone_url: SSH-Adresse zum Klonen, leer, falls GitLab keine nennt
     """
     slug: str
     repo: str
@@ -185,7 +185,7 @@ class AppCreationService:
             created = True
             project_id = int(project["id"])
             url = str(project.get("web_url") or f"{self._cfg.gitlab_url}/{repo}")
-            clone_url = str(project.get("http_url_to_repo") or "")
+            clone_url = str(project.get("ssh_url_to_repo") or "")
             step = "warten"
             topics = self._wait_for_fork(project_id)
             step = "slug"

@@ -17,6 +17,7 @@ import httpx
 TOKEN = "nur-ein-testwert-fuer-das-fake-gitlab"
 BASE_URL = "https://gitlab.test/api/v4"
 WEB = "https://gitlab.test"
+SSH = "ssh://git@gitlab.test:2222"
 
 MANIFEST = json.dumps({"slug": "meine-app", "name": "Meine App", "category": "Sonstiges",
                        "menu": {"label": "Meine App", "icon": "info"}, "roles": ["employee"], "version": "0.1.0"},
@@ -136,7 +137,7 @@ class FakeGitLab:
             }
             view = {"id": pid, "web_url": f"{WEB}/{path}", "import_status": "scheduled"}
             if self.clone_urls:
-                view["http_url_to_repo"] = f"{WEB}/{path}.git"
+                view |= {"http_url_to_repo": f"{WEB}/{path}.git", "ssh_url_to_repo": f"{SSH}/{path}.git"}
             return self._respond(201, view)
 
         m = re.fullmatch(r"/projects/(\d+)(/.*)?", raw)

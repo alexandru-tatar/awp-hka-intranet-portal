@@ -16,7 +16,7 @@ from portal.app import create_app
 from portal.core.config import ConfigError, load_config
 from portal.registry.registration import Rejected
 from conftest import login
-from fakes.fake_gitlab import MANIFEST, TOKEN, WEB, FakeGitLab
+from fakes.fake_gitlab import MANIFEST, SSH, TOKEN, WEB, FakeGitLab
 
 API = "/_portal/api/apps"
 PAGE = "/_portal/neue-app"
@@ -162,10 +162,10 @@ def test_page_offers_to_open_the_project_in_vscode(creator):   # HKA-129 AK1
     r = creator.client.post(PAGE, data={**GOOD, "csrf": creator.csrf()})
     link = re.search(r'href="(vscode:[^"]+)"', r.text).group(1)
     assert link == ("vscode://ms-vscode-remote.remote-containers/cloneInVolume"
-                    "?url=https%3A%2F%2Fgitlab.test%2Fapps%2Fapp-urlaubsantrag.git")
-    assert "In VS Code öffnen" in r.text and f"git clone -b develop {WEB}/{REPO}.git" in r.text
+                    "?url=ssh%3A%2F%2Fgit%40gitlab.test%3A2222%2Fapps%2Fapp-urlaubsantrag.git")
+    assert "In VS Code öffnen" in r.text and f"git clone -b develop {SSH}/{REPO}.git" in r.text
     docs = creator.client.get("/_portal/docs").text
-    for page in ("vscode", "docker", "t3"):   # die verlinkten Anleitungen gibt es
+    for page in ("vscode", "docker", "ssh", "t3"):   # die verlinkten Anleitungen gibt es
         assert f'href="/_portal/docs#{page}"' in r.text and f'data-page="{page}"' in docs
 
 
