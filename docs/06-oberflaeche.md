@@ -110,7 +110,7 @@ Die AWP-Dokumentation ist eine eigenständige Seite mit eigenem Stil (nicht das 
 
 | Datei in `src/portal/docs/` | Inhalt |
 |---|---|
-| `shell.html` | Hülle: Stil, Kopf, Navigation, Suche, Skript; Platzhalter `<!--DOCS:PAGES-->` und `<!--DOCS:BOOT-->` |
+| `shell.html` | Hülle: Stil, Kopf mit „Zurück zum Portal“, Navigation, Suche, Skript; Platzhalter `<!--DOCS:PAGES-->` und `<!--DOCS:BOOT-->` |
 | `seed.html` | Ausgangsstand der Seiten, je Seite ein `<article class="page" data-page=… data-title=… data-group=…>` |
 | `editor.js`, `editor.css` | Zeile „Zuletzt aktualisiert“, Versionsverlauf, Editor |
 | `store.py` | `DocStore`: Seiten, Versionen, Änderungsprotokoll, hochgeladene Dateien |
