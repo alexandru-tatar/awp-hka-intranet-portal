@@ -22,7 +22,7 @@ from fastapi import FastAPI
 from .auth.gateway import GatewayVerifier
 from .context import build_portal
 from .core.config import Config, load_config
-from .core.kit import STATIC_PREFIX, KitStaticFiles
+from .core.kit import STATIC_PREFIX, KitStaticFiles, is_static_path
 from .router import (
     admin_router,
     app_creation_router,
@@ -127,6 +127,10 @@ def create_app(
         async def gateway_identity(request, call_next):
             path = request.url.path
             if path == "/readyz" or path == "/internal/apps" or path.startswith("/internal/"):
+                return await call_next(request)
+            # Design-Kit (P16): Das Gateway holt es auch für App-Hosts, dort ohne Sitzung und ohne Assertion. Nur
+            # lesen; die Dateien sind für alle gleich und enthalten nichts über Personen.
+            if is_static_path(path) and request.method in ("GET", "HEAD"):
                 return await call_next(request)
             values = request.headers.getlist("x-portal-assertion")
             navigation = path == "/nav" and request.headers.get("authorization", "").startswith("Bearer ")
