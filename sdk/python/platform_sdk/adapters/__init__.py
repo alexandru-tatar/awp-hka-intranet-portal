@@ -1,13 +1,14 @@
 """Clients für die Schnittstellen (06 §8).
 
 Vorläufig von Hand geschrieben. Später erzeugt `tools/gen_clients.py` diesen Ordner
-aus den OpenAPI-Dateien der Plattform. Ein Ordner je System: bwsync/, noten/, raumzeit/, zugang/.
+aus den OpenAPI-Dateien der Plattform. Ein Ordner je System: bwsync/, ilias/, noten/, raumzeit/, zugang/.
 """
 
 from __future__ import annotations
 
 from ..config import Config
 from .bwsync import BwSyncClient
+from .ilias import IliasClient
 from .noten import NotenClient
 from .raumzeit import RaumzeitClient
 from .zugang import ZugangClient
@@ -19,6 +20,7 @@ class Adapters:
         self._transport = HttpTransport(config.adapters_url) if config.adapters_url else FixtureTransport()
         self.noten = NotenClient(self._transport)
         self.bwsync = BwSyncClient(self._transport)
+        self.ilias = IliasClient(self._transport)
         self.raumzeit = RaumzeitClient(self._transport)
         self.zugang = ZugangClient(self._transport)
 
