@@ -136,7 +136,7 @@ Das Portal legt neue Apps selbst im lokalen GitLab an (HKA-177, vorher GitHub in
 
 | Eingang | Adresse | Für wen |
 |---|---|---|
-| Portal-Seite „Neue App anlegen“ | `/_portal/neue-app`, Link „Neue App“ im Kopf | Fachkräfte mit der Rolle `app-creator` (und `platform-admin`) |
+| Portal-Seite „Neue App anlegen“ | `/_portal/neue-app`, Knopf „Neue App“ auf der Startseite | Fachkräfte mit der Rolle `app-creator` (und `platform-admin`) |
 | JSON-Schnittstelle | `POST /_portal/api/apps` mit `{"slug", "language", "gitlab_login"}` und dem Header `X-CSRF-Token` | Werkzeuge, die mit der Portal-Anmeldung arbeiten. Der Befehl in der Entwicklungsumgebung folgt (braucht eine Anmeldung ohne Browser im Security-Gateway) |
 
 Wer darf: nur Personen mit einer Rolle aus `app_creation.creator_roles` (Standard `app-creator`, `platform-admin`). Alle anderen

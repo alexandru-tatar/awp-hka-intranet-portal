@@ -13,7 +13,8 @@ from markupsafe import Markup
 from ..core.config import Config
 from ..core.i18n import Messages
 from ..core.kit import Kit
-from ..service import AppService, ReviewService, SessionDTO
+from ..service import AppService, ProfileService, ReviewService, SessionDTO
+from ..service.person_names import account_name, initials
 from .menu import current_slug
 
 # Statuses mit eigenem Text in messages.de.yml; alle anderen fallen auf 4xx bzw. 5xx zurück.
@@ -38,7 +39,7 @@ class Views:
     """Rendert Seiten im Rahmen des Portals."""
     def __init__(self, templates_dir: Path, *, apps: AppService, t: Messages, kit: Kit, cfg: Config,
                  may_create_apps: Callable[[SessionDTO], bool] = lambda _: False,
-                 reviews: ReviewService | None = None):
+                 reviews: ReviewService | None = None, profiles: ProfileService | None = None):
         """Konstruktor mit Templates und globalen Werten.
 
         :param templates_dir: Ordner mit den Jinja2-Templates
@@ -46,14 +47,16 @@ class Views:
         :param t: UI-Texte
         :param kit: Asset-URLs des Design-Kits
         :param cfg: Konfiguration
-        :param may_create_apps: Ob eine Person Apps anlegen darf (Link „Neue App“ im Kopf)
+        :param may_create_apps: Ob eine Person Apps anlegen darf (Knopf auf der Startseite)
+        :param profiles: Profilbilder, ``None`` zeigt nur Anfangsbuchstaben
         :param reviews: Offene Reviews für den Zähler im Menü, ``None`` ohne GitLab
         """
         self._templates = Jinja2Templates(directory=str(templates_dir))
         docs_all = "*" in cfg.docs.read_roles
         docs_roles = frozenset(cfg.docs.read_roles) | frozenset(cfg.docs.edit_roles)
         self._templates.env.globals.update(
-            t=t, kit=kit, cfg=cfg, may_create_apps=may_create_apps,
+            t=t, kit=kit, cfg=cfg, may_create_apps=may_create_apps, initials=initials, account_name=account_name,
+            avatar_url=profiles.avatar_url if profiles else lambda _: None,
             can_read_docs=lambda user: bool(user and (docs_all or user.roles & docs_roles)))
         self._templates.env.filters["datum"] = _german_date
         self._apps = apps

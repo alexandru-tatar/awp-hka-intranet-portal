@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{#- Das eigene Profil: Bild ändern, Angaben zum Konto ansehen. -#}
+{% from "macros/avatar.html" import account_tag, avatar %}
+{% from "macros/fields.html" import error_summary %}
+{% from "macros/roles.html" import role_name %}
+
+{% block content %}
+<header class="app-head">
+  {{ avatar(user.name, user.sub, 'big') }}
+  <div>
+    <h1 class="detail__title">{{ user.name }}</h1>
+    {{ account_tag(user.sub) }}
+  </div>
+</header>
+
+{% if notice %}<div class="notice" role="status"><p>{{ t('profile.notice.' ~ notice) }}</p></div>{% endif %}
+{% if error %}{{ error_summary(t('profile.error.title'), [('bild', t('profile.error.' ~ error, mb=max_mb))]) }}{% endif %}
+
+<div class="admin-app">
+  <section aria-labelledby="avatar-heading">
+    <h2 id="avatar-heading">{{ t('profile.avatar.heading') }}</h2>
+    {% if can_change %}
+    <p class="muted">{{ t('profile.avatar.intro') }}</p>
+    <form method="post" action="/_portal/profil/bild" enctype="multipart/form-data" class="avatar-form">
+      <input type="hidden" name="csrf" value="{{ user.csrf }}">
+      <div class="field">
+        <label for="bild">{{ t('profile.avatar.file') }}</label>
+        <p id="bild-hint" class="field__hint">{{ t('profile.avatar.hint', mb=max_mb) }}</p>
+        <input id="bild" class="file" name="bild" type="file" accept="image/png,image/jpeg,image/webp" required
+               aria-describedby="bild-hint{% if error %} bild-error{% endif %}"{% if error %} aria-invalid="true"{% endif %}>
+        {%- if error %}<p id="bild-error" class="field__error">{{ t('profile.error.' ~ error, mb=max_mb) }}</p>{% endif %}
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn btn--primary">{{ t('profile.avatar.save') }}</button>
+        {%- if avatar_url(user.sub) %}
+        <button type="submit" class="btn btn--quiet" form="avatar-remove">{{ t('profile.avatar.remove') }}</button>
+        {%- endif %}
+      </div>
+    </form>
+    <form id="avatar-remove" method="post" action="/_portal/profil/bild/entfernen" hidden>
+      <input type="hidden" name="csrf" value="{{ user.csrf }}">
+    </form>
+    {% else %}
+    <div class="notice"><p>{{ t('profile.avatar.off') }}</p></div>
+    {% endif %}
+  </section>
+
+  <aside>
+    <section class="panel" aria-labelledby="account-heading">
+      <h2 id="account-heading">{{ t('profile.account.heading') }}</h2>
+      <dl class="facts">
+        <div><dt>{{ t('profile.name') }}</dt><dd>{{ user.name }}</dd></div>
+        <div><dt>{{ t('profile.account_name') }}</dt><dd>{% if account_name(user.sub) %}<span class="mono">{{ account_name(user.sub) }}</span>{% else %}{{ t('profile.account.local') }}{% endif %}</dd></div>
+        <div><dt>{{ t('profile.roles') }}</dt><dd>{% for r in user.roles | sort %}{{ role_name(r) }}{% if not loop.last %}<br>{% endif %}{% else %}{{ t('people.no_roles') }}{% endfor %}</dd></div>
+      </dl>
+      <p class="muted small">{{ t('profile.account.hint') }}</p>
+    </section>
+  </aside>
+</div>
+{% endblock %}

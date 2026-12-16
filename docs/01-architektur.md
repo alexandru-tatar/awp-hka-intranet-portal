@@ -5,7 +5,7 @@ Python-Paket `portal` (`src/portal`), FastAPI + Jinja2, serverseitig gerendertes
 ## Schichten
 
 ```text
-router/    HTTP-Handler, dünn                      page · admin · app_creation · review · auth · nav · health · internal_registry · dev_login · dev
+router/    HTTP-Handler, dünn                      page · admin · app_creation · review · profile · auth · nav · health · internal_registry · dev_login · dev
 web/       deps · views · errors · middleware      Session/Rolle prüfen, Templates rendern, Exceptions → HTTP
 service/   Geschäftslogik, DTOs, Exceptions        AppService · AdminService · AppCreationService · CreationLog · SessionService · SessionWriteService
 registry/  Apps aus Manifesten                     models · validation · sources · store · registration
@@ -72,6 +72,8 @@ docs/              diese Dokumentation (Markdown); docs/api/ = Sphinx-Konfigurat
 | `/_portal/docs/api/…` | wie oben; ändern nur Maintainer, mit `X-CSRF-Token` | JSON: Seiten, Versionen, Wiederherstellen, Löschen, Hochladen von Bildern und PDFs |
 | `/_portal/docs/assets/<datei>` | wie `/_portal/docs` | Hochgeladene Bilder und PDFs |
 | `/_portal/neue-app` | Rolle aus `app_creation.creator_roles` | Neue App anlegen (Formular, POST legt an); 404, wenn `app_creation` fehlt |
+| `/_portal/profil` | Session | „Mein Profil“: Angaben zum Konto, Profilbild ändern ([06](06-oberflaeche.md#profil)) |
+| `/_portal/profil/bild/<schlüssel>` | das eigene Bild, `platform-admin` alle | Profilbild (WebP) |
 | `/_portal/reviews` | Rolle aus `app_creation.reviewer_roles` | Offene Merge Requests der App-Projekte ([02](02-entwicklung.md#offene-reviews)); 404, wenn `app_creation` fehlt |
 | `/_portal/api/apps` | Session + Rolle + `X-CSRF-Token` | Neue App anlegen als JSON (`docs/02-entwicklung.md`) |
 | `/_portal/error/{code}` | – | Fehlerseite (HTML) mit dem angefragten Status 400–599, für die `errors`-Middleware von Traefik |

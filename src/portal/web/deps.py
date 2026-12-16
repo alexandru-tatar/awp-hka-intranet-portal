@@ -21,6 +21,7 @@ from ..service import (
     LoginRequiredError,
     MonitorService,
     NotFoundError,
+    ProfileService,
     ReviewService,
     SessionDTO,
     SessionService,
@@ -168,6 +169,16 @@ def get_app_creation_service(portal: PortalDep) -> AppCreationService:
     return portal.app_creation_service
 
 
+def get_profile_service(portal: PortalDep) -> ProfileService:
+    """Service der Profile.
+
+    :param portal: Portal-Kontext
+    :return: Der Service
+    :rtype: ProfileService
+    """
+    return portal.profile_service
+
+
 def get_review_service(portal: PortalDep) -> ReviewService:
     """Service der offenen Reviews.
 
@@ -265,6 +276,7 @@ MonitorServiceDep = Annotated[MonitorService, Depends(get_monitor_service)]
 DocServiceDep = Annotated[DocService, Depends(get_doc_service)]
 DocWriteServiceDep = Annotated[DocWriteService, Depends(get_doc_write_service)]
 AppCreationServiceDep = Annotated[AppCreationService, Depends(get_app_creation_service)]
+ProfileServiceDep = Annotated[ProfileService, Depends(get_profile_service)]
 ReviewServiceDep = Annotated[ReviewService, Depends(get_review_service)]
 SessionWriteServiceDep = Annotated[SessionWriteService, Depends(get_session_write_service)]
 OptionalSession = Annotated[SessionDTO | None, Depends(optional_session)]

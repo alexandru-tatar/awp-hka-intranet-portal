@@ -18,6 +18,7 @@ nav.admin: Administration
 nav.audit: Change log
 
 header.logout: Log out
+header.profile: My profile
 header.signed_in_as: Logged in as
 
 logout.title: Log out?
@@ -53,6 +54,7 @@ home.greeting: Welcome, {name}
 home.intro: Here you find all apps that are available to you. Choose an app.
 home.apps_heading: Your apps
 home.open: open
+home.new_app: New app
 
 login.title: Log in
 login.failed.title: Login not possible
@@ -307,7 +309,7 @@ people.filter.apps: App creators
 people.filter.docs: Documentation editors
 people.filter.extra: Other roles
 people.search.label: Search for a person
-people.search.placeholder: Name or ID
+people.search.placeholder: Name or short name
 people.right.apps: Create apps
 people.right.docs: Edit docs
 people.on: "yes"
@@ -321,6 +323,8 @@ people.pager: Pages of the people list
 people.previous: Back
 people.next: Next
 people.page: Page {page} of {pages}
+people.page_number: Page
+people.range: "{first} to {last} of {found} people"
 people.sub: ID
 people.add.heading: Is someone missing?
 people.add.hint: You can also give rights to a person who has never used the portal. You need their ID (subject) from the login system.
@@ -330,7 +334,7 @@ person.unknown: This person has never signed in to the portal.
 person.heading: What may this person do?
 person.intro: A change applies as soon as you save. The person does not need to sign in again.
 person.apps.name: Create apps
-person.apps.desc: Sees “New app” at the top of the portal and can create their own apps.
+person.apps.desc: Sees “New app” on the home page and can create their own apps.
 person.apps.read_only: The right “Create apps” is read-only here.
 person.docs.name: Edit the documentation
 person.docs.desc: Can create, change and delete documentation pages.
@@ -400,7 +404,6 @@ dev.app.message: Message
 dev.app.required: required
 dev.app.error_summary: Please check your input
 
-header.new_app: New app
 neue_app.title: Create a new app
 neue_app.eyebrow: Self-service
 neue_app.intro: Create the project for your app in the university GitLab here. It is copied from the template, has the branches main and develop, and is ready to go. You need no commands and no special permissions.
@@ -501,3 +504,25 @@ reviews.how.title: How a review works
 reviews.how.read: Read the changes and the test evidence in the description.
 reviews.how.comment: Write questions and requests as comments. The app's author makes the changes.
 reviews.how.merge: If everything is fine, click “Merge” in GitLab. The changes are then on main.
+
+# My profile (/_portal/profil)
+profile.title: My profile
+profile.name: Full name
+profile.account_name: RZ short name
+profile.roles: Roles
+profile.account.heading: Your account
+profile.account.local: None, this is a local account
+profile.account.hint: Name, short name and roles come from the login. You cannot change them here.
+profile.avatar.heading: Profile picture
+profile.avatar.intro: Without a picture the portal shows your initials. Your picture is visible to you and to the platform admins.
+profile.avatar.file: Choose a picture
+profile.avatar.hint: "PNG, JPEG or WebP, at most {mb} MB. The portal crops the picture to a square and stores only the smaller version."
+profile.avatar.save: Save picture
+profile.avatar.remove: Remove picture
+profile.avatar.off: The portal has no storage folder here, so profile pictures cannot be changed.
+profile.notice.avatar_saved: Your profile picture has been saved.
+profile.notice.avatar_removed: Your profile picture has been removed. The portal shows your initials again.
+profile.error.title: The picture was not saved
+profile.error.avatar_empty: Please choose a picture first.
+profile.error.avatar_too_big: "The picture is too large. The limit is {mb} MB and 50 megapixels."
+profile.error.avatar_format: This file cannot be opened as a picture. Choose a PNG, JPEG or WebP picture.

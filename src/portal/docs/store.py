@@ -10,6 +10,7 @@ Aufbau des Ordners (``docs.dir`` in der Konfiguration)::
     editors.json                 Personen, die die Verwaltungsseite als Maintainer freigegeben hat
     people.json                  Personen, die das Portal schon genutzt haben (Auswahl auf der Verwaltungsseite)
     assets/<hash>.<endung>       hochgeladene Bilder und PDFs
+    avatars/<hash>.webp          Profilbilder (schreibt ``portal.auth.avatars``, nicht dieser Speicher)
 
 Ist der Ordner leer, übernimmt der Speicher beim Start den Ausgangsstand aus ``seed.html`` als Version 1. Ändert sich
 ``seed.html`` später (neue Fassung im Repository), übernimmt der Start die neue Fassung als neue Version, aber nur für

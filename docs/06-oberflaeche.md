@@ -10,8 +10,8 @@ Die Oberfläche ist serverseitig gerendertes HTML (Jinja2) ohne JavaScript-Frame
 |---|---|
 | `base.html` | Rahmen: „Zum Inhalt springen", Entwicklungsbanner (nur `env: dev`), Kopf, Menü (nur angemeldet), Hauptbereich, Fußzeile |
 | `partials/` | `header.html`, `footer.html`, `nav.html` (Menübaum; auch Body von `GET /nav`) |
-| `pages/` | `home`, `status`, `status_app`, `admin`, `admin_app` (eine App verwalten), `people` und `person` (Personen und ihre Rechte), `audit` (Änderungsprotokoll, HKA-141), `reviews` (offene Merge Requests), `connections`, `logout`, `error`, `dev_login`, `dev_app` |
-| `macros/` | Wiederverwendbare Muster: `fields.html`, `dialog.html`, `table.html`, `roles.html` (Rollen-Marken und Rollen-Schalter) |
+| `pages/` | `home`, `status`, `status_app`, `admin`, `admin_app` (eine App verwalten), `people` und `person` (Personen und ihre Rechte), `audit` (Änderungsprotokoll, HKA-141), `reviews` (offene Merge Requests), `profile` (Mein Profil), `connections`, `logout`, `error`, `dev_login`, `dev_app` |
+| `macros/` | Wiederverwendbare Muster: `fields.html`, `dialog.html`, `table.html`, `roles.html` (Rollen-Marken und Rollen-Schalter), `avatar.html` (Profilbild und RZ-Kürzel) |
 
 Seiten erben von `base.html` und füllen `{% block content %}`. Gerendert wird immer über `Views.page(...)` (`web/views.py`); das
 Template bekommt `user` (die Session oder `None`), `request_id`, `nav_html` und die übergebenen Werte. Global verfügbar sind `t`
@@ -102,6 +102,16 @@ kit/dist/   GENERIERT (make kit): kit-<hash>.css, kit-<hash>.js, icons-<hash>.sv
 
 Skip-Link als erstes Element, `<main tabindex="-1">`, eine Navigations-Landmark (der Menübaum wird zweimal gerendert, CSS blendet
 eine Kopie aus), sichtbarer Fokus, Fehlerhinweise per `role="alert"`, Dialoge mit `<dialog>`. Die Details stehen im Skill `hka-design`.
+
+## Profil
+
+Der Name oben rechts klappt das Profilmenü auf („Mein Profil“, „Abmelden“), ohne JavaScript (`<details>`).
+
+- **RZ-Kürzel:** steht im Subject der HKA-Konten (`f:<nummer>:<kürzel>`, `service/person_names.py`). Lokale Konten haben keines.
+- **Profilbild:** `service/profile_service.py` schneidet jedes Bild auf 256 × 256 Pixel zu und speichert es als WebP ohne
+  Zusatzdaten (Aufnahmeort, Kamera) unter `docs.dir/avatars/`. Ohne Bild oder ohne `docs.dir` erscheinen die Anfangsbuchstaben.
+- **Sichtbar** ist ein Bild für die Person selbst und für `platform-admin` (Seite „Personen“). Wird die Person dort entfernt,
+  löscht das Portal auch ihr Bild.
 
 ## Dokumentation (`/_portal/docs`)
 
