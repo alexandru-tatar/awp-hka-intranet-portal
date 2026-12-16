@@ -1,6 +1,19 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>{{ t('home.greeting', name=user.name) }}</h1>
+{% if reviews and reviews.waiting %}
+{%- set oldest = reviews.waiting[0] %}
+<a class="review-call" href="/_portal/reviews">
+  <span class="review-call__number" aria-hidden="true">{{ reviews.waiting | length }}</span>
+  <span class="review-call__body">
+    <span class="review-call__text">
+      <span class="review-call__title"><span class="visually-hidden">{{ reviews.waiting | length }} </span>{{ t('home.reviews.one' if reviews.waiting | length == 1 else 'home.reviews.many') }}</span>
+      <span class="review-call__meta">{{ t('home.reviews.one_meta' if reviews.waiting | length == 1 else 'home.reviews.oldest', app=oldest.app, name=oldest.author, since=oldest.since) }}</span>
+    </span>
+    <span class="review-call__cta cta">{{ t('home.reviews.cta') }}</span>
+  </span>
+</a>
+{% endif %}
 {% if groups %}
 <p class="lead">{{ t('home.intro') }}</p>
 <div class="app-groups">

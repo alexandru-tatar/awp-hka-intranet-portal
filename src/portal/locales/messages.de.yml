@@ -11,6 +11,8 @@ nav.menu_button: Menü
 nav.empty: Für Sie ist im Moment keine Anwendung freigeschaltet. Wenn Sie eine erwarten, melden Sie sich bei {kontakt}.
 nav.unavailable: nicht verfügbar
 nav.platform: Plattform
+nav.reviews: Reviews
+nav.reviews_open: offen
 nav.status: Betriebsstatus
 nav.admin: Verwaltung
 nav.audit: Änderungsprotokoll
@@ -463,3 +465,37 @@ neue_app.done.vscode: Starten Sie Docker und klicken Sie auf „In VS Code öffn
 neue_app.done.develop: VS Code öffnet den Zweig main. Klicken Sie unten links auf main und wählen Sie origin/develop, bevor Sie etwas ändern.
 neue_app.done.fallback: "Der Knopf klappt nicht? So holen Sie das Projekt im Terminal:"
 neue_app.done.next: Alle Schritte stehen in der Anleitung unter „Arbeitsplatz öffnen“.
+
+# Offene Reviews (/_portal/reviews), Hinweis auf der Startseite
+home.reviews.one: App wartet auf Ihr Review
+home.reviews.many: Apps warten auf Ihr Review
+home.reviews.one_meta: "„{app}“ von {name}, {since}"
+home.reviews.oldest: "Am längsten wartet „{app}“ von {name}, {since}"
+home.reviews.cta: Reviews ansehen
+reviews.eyebrow: Vier-Augen-Prinzip
+reviews.title: Offene Reviews
+reviews.intro: Diese Apps möchten ihren Stand nach main übernehmen. Prüfen Sie die Änderungen im GitLab und führen Sie sie dort zusammen. Was am längsten wartet, steht oben.
+reviews.waiting: Warten auf Review
+reviews.drafts: Entwürfe
+reviews.drafts_hint: Hier wird noch gearbeitet. Sie müssen nichts tun.
+reviews.by: "von {name}"
+reviews.reviewers: "Prüft: {names}"
+reviews.no_reviewer: Noch niemand eingetragen
+reviews.open: im GitLab prüfen
+reviews.state.ready: Bereit
+reviews.state.overdue: Wartet lange
+reviews.state.conflict: Konflikt mit main
+reviews.state.draft: Entwurf
+reviews.since.now: gerade eben
+reviews.since.minutes: "seit {n} Min."
+reviews.since.hours: "seit {n} Std."
+reviews.since.days: "seit {n} Tagen"
+reviews.empty.title: Alles geprüft
+reviews.empty.body: Im Moment wartet keine App auf ein Review. Sobald ein Merge Request nach main entsteht, erscheint er hier.
+reviews.loaded: "Stand: {time}"
+reviews.stale: "Das GitLab antwortet gerade nicht. Sie sehen den Stand vom {time}. Laden Sie die Seite später neu."
+reviews.unavailable: "Das GitLab antwortet gerade nicht. Laden Sie die Seite später neu oder melden Sie sich bei {kontakt}."
+reviews.how.title: So läuft ein Review
+reviews.how.read: Lesen Sie die Änderungen und den Prüfnachweis in der Beschreibung.
+reviews.how.comment: Schreiben Sie Fragen und Wünsche als Kommentar. Die Fachkraft bessert nach.
+reviews.how.merge: Passt alles, klicken Sie im GitLab auf „Merge“. Der Stand liegt dann auf main.

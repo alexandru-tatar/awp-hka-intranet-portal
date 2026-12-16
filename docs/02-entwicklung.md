@@ -208,3 +208,26 @@ Testanleitung AK1 (VS Code, „Dev Containers“ und Docker installiert, Docker 
 
 Die Tests (`tests/test_app_creation.py`) laufen mit `make test` gegen ein erfundenes GitLab (`tests/fakes/fake_gitlab.py`, `httpx.MockTransport`),
 ohne echten Aufruf. `tools/neue-app.sh` ist veraltet (`tools/README.md`), seine Tests laufen weiter (`tests/test_neue_app.py`).
+
+### Offene Reviews
+
+Das Portal zeigt offene Merge Requests nach `main` aus der Gruppe `app_creation.namespace` (`service/review_service.py`).
+Sehen dürfen sie Rollen aus `app_creation.reviewer_roles` (Standard `platform-admin`), und zwar an drei Stellen:
+
+| Ort | Inhalt |
+|---|---|
+| Startseite | Hinweis über den Apps, nur wenn etwas wartet |
+| Menü, Gruppe „Plattform“ | „Reviews“ mit Anzahl, über `/nav` auch in den Apps |
+| `/_portal/reviews` | alle Merge Requests, die ältesten zuerst, Entwürfe getrennt, Link ins GitLab |
+
+- Das Portal fragt GitLab beim Start und täglich um 8 Uhr deutscher Zeit ab (`REFRESH_HOUR`, `GET /groups/<namespace>/merge_requests`,
+  Token des Dienstkontos). Antwortet GitLab nicht, versucht es das Portal alle 15 Minuten wieder.
+- Startseite und Menü lesen nur den letzten Stand und warten nie auf GitLab. Ein neuer Merge Request erscheint dort also am
+  nächsten Morgen. Die Seite `/_portal/reviews` fragt beim Öffnen neu ab (Timeout 5 Sekunden) und aktualisiert damit auch den Zähler.
+- Entwürfe zählen nicht mit. Nach drei Tagen gilt ein Review als „Wartet lange“ (`OVERDUE_AFTER`).
+- Fällt GitLab aus, bleibt der letzte Stand sichtbar, die Seite nennt seinen Zeitpunkt.
+- Geprüft und zusammengeführt wird im GitLab. `main` zusammenführen dürfen dort nur Maintainer: Wer die Rolle im Portal bekommt,
+  braucht zusätzlich diese Rolle in der Gruppe.
+- Einen Merge Request legt das Portal nicht an. Das macht die Fachkraft im GitLab.
+
+Tests: `tests/test_reviews.py`.

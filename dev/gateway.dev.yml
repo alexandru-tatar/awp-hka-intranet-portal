@@ -53,4 +53,5 @@ docs:
 #   namespace: apps                            # Gruppe der App-Projekte (oberste Ebene)
 #   templates: { python: vorlagen/awp-hka-gold-python, js: vorlagen/awp-hka-gold-js }
 #   visibility: private
+#   reviewer_roles: [platform-admin]           # sehen offene Reviews: Startseite, Menü, /_portal/reviews
 #   audit_file: app-creation.jsonl             # wer, wann, welche App

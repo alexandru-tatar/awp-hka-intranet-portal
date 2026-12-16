@@ -159,6 +159,7 @@ class AppCreationConfig:
     :ivar visibility: Sichtbarkeit neuer Projekte: ``private`` oder ``internal``
     :ivar topic: Topic, das jedes App-Projekt bekommt
     :ivar creator_roles: Rollen, die Apps anlegen dürfen
+    :ivar reviewer_roles: Rollen, die offene Reviews der App-Projekte sehen (Startseite, Menü, ``/_portal/reviews``)
     :ivar audit_file: JSON-Lines-Datei, in die jede Anlage geschrieben wird; ohne Wert nur ins Log
     :ivar wait_seconds: Sekunden zwischen den Abfragen, ob der Fork fertig ist
     :ivar wait_tries: Höchstzahl dieser Abfragen
@@ -171,6 +172,7 @@ class AppCreationConfig:
     visibility: str = "private"
     topic: str = "hka-app"
     creator_roles: tuple[str, ...] = ("app-creator", "platform-admin")
+    reviewer_roles: tuple[str, ...] = ("platform-admin",)
     audit_file: Path | None = None
     wait_seconds: float = 2.0
     wait_tries: int = 30
@@ -264,6 +266,7 @@ _REGISTRY_KEYS = {"refresh_seconds", "probe", "owners_file", "status_file", "adm
 _BACKUP_KEYS = {"dir", "stale_hours"}
 _APP_CREATION_KEYS = {
     "gitlab_url", "token_file", "namespace", "templates", "ca_file", "visibility", "topic", "creator_roles",
+    "reviewer_roles",
     "audit_file", "wait_seconds", "wait_tries",
 }
 _GITLAB_NAME_RE: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -452,7 +455,7 @@ def _load_app_creation(path: Path, base: Path, raw: dict | None, role_vocabulary
     :param path: Pfad der Konfigurationsdatei, für Fehlermeldungen
     :param base: Ordner der Konfigurationsdatei, Basis für relative Pfade
     :param raw: Rohwerte des Abschnitts, ``None`` ohne Abschnitt
-    :param role_vocabulary: Erlaubte Rollen, ``creator_roles`` muss darin liegen
+    :param role_vocabulary: Erlaubte Rollen, ``creator_roles`` und ``reviewer_roles`` müssen darin liegen
     :return: Die Einstellungen oder ``None``
     :rtype: AppCreationConfig | None
     :raises ConfigError: Bei unbekannten oder fehlenden Schlüsseln, ungültigen Werten oder fehlender Token-Datei
@@ -484,6 +487,9 @@ def _load_app_creation(path: Path, base: Path, raw: dict | None, role_vocabulary
     unknown_roles = [role for role in roles if role not in role_vocabulary]
     if unknown_roles:
         raise ConfigError(f"{path}: app_creation creator_roles not in role_vocabulary: {', '.join(unknown_roles)}")
+    reviewer_roles = raw.get("reviewer_roles", ["platform-admin"])
+    if not isinstance(reviewer_roles, list) or any(role not in role_vocabulary for role in reviewer_roles):
+        raise ConfigError(f"{path}: app_creation reviewer_roles must be a list of roles from role_vocabulary")
     token_file = (base / raw["token_file"]).resolve()
     if not token_file.is_file():
         raise ConfigError(f"{path}: app_creation token_file does not exist: {token_file}")
@@ -499,6 +505,7 @@ def _load_app_creation(path: Path, base: Path, raw: dict | None, role_vocabulary
         visibility=visibility,
         topic=str(raw.get("topic", "hka-app")),
         creator_roles=roles,
+        reviewer_roles=tuple(reviewer_roles),
         audit_file=(base / raw["audit_file"]).resolve() if raw.get("audit_file") else None,
         wait_seconds=float(raw.get("wait_seconds", 2)),
         wait_tries=int(raw.get("wait_tries", 30)),
