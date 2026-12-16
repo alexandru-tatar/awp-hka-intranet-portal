@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from ..config import Config
 from .bwsync import BwSyncClient
+from .exchange import ExchangeClient
 from .ilias import IliasClient
 from .noten import NotenClient
 from .raumzeit import RaumzeitClient
@@ -20,6 +21,7 @@ class Adapters:
         self._transport = HttpTransport(config.adapters_url) if config.adapters_url else FixtureTransport()
         self.noten = NotenClient(self._transport)
         self.bwsync = BwSyncClient(self._transport)
+        self.exchange = ExchangeClient(self._transport)
         self.ilias = IliasClient(self._transport)
         self.raumzeit = RaumzeitClient(self._transport)
         self.zugang = ZugangClient(self._transport)

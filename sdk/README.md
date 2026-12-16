@@ -281,4 +281,4 @@ In einer App holt `make sdk-update SDK_DIST=<Portal-Repository>/sdk/dist/<sprach
 
 Eine Version für beide Sprachen, in `python/platform_sdk/VERSION`, `javascript/platform_sdk/VERSION` und
 `javascript/package.json`. Jede Änderung unter `platform_sdk/` braucht eine neue Version und `make sdk-release`.
-Aktuell: `1.7.0-dev` mit ILIAS und Zugangsdienst sowie dem gemeinsamen HTTP-Client und Raumzeit.
+Aktuell: `1.8.0-dev` mit Exchange-Posteingang für Python, ILIAS, Zugangsdienst, gemeinsamem HTTP-Client und Raumzeit.

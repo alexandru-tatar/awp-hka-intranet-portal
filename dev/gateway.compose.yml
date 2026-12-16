@@ -25,6 +25,7 @@ gateway:
   issuer: http://localhost:18080/
   jwks_url: http://gateway:8080/.well-known/jwks.json
   public_url: http://localhost:18080
+  app_domain: apps.localhost
   audience: hka-portal-ui
 
 # Grants im beschreibbaren Registry-Ordner, damit die Verwaltungsseite sie ändern kann. Fehlt die Datei, gibt es keine Grants.

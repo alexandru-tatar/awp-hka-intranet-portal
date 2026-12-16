@@ -110,5 +110,13 @@
       1
     ],
     "released": "2026-12-16"
+  },
+  "1.8.0-dev": {
+    "python": "sha256:645b501df7d16c193c1eea9caed3862fcf8cc2796d5ee4e8f2de3339cc3b21f4",
+    "javascript": "sha256:6182149c0f07ee01cc463cfb2a9a23df6a567ca7f6387dc6e8db889a76d9aacb",
+    "assertion_versions": [
+      1
+    ],
+    "released": "2026-12-16"
   }
 }
