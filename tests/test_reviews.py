@@ -7,7 +7,6 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from portal.app import create_app
 from portal.core.config import ConfigError, load_config
 from conftest import login
 from fakes.fake_gitlab import WEB, FakeGitLab
