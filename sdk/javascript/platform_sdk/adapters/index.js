@@ -4,10 +4,11 @@
  * Clients für die Schnittstellen (06 §8).
  *
  * Vorläufig von Hand geschrieben. Später erzeugt `tools/gen_clients.py` diesen Ordner
- * aus den OpenAPI-Dateien der Plattform. Ein Ordner je System: bwsync/, noten/, raumzeit/.
+ * aus den OpenAPI-Dateien der Plattform. Ein Ordner je System: bwsync/, matrix/, noten/, raumzeit/.
  */
 
 const { BwSyncClient } = require("./bwsync");
+const { MatrixClient } = require("./matrix");
 const { NotenClient } = require("./noten");
 const { RaumzeitClient } = require("./raumzeit");
 const { FixtureTransport, HttpTransport } = require("./transport");
@@ -18,6 +19,7 @@ class Adapters {
     this.noten = new NotenClient(transport);
     this.bwsync = new BwSyncClient(transport);
     this.raumzeit = new RaumzeitClient(transport);
+    this.matrix = new MatrixClient(transport);
   }
 }
 

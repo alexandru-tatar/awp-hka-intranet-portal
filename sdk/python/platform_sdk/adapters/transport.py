@@ -207,6 +207,8 @@ class FixtureTransport:
     """Feste Testdaten aus `adapters/<system>/fixtures/<sub>.json`; unbekannte Person: leere Liste.
 
     Raumzeit hat keine Daten je Person: dort gelten für alle `raumzeit/fixtures/testdaten.json` (wie `FakeRaumzeit`).
+    Matrix: Daten je Person aus `matrix/fixtures/testdaten.json` (wie `FakeMatrix`), ohne Eintrag kein Konto (404);
+    Senden geht, das Gesendete bleibt bis zum Neustart im Speicher.
     """
 
     async def aclose(self) -> None:
@@ -222,6 +224,10 @@ class FixtureTransport:
         raise AdapterError(501, NOT_IMPLEMENTED, _DEV_ONLY)
 
     async def send(self, method: str, path: str, body: Any | None = None) -> None:
+        if path.startswith("/matrix/"):
+            from .matrix.testing import dev_fake  # erst hier: testing braucht diesen Transport
+
+            return await dev_fake().send(method, path, body)
         raise AdapterError(501, NOT_IMPLEMENTED, _DEV_ONLY)
 
     async def get(self, path: str, params: dict[str, str] | None) -> Any:
@@ -240,6 +246,10 @@ class FixtureTransport:
             from .raumzeit.testing import FakeRaumzeit  # erst hier: testing braucht diesen Transport
 
             return await FakeRaumzeit().get(path, params)  # Testdaten aus raumzeit/fixtures/testdaten.json
+        if path.startswith("/matrix/"):
+            from .matrix.testing import dev_fake  # erst hier: testing braucht diesen Transport
+
+            return await dev_fake().get(path, params)  # Testdaten je Person aus matrix/fixtures/testdaten.json
         raise AdapterError(501, NOT_IMPLEMENTED, _DEV_ONLY)
 
 

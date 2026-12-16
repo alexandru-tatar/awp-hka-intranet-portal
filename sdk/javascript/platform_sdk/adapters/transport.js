@@ -209,6 +209,8 @@ class HttpTransport {
  * Feste Testdaten aus `adapters/<system>/fixtures/<sub>.json`; unbekannte Person: leere Liste.
  *
  * Raumzeit hat keine Daten je Person: dort gelten für alle `raumzeit/fixtures/testdaten.json` (wie `FakeRaumzeit`).
+ * Matrix: Daten je Person aus `matrix/fixtures/testdaten.json` (wie `FakeMatrix`), ohne Eintrag kein Konto (404);
+ * Senden geht, das Gesendete bleibt bis zum Neustart im Speicher.
  */
 class FixtureTransport {
   async get(req, pathName, params) {
@@ -225,10 +227,18 @@ class FixtureTransport {
       const { FakeRaumzeit } = require("./raumzeit/testing"); // erst hier: testing braucht diesen Transport
       return new FakeRaumzeit().get(req, pathName, params); // Testdaten aus raumzeit/fixtures/testdaten.json
     }
+    if (pathName.startsWith("/matrix/")) {
+      const { devFake } = require("./matrix/testing"); // erst hier: testing braucht diesen Transport
+      return devFake().get(req, pathName, params); // Testdaten je Person aus matrix/fixtures/testdaten.json
+    }
     throw new AdapterError(501, NOT_IMPLEMENTED, _DEV_ONLY);
   }
 
-  async send() {
+  async send(req, method, pathName, body = null) {
+    if (typeof pathName === "string" && pathName.startsWith("/matrix/")) {
+      const { devFake } = require("./matrix/testing"); // erst hier: testing braucht diesen Transport
+      return devFake().send(req, method, pathName, body);
+    }
     throw new AdapterError(501, NOT_IMPLEMENTED, _DEV_ONLY);
   }
 

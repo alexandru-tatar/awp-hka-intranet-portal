@@ -73,7 +73,8 @@ test("Seiten des SDK gleich: Vorlagen byte-gleich, Rahmen bis auf `| safe` (HKA-
 });
 
 test("gleiche Fehlertypen", () => {
-  for (const file of ["adapters/bwsync/errors", "adapters/noten/errors", "adapters/raumzeit/errors", "adapters/transport"]) {
+  for (const file of ["adapters/bwsync/errors", "adapters/matrix/errors", "adapters/noten/errors", "adapters/raumzeit/errors",
+    "adapters/transport"]) {
     assert.deepEqual(constants(path.join(JS, `${file}.js`), "js"), constants(path.join(PY, `${file}.py`), "py"), file);
   }
 });
@@ -98,6 +99,7 @@ test("gleiche Aufrufe der Clients und Fakes", () => {
     ["adapters/bwsync/client", "BwSyncClient"], ["adapters/noten/client", "NotenClient"],
     ["adapters/bwsync/testing", "FakeBwSync"], ["adapters/noten/testing", "FakeNoten"],
     ["adapters/raumzeit/client", "RaumzeitClient"], ["adapters/raumzeit/testing", "FakeRaumzeit"],
+    ["adapters/matrix/client", "MatrixClient"], ["adapters/matrix/testing", "FakeMatrix"],
   ];
   for (const [file, cls] of pairs) {
     const jsCls = require(path.join(JS, file))[cls];

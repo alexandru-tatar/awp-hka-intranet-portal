@@ -1,0 +1,51 @@
+{
+  "personen": {
+    "student-test": {
+      "name": "Erika Musterfrau",
+      "spaces": [
+        {"id": "!infb:hka.example", "name": "Fakultät Informatik (Beispiel)", "raeume": ["!fachschaft:hka.example", "!projekt:hka.example"]}
+      ],
+      "raeume": [
+        {
+          "id": "!it-info:hka.example",
+          "name": "Info IT-Service",
+          "ungelesen": 2,
+          "verschluesselt": false,
+          "nachrichten": [
+            {"absender": "IT-Service", "zeit": "2026-12-14T10:15:00+01:00", "text": "Die Wartung ist verschoben, neuer Termin folgt.", "eigene": false},
+            {"absender": "IT-Service", "zeit": "2026-12-13T09:00:00+01:00", "text": "Geplante Wartung des WLANs am Samstag von 8 bis 10 Uhr.", "eigene": false}
+          ]
+        },
+        {
+          "id": "!vertraulich:hka.example",
+          "name": "Verwaltung intern (Beispiel)",
+          "ungelesen": 2,
+          "verschluesselt": true,
+          "nachrichten": [
+            {"absender": "Verwaltung (Beispiel)", "zeit": "2026-12-14T09:30:00+01:00", "text": null, "eigene": false},
+            {"absender": "Verwaltung (Beispiel)", "zeit": "2026-12-14T06:00:00+01:00", "text": null, "eigene": false}
+          ]
+        },
+        {
+          "id": "!fachschaft:hka.example",
+          "name": "Fachschaft INFB (Beispiel)",
+          "ungelesen": 1,
+          "verschluesselt": false,
+          "nachrichten": [
+            {"absender": "Fachschaft (Beispiel)", "zeit": "2026-12-14T08:00:00+01:00", "text": "Sprechstunde der Fachschaft diese Woche am Donnerstag.", "eigene": false}
+          ]
+        },
+        {
+          "id": "!projekt:hka.example",
+          "name": "Projektgruppe (Beispiel)",
+          "ungelesen": 0,
+          "verschluesselt": false,
+          "nachrichten": [
+            {"absender": "Erika Musterfrau", "zeit": "2026-12-12T16:40:00+01:00", "text": "Danke, ich schaue es mir am Montag an.", "eigene": true},
+            {"absender": "Projekt-Bot (Beispiel)", "zeit": "2026-12-12T16:30:00+01:00", "text": "Neuer Entwurf liegt im Projektordner.", "eigene": false}
+          ]
+        }
+      ]
+    }
+  }
+}

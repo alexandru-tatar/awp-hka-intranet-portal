@@ -115,3 +115,13 @@ def test_exchange_and_raumzeit_scopes_in_gateway_configs():
         cfg = yaml.safe_load((ROOT / "dev" / name).read_text())
         v = ManifestValidator(ROOT / "schemas" / "manifest.schema.json", cfg["role_vocabulary"], cfg["adapter_scopes"])
         assert v.problems(mutate(adapters=scopes)) == [], name
+
+
+def test_matrix_scope_in_gateway_configs():
+    # HKA-134: Matrix-Apps brauchen matrix:read (lesen) und matrix:send (senden); fehlt ein Recht in der Liste, fällt
+    # die App beim Laden aus dem Menü.
+    import yaml
+    for name in ("gateway.compose.yml", "gateway.vm.yml", "gateway.dev.yml"):
+        cfg = yaml.safe_load((ROOT / "dev" / name).read_text())
+        v = ManifestValidator(ROOT / "schemas" / "manifest.schema.json", cfg["role_vocabulary"], cfg["adapter_scopes"])
+        assert v.problems(mutate(adapters=["matrix:read", "matrix:send"])) == [], name

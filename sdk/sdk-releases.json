@@ -102,5 +102,13 @@
       1
     ],
     "released": "2026-12-14"
+  },
+  "1.7.0-dev": {
+    "python": "sha256:4959b57c3f7ea3ffb73604299d8131781531f71e926899a8854b50a5c2090d9c",
+    "javascript": "sha256:53baf85a9f0a9a8767919bae1840de179ef6cb3872654a6d4b53ec00bb8eaab0",
+    "assertion_versions": [
+      1
+    ],
+    "released": "2026-12-15"
   }
 }
