@@ -55,7 +55,7 @@ def test_valid_identity_no_session_or_private_key_and_protected_assets(integrate
     assert response.status_code == 200 and 'Test Student' in response.text
     assert 'set-cookie' not in response.headers
     assert client.get('/').status_code == 401
-    assert client.get('/_portal/static/icons.svg').status_code == 401
+    assert client.get('/_portal/static/icons.svg').status_code == 200  # P16: Kit ohne Assertion, siehe test_kit_ohne_assertion.py
     assert client.get('/_portal/static/icons.svg', headers=headers(token())).status_code == 200
     assert len(calls) == 1  # public keys cached, assertions not cached
     assert client.get('/readyz').status_code == 200
