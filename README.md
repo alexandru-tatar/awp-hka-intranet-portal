@@ -17,7 +17,9 @@ liegen im Speicher.
 
 Mit echter Anmeldung läuft das Portal hinter dem separaten Security-Gateway (eigenes Repo `security-gateway`,
 `auth_mode: gateway`): Login (OIDC), Sessions (Redis), App-Routing und Token-Ausstellung liegen dort, das Portal prüft
-nur die signierte Assertion. Start und Konfiguration: `security-gateway/docs/gateway-portal.md`.
+nur die signierte Assertion. Ausnahme: Das Design-Kit (`/_portal/static/…`, nur GET und HEAD) liefert es auch ohne
+Assertion, weil das Gateway es für App-Hosts (P16) ohne Sitzung holt. Start und Konfiguration:
+`security-gateway/docs/gateway-portal.md`.
 
 ## Aufbau
 
