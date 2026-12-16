@@ -146,6 +146,28 @@ class HttpTransport {
     }
   }
 
+  /** POST mit JSON und JSON-Antwort (200), z. B. Zugang: Daten holen. Keine Wiederholung. */
+  async postJson(req, pathName, body) {
+    const { headers, requestId } = context(req);
+    const init = { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(body) };
+    const { response, timer } = await this._fetch(this._base + pathName, init, FILE_TIMEOUT_MS, requestId);
+    try {
+      if (!response.ok) throw await problem(response);
+      if (response.status !== 200) {
+        await response.body?.cancel();
+        throw new AdapterError(502, CONTRACT_VIOLATION, "", requestId);
+      }
+      try {
+        return await response.json();
+      } catch (err) {
+        if (err?.name === "TimeoutError") throw new AdapterError(504, BACKEND_TIMEOUT, "", requestId);
+        throw new AdapterError(502, CONTRACT_VIOLATION, "", requestId);
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async putBytes(req, pathName, data) {
     const { headers, requestId } = context(req);
     const init = { method: "PUT", headers: { ...headers, "Content-Type": "application/octet-stream" }, body: data };
@@ -229,6 +251,10 @@ class FixtureTransport {
   }
 
   async send() {
+    throw new AdapterError(501, NOT_IMPLEMENTED, _DEV_ONLY);
+  }
+
+  async postJson() {
     throw new AdapterError(501, NOT_IMPLEMENTED, _DEV_ONLY);
   }
 

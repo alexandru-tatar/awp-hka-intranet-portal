@@ -50,6 +50,7 @@ _DEV_ONLY = "Im Entwicklungsmodus ohne Adapter nicht verfügbar (Gateway-Testbet
 class Transport(Protocol):
     async def get(self, path: str, params: dict[str, str] | None) -> Any: ...
     async def send(self, method: str, path: str, body: Any | None = None) -> None: ...
+    async def post_json(self, path: str, body: Any) -> Any: ...
     async def put_bytes(self, path: str, data: bytes) -> None: ...
     async def get_bytes(self, path: str, *, max_bytes: int) -> bytes: ...
     async def open_stream(self, path: str) -> AdapterStream: ...
@@ -203,6 +204,32 @@ class HttpTransport:
             raise AdapterError(502, CONTRACT_VIOLATION, "", request_id)
 
 
+    async def post_json(self, path: str, body: Any) -> Any:
+        """POST mit JSON und JSON-Antwort (200), z. B. Zugang: Daten holen. Keine Wiederholung."""
+        token = current_assertion.get()
+        if token is None:
+            raise AdapterError(500, NO_USER_CONTEXT, _NO_USER)
+        headers = {"Authorization": f"Bearer {token}"}
+        request_id = current_request_id.get()
+        if request_id:
+            headers["X-Request-Id"] = request_id
+        try:
+            response = await self._http.client().post(self._base + path, headers=headers, json=body,
+                                                     timeout=FILE_TIMEOUT_SECONDS)
+        except httpx.TimeoutException:
+            raise AdapterError(504, BACKEND_TIMEOUT, "", request_id) from None
+        except httpx.HTTPError:
+            raise AdapterError(503, BACKEND_UNAVAILABLE, "", request_id) from None
+        if not response.is_success:
+            raise _problem(response)
+        if response.status_code != 200:
+            raise AdapterError(502, CONTRACT_VIOLATION, "", request_id)
+        try:
+            return response.json()
+        except ValueError:
+            raise AdapterError(502, CONTRACT_VIOLATION, "", request_id) from None
+
+
 class FixtureTransport:
     """Feste Testdaten aus `adapters/<system>/fixtures/<sub>.json`; unbekannte Person: leere Liste.
 
@@ -222,6 +249,9 @@ class FixtureTransport:
         raise AdapterError(501, NOT_IMPLEMENTED, _DEV_ONLY)
 
     async def send(self, method: str, path: str, body: Any | None = None) -> None:
+        raise AdapterError(501, NOT_IMPLEMENTED, _DEV_ONLY)
+
+    async def post_json(self, path: str, body: Any) -> Any:
         raise AdapterError(501, NOT_IMPLEMENTED, _DEV_ONLY)
 
     async def get(self, path: str, params: dict[str, str] | None) -> Any:
