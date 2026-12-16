@@ -51,6 +51,15 @@ def test_docs_page_with_nonce_csp(client, user, can_edit):
     assert f'"canEdit": {can_edit}' in r.text
 
 
+def test_docs_lead_back_to_the_portal(client):
+    login(client, "max")
+    html = client.get("/_portal/docs").text
+    header = html.split('<header class="dx-hdr">', 1)[1].split("</header>", 1)[0]
+    footer = html.split('<footer class="dx-foot">', 1)[1].split("</footer>", 1)[0]
+    assert 'href="/"' in header and "Zurück zum Portal" in header
+    assert '<a class="cta" href="/">Zum Portal</a>' in footer
+
+
 def test_seed_has_all_pages_and_changes_page(editor):
     client, _ = editor
     html = client.get("/_portal/docs").text
