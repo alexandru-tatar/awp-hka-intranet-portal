@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {#- Eine Person: große Schalter für das, was das Portal selbst prüft, weitere Rollen eingeklappt darunter. -#}
+{% from "macros/avatar.html" import account_tag, avatar %}
 {% from "macros/dialog.html" import dialog %}
 {% from "macros/fields.html" import error_summary %}
 {% from "macros/roles.html" import account_tags, role_bar, role_name, role_picker, switch_card %}
@@ -15,9 +16,9 @@
   <a href="/_portal/admin/personen">{{ t('people.title') }}</a> <span aria-hidden="true">/</span> <span aria-current="page">{{ person.name }}</span>
 </nav>
 <header class="app-head">
-  <span class="avatar avatar--big" aria-hidden="true">{{ person.initials }}</span>
+  {{ avatar(person.name, person.sub, 'big') }}
   <div>
-    <h1 class="detail__title">{{ person.name }}</h1>
+    <h1 class="detail__title">{{ person.name }} {{ account_tag(person.sub) }}</h1>
     <p class="muted">{% if person.last_seen %}{{ t('people.last_seen', date=person.last_seen | datum) }}{% else %}{{ t('person.unknown') }}{% endif %}</p>
     {{ account_tags(person) }}
   </div>
@@ -54,6 +55,9 @@
     <section class="panel" aria-labelledby="facts-heading">
       <h2 id="facts-heading">{{ t('admin.app.facts') }}</h2>
       <dl class="facts">
+        {%- if person.login %}
+        <div><dt>{{ t('profile.account_name') }}</dt><dd class="mono">{{ person.login }}</dd></div>
+        {%- endif %}
         <div><dt>{{ t('person.login_roles') }}</dt><dd>{% for r in person.login_roles %}{{ role_name(r) }}{% if not loop.last %}<br>{% endif %}{% else %}{{ t('people.no_roles') }}{% endfor %}</dd></div>
         {%- if person.account %}
         <div><dt>{{ t('person.account') }}</dt><dd>{{ t('person.account.' ~ person.account ~ '.desc') }}</dd></div>

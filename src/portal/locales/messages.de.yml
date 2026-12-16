@@ -18,6 +18,7 @@ nav.admin: Verwaltung
 nav.audit: Änderungsprotokoll
 
 header.logout: Abmelden
+header.profile: Mein Profil
 header.signed_in_as: Angemeldet als
 
 logout.title: Abmelden?
@@ -55,6 +56,7 @@ home.greeting: Willkommen, {name}
 home.intro: Hier finden Sie alle Anwendungen, die für Sie freigeschaltet sind. Wählen Sie eine Anwendung aus.
 home.apps_heading: Ihre Anwendungen
 home.open: öffnen
+home.new_app: Neue App
 
 login.title: Anmelden
 login.failed.title: Anmeldung nicht möglich
@@ -309,7 +311,7 @@ people.filter.apps: App-Erstellende
 people.filter.docs: Doku-Pflege
 people.filter.extra: Weitere Rollen
 people.search.label: Person suchen
-people.search.placeholder: Name oder Kennung
+people.search.placeholder: Name oder Kürzel
 people.right.apps: Apps anlegen
 people.right.docs: Doku bearbeiten
 people.on: ja
@@ -323,6 +325,8 @@ people.pager: Seiten der Personenliste
 people.previous: Zurück
 people.next: Weiter
 people.page: Seite {page} von {pages}
+people.page_number: Seite
+people.range: "{first} bis {last} von {found} Personen"
 people.sub: Kennung
 people.add.heading: Person fehlt in der Liste?
 people.add.hint: Sie können auch einer Person Rechte geben, die noch nie im Portal war. Dafür brauchen Sie ihre Kennung (Subject) aus dem Anmeldesystem.
@@ -332,7 +336,7 @@ person.unknown: Diese Person war noch nie im Portal angemeldet.
 person.heading: Was darf diese Person?
 person.intro: Eine Änderung gilt sofort nach dem Speichern. Die Person muss sich nicht neu anmelden.
 person.apps.name: Apps anlegen
-person.apps.desc: Sieht „Neue App“ im Kopf des Portals und kann eigene Anwendungen anlegen.
+person.apps.desc: Sieht „Neue App“ auf der Startseite und kann eigene Anwendungen anlegen.
 person.apps.read_only: Das Recht „Apps anlegen“ lässt sich hier nur ansehen.
 person.docs.name: Dokumentation bearbeiten
 person.docs.desc: Kann Seiten der Dokumentation anlegen, ändern und löschen.
@@ -402,7 +406,6 @@ dev.app.message: Nachricht
 dev.app.required: Pflichtfeld
 dev.app.error_summary: Bitte prüfen Sie Ihre Eingaben
 
-header.new_app: Neue App
 neue_app.title: Neue App anlegen
 neue_app.eyebrow: Selbstbedienung
 neue_app.intro: Hier legen Sie das Projekt für Ihre App im GitLab der Hochschule an. Es entsteht aus der Vorlage, hat die Zweige main und develop und ist sofort startklar. Sie brauchen dafür keine Befehle und keine besonderen Rechte.
@@ -503,3 +506,25 @@ reviews.how.title: So läuft ein Review
 reviews.how.read: Lesen Sie die Änderungen und den Prüfnachweis in der Beschreibung.
 reviews.how.comment: Schreiben Sie Fragen und Wünsche als Kommentar. Die Fachkraft bessert nach.
 reviews.how.merge: Passt alles, klicken Sie im GitLab auf „Merge“. Der Stand liegt dann auf main.
+
+# Mein Profil (/_portal/profil)
+profile.title: Mein Profil
+profile.name: Name
+profile.account_name: RZ-Kürzel
+profile.roles: Rollen
+profile.account.heading: Ihr Konto
+profile.account.local: Keines, das ist ein lokales Konto
+profile.account.hint: Name, Kürzel und Rollen kommen aus der Anmeldung. Sie lassen sich hier nicht ändern.
+profile.avatar.heading: Profilbild
+profile.avatar.intro: Ohne Bild zeigt das Portal Ihre Anfangsbuchstaben. Ihr Bild sehen Sie selbst und die Plattform-Admins.
+profile.avatar.file: Bild auswählen
+profile.avatar.hint: "PNG, JPEG oder WebP, höchstens {mb} MB. Das Portal schneidet das Bild quadratisch zu und speichert nur die verkleinerte Fassung."
+profile.avatar.save: Bild speichern
+profile.avatar.remove: Bild entfernen
+profile.avatar.off: Das Portal hat hier keinen Speicherordner. Profilbilder lassen sich deshalb nicht ändern.
+profile.notice.avatar_saved: Ihr Profilbild wurde gespeichert.
+profile.notice.avatar_removed: Ihr Profilbild wurde entfernt. Das Portal zeigt wieder Ihre Anfangsbuchstaben.
+profile.error.title: Das Bild wurde nicht gespeichert
+profile.error.avatar_empty: Bitte wählen Sie zuerst ein Bild aus.
+profile.error.avatar_too_big: "Das Bild ist zu groß. Erlaubt sind höchstens {mb} MB und 50 Megapixel."
+profile.error.avatar_format: Diese Datei lässt sich nicht als Bild öffnen. Wählen Sie ein Bild als PNG, JPEG oder WebP.

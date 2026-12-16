@@ -35,6 +35,7 @@ from .router import (
     monitor_router,
     nav_router,
     page_router,
+    profile_router,
     review_router,
 )
 from .router.internal_registry_router import create_registry_router
@@ -109,6 +110,7 @@ def create_app(
     app.include_router(docs_router)
     app.include_router(app_creation_router)
     app.include_router(review_router)
+    app.include_router(profile_router)
     if cfg.auth_mode != "gateway":
         app.include_router(auth_router)
     app.include_router(nav_router)

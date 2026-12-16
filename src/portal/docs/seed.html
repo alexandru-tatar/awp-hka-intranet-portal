@@ -94,10 +94,10 @@
   <h2>Voraussetzungen</h2>
   <p>Eine klare Idee – siehe <a href="#t1">Idee klären</a>.</p>
   <p>Sie haben VS Code, Git und Docker installiert und Docker läuft. Ihr <a href="#ssh">SSH-Schlüssel</a> steht im GitLab. Falls nicht: <a href="#voraussetzungen">Einrichtung</a>.</p>
-  <p>Oben im Portal steht <b>Neue App</b>. Falls nicht: Das Plattform-Team gibt Ihnen das Recht „Apps anlegen“.</p>
+  <p>Auf der Startseite des Portals steht <b>Neue App</b>. Falls nicht: Das Plattform-Team gibt Ihnen das Recht „Apps anlegen“.</p>
   <h2>App im Portal anlegen</h2>
   <ol class="do">
-    <li>Im Portal oben rechts <b>Neue App</b> klicken.</li>
+    <li>Auf der Startseite des Portals <b>Neue App</b> klicken.</li>
     <li><b>Kurzname</b> eintragen, <b>Vorlage</b> wählen (im Zweifel Python), <b>Ihr Name im GitLab</b> eintragen: Ihr Hochschul-Kürzel.</li>
     <li><b>App anlegen</b> klicken und 10 bis 30 Sekunden warten.</li>
   </ol>
@@ -626,7 +626,7 @@
     <li><label><input type="checkbox"><span><b>GitLab-Konto</b>: einmal im <a href="https://iwi-hean-06.hs-karlsruhe.de" target="_blank" rel="noopener">GitLab der Hochschule</a> angemeldet und freigeschaltet</span><span class="pill">GitLab</span></label></li>
     <li><label><input type="checkbox"><span><b>VPN</b> ins Hochschulnetz <small>(für GitLab und Portal von zu Hause)</small></span><span class="pill">IT</span></label></li>
     <li><label><input type="checkbox"><span><b>SSH-Schlüssel</b> für das GitLab der Hochschule<br><small><a href="#ssh">Anleitung Schritt für Schritt</a></small></span><span class="pill">GitLab</span></label></li>
-    <li><label><input type="checkbox"><span><b>Recht „Apps anlegen“</b>: „Neue App“ steht oben im Portal<br><small><a href="#t2">So legen Sie die App an</a></small></span><span class="pill">Plattform-Team</span></label></li>
+    <li><label><input type="checkbox"><span><b>Recht „Apps anlegen“</b>: „Neue App“ steht auf der Startseite des Portals<br><small><a href="#t2">So legen Sie die App an</a></small></span><span class="pill">Plattform-Team</span></label></li>
   </ul>
 </article>
 
@@ -830,15 +830,15 @@
     <li><b>Recht „Apps anlegen“:</b> Das gibt Ihnen das Plattform-Team. Es gilt sofort. Laden Sie danach das Portal neu.</li>
   </ol>
   <h2>1. „Neue App“ öffnen</h2>
-  <p>Melden Sie sich im Portal an. Klicken Sie oben rechts auf <b>Neue App</b>.</p>
+  <p>Melden Sie sich im Portal an. Klicken Sie auf der Startseite neben der Begrüßung auf <b>Neue App</b>.</p>
   <div class="mock" aria-hidden="true">
-    <div class="app-top"><b style="color:var(--accent-text)">Hochschule Karlsruhe · Portal</b><span class="usr">EN &nbsp; IHR NAME &nbsp; <b style="font-family:inherit;font-size:inherit;color:var(--accent-text);border:2px solid var(--accent);padding:2px 8px;white-space:nowrap">NEUE APP</b> &nbsp; Abmelden</span></div>
-    <div class="app-body"><h6>Hallo!</h6><p class="sub" style="margin:0">Startseite des Portals</p></div>
+    <div class="app-top"><b style="color:var(--accent-text)">Hochschule Karlsruhe · Portal</b><span class="usr">EN &nbsp; IHR NAME</span></div>
+    <div class="app-body"><div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px"><h6 style="margin:0">Willkommen, Ihr Name</h6><span style="display:inline-block;padding:8px 16px;font-family:var(--mono);font-weight:700;background:var(--accent);color:#fff">+ Neue App</span></div></div>
   </div>
   <div class="callout c-info"><div class="ic"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></div><div><h5>„Neue App“ fehlt?</h5><p>Dann haben Sie das Recht „Apps anlegen“ noch nicht. Schreiben Sie dem Plattform-Team.</p></div></div>
   <h2>2. Drei Felder ausfüllen</h2>
   <div class="mock" aria-hidden="true">
-    <div class="app-top"><b style="color:var(--accent-text)">Hochschule Karlsruhe · Portal</b><span class="usr">EN &nbsp; IHR NAME &nbsp; <b style="font-family:inherit;font-size:inherit;color:var(--accent-text);border:2px solid var(--accent);padding:2px 8px;white-space:nowrap">NEUE APP</b> &nbsp; Abmelden</span></div>
+    <div class="app-top"><b style="color:var(--accent-text)">Hochschule Karlsruhe · Portal</b><span class="usr">EN &nbsp; IHR NAME</span></div>
     <div class="app-body">
       <h6 style="margin-bottom:14px">Neue App anlegen</h6>
       <div style="font-weight:600"><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#c8301e;color:#fff;font-size:.8em;font-family:sans-serif">1</b> Kurzname</div>
@@ -864,7 +864,7 @@
   <h2>3. Fertig: in VS Code öffnen</h2>
   <p>Diese Seite erscheint, wenn alles geklappt hat:</p>
   <div class="mock" aria-hidden="true">
-    <div class="app-top"><b style="color:var(--accent-text)">Hochschule Karlsruhe · Portal</b><span class="usr">EN &nbsp; IHR NAME &nbsp; NEUE APP &nbsp; Abmelden</span></div>
+    <div class="app-top"><b style="color:var(--accent-text)">Hochschule Karlsruhe · Portal</b><span class="usr">EN &nbsp; IHR NAME</span></div>
     <div class="app-body">
       <div style="display:inline-flex;background:var(--success);color:#fff;padding:8px;margin-bottom:10px"><svg class="i" aria-hidden="true" style="width:24px;height:24px"><use href="#i-check"/></svg></div>
       <h6>Ihre App ist angelegt</h6>
@@ -899,7 +899,7 @@
   <div class="check-bar"><div class="track"><div class="fill"></div></div><span>0 von 4</span></div>
   <ul class="check" data-store="awp-t2-portal">
     <li><label><input type="checkbox"><span>Im GitLab angemeldet, Konto ist freigeschaltet</span><span class="pill">GitLab</span></label></li>
-    <li><label><input type="checkbox"><span>„Neue App“ steht oben im Portal</span><span class="pill">Portal</span></label></li>
+    <li><label><input type="checkbox"><span>„Neue App“ steht auf der Startseite des Portals</span><span class="pill">Portal</span></label></li>
     <li><label><input type="checkbox"><span>App angelegt: „Ihre App ist angelegt“ ist erschienen</span><span class="pill">Portal</span></label></li>
     <li><label><input type="checkbox"><span>Adresse des Projekts im GitLab gespeichert</span><span class="pill">GitLab</span></label></li>
   </ul>
@@ -1518,7 +1518,7 @@
   <p class="lede">Die häufigsten Stolpersteine – und was hilft.</p>
   <h2>App anlegen</h2>
   <div class="acc">
-    <details><summary>„Neue App“ fehlt oben im Portal</summary><div class="ab">Ihnen fehlt das Recht „Apps anlegen“. Das Plattform-Team gibt es Ihnen. Danach das Portal neu laden, eine neue Anmeldung ist nicht nötig.</div></details>
+    <details><summary>„Neue App“ fehlt auf der Startseite</summary><div class="ab">Ihnen fehlt das Recht „Apps anlegen“. Das Plattform-Team gibt es Ihnen. Danach das Portal neu laden, eine neue Anmeldung ist nicht nötig.</div></details>
     <details><summary>„Dieses Konto gibt es im GitLab nicht“</summary><div class="ab">Tragen Sie Ihr Hochschul-Kürzel ein, nicht die E-Mail-Adresse. Melden Sie sich einmal im <a href="https://iwi-hean-06.hs-karlsruhe.de" target="_blank" rel="noopener">GitLab</a> an und warten Sie auf die Freischaltung.</div></details>
     <details><summary>Ich habe die Seite „Ihre App ist angelegt“ geschlossen</summary><div class="ab">Ihre App ist trotzdem da. Holen Sie das Projekt im Terminal: <a href="#t3">Arbeitsplatz öffnen</a>, Weg 2. Legen Sie die App nicht noch einmal an.</div></details>
   </div>

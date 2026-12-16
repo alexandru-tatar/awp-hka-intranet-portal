@@ -18,13 +18,12 @@ from .app_creation_service import grantable_creator_role
 from .doc_service import DocService
 from .doc_write_service import DocWriteService
 from .exceptions import AdminReadOnlyError, DocsReadOnlyError, InvalidInputError
+from .person_names import LDAP_PREFIX, account_name, initials
+from .profile_service import ProfileService
 from .session_dto import SessionDTO
 
 #: So viele Personen zeigt eine Seite der Liste.
-PAGE_SIZE: Final = 50
-
-#: So beginnt in Keycloak das Subject eines Kontos aus dem LDAP der Hochschule (``importEnabled: false``).
-LDAP_PREFIX: Final = "f:"
+PAGE_SIZE: Final = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,8 +86,28 @@ class AdminPersonDTO:
         :return: Anfangsbuchstaben des ersten und letzten Namens, ohne Titel wie ``Prof.``
         :rtype: str
         """
-        words = [w for w in self.name.split() if w[0].isalpha() and not w.endswith(".")]
-        return (words[0][0] + (words[-1][0] if len(words) > 1 else "")).upper() if words else self.name[:1].upper()
+        return initials(self.name)
+
+    @property
+    def login(self) -> str | None:
+        """RZ-Kürzel der Person.
+
+        :return: Das Kürzel, ``None`` bei lokalen Konten
+        :rtype: str | None
+        """
+        return account_name(self.sub)
+
+    def matches(self, q: str) -> bool:
+        """Ob der Suchtext zu Name oder Kürzel passt, ohne Kürzel zur Kennung.
+
+        Die Kennung eines HKA-Kontos enthält eine lange Nummer. Sie zählt nur ganz, sonst träfe ein kurzer Suchtext alle.
+
+        :param q: Suchtext
+        :return: ``True`` bei einem Treffer
+        :rtype: bool
+        """
+        account = self.login if self.sub.startswith(LDAP_PREFIX) else self.sub
+        return q.casefold() in f"{self.name} {account or ''}".casefold() or q == self.sub
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,12 +130,46 @@ class PeoplePageDTO:
     page: int
     pages: int
 
+    @property
+    def first(self) -> int:
+        """Nummer des ersten Treffers dieser Seite.
+
+        :return: Nummer ab 1, ``0`` ohne Treffer
+        :rtype: int
+        """
+        return (self.page - 1) * PAGE_SIZE + 1 if self.found else 0
+
+    @property
+    def last(self) -> int:
+        """Nummer des letzten Treffers dieser Seite.
+
+        :return: Nummer ab 1, ``0`` ohne Treffer
+        :rtype: int
+        """
+        return min(self.page * PAGE_SIZE, self.found)
+
+    @property
+    def numbers(self) -> list[int | None]:
+        """Seitenzahlen zum Blättern: die erste, die letzte und die Nachbarn der aktuellen Seite.
+
+        :return: Seitenzahlen, ``None`` steht für ausgelassene Seiten
+        :rtype: list[int | None]
+        """
+        result: list[int | None] = []
+        for number in range(1, self.pages + 1):
+            if number in (1, self.pages) or abs(number - self.page) <= 1:
+                result.append(number)
+            elif result[-1] is not None:
+                result.append(None)
+        return result
+
 
 class PeopleService:
     """Liest Personen und ändert ihre Rechte."""
 
     def __init__(self, admin: AdminService, docs: DocService, docs_write: DocWriteService, *,
-                 creator_roles: tuple[str, ...], edit_roles: tuple[str, ...], extra_roles: bool = False) -> None:
+                 creator_roles: tuple[str, ...], edit_roles: tuple[str, ...], extra_roles: bool = False,
+                 profiles: ProfileService | None = None) -> None:
         """Konstruktor.
 
         :param admin: Service der Verwaltungsseite, hält die zusätzlichen Rollen
@@ -125,10 +178,12 @@ class PeopleService:
         :param creator_roles: Rollen, die Apps anlegen dürfen
         :param edit_roles: Rollen, die die Dokumentation bearbeiten dürfen
         :param extra_roles: Ob das Anmeldesystem weitere Rollen liest; sonst bietet die Seite sie nicht an
+        :param profiles: Profilbilder; wer aus der Liste entfernt wird, verliert auch sein Bild
         """
         self._admin = admin
         self._docs = docs
         self._docs_write = docs_write
+        self._profiles = profiles
         self._creator_roles = frozenset(creator_roles)
         self._edit_roles = frozenset(edit_roles)
         self.has_extra_roles: Final = extra_roles and admin.has_grants
@@ -221,7 +276,7 @@ class PeopleService:
         return person or AdminPersonDTO(sub, sub, None, (), (), no, no)
 
     def search(self, right_filter: str = "all", q: str = "", page: int = 1) -> PeoplePageDTO:
-        """Personenliste: nach Recht gefiltert, Suche in Name und Subject, seitenweise.
+        """Personenliste: nach Recht gefiltert, Suche in Name und Kürzel, seitenweise.
 
         :param right_filter: ``all``, ``apps``, ``docs`` oder ``extra`` (weitere Rollen); Unbekanntes gilt als ``all``
         :param q: Suchtext
@@ -239,7 +294,7 @@ class PeopleService:
             groups["extra"] = [p for p in everyone if p.extra_roles]
         right_filter = right_filter if right_filter in groups else "all"
         q = q.strip()[:100]
-        found = [p for p in groups[right_filter] if q.casefold() in f"{p.name} {p.sub}".casefold()]
+        found = [p for p in groups[right_filter] if p.matches(q)]
         pages = max(1, -(-len(found) // PAGE_SIZE))
         page = min(max(page, 1), pages)
         return PeoplePageDTO(
@@ -298,4 +353,6 @@ class PeopleService:
         if person.edit_docs.granted:
             self._docs_write.remove_editor(admin, person.sub)
         self._docs_write.forget_person(person.sub)
+        if self._profiles is not None:
+            self._profiles.remove_avatar(person.sub)
         logger.info("admin_action action=remove_person sub={} admin={}", person.sub, admin.sub)

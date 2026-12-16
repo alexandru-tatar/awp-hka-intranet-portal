@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {#- Personenverwaltung: wer das Portal schon genutzt hat und was die Person darf. Ein Klick öffnet die Person. -#}
+{% from "macros/avatar.html" import account_tag, avatar %}
 {% from "macros/fields.html" import error_summary %}
 {% from "macros/roles.html" import account_tags, role_name %}
 
-{% macro page_link(number, text) -%}
-<a class="btn btn--small" href="/_portal/admin/personen?filter={{ p.filter }}&amp;q={{ p.q | urlencode }}&amp;seite={{ number }}">{{ text }}</a>
+{% macro page_url(number) -%}
+/_portal/admin/personen?filter={{ p.filter }}&amp;q={{ p.q | urlencode }}&amp;seite={{ number }}
 {%- endmacro %}
 
 {% macro right(label, r) -%}
@@ -43,9 +44,9 @@
   {%- for person in p.people %}
   <li>
     <a class="person-row" href="/_portal/admin/person?sub={{ person.sub | urlencode }}">
-      <span class="avatar" aria-hidden="true">{{ person.initials }}</span>
+      {{ avatar(person.name, person.sub) }}
       <span class="person-row__who">
-        <span class="person-row__name">{{ person.name }}</span>{{ account_tags(person) }}
+        <span class="person-row__title"><span class="person-row__name">{{ person.name }}</span>{{ account_tag(person.sub) }}</span>{{ account_tags(person) }}
         <span class="person-row__meta">
           {%- for r in person.login_roles %}{{ role_name(r) }}{% if not loop.last %}, {% endif %}{% else %}{{ t('people.no_roles') }}{% endfor %} ·
           {% if person.last_seen %}{{ t('people.last_seen', date=person.last_seen | datum) }}{% else %}{{ t('people.never') }}{% endif -%}
@@ -62,9 +63,22 @@
 </ul>
 {% if p.pages > 1 %}
 <nav class="pager" aria-label="{{ t('people.pager') }}">
-  {% if p.page > 1 %}{{ page_link(p.page - 1, t('people.previous')) }}{% endif %}
-  <span>{{ t('people.page', page=p.page, pages=p.pages) }}</span>
-  {% if p.page < p.pages %}{{ page_link(p.page + 1, t('people.next')) }}{% endif %}
+  <p class="pager__range">{{ t('people.range', first=p.first, last=p.last, found=p.found) }}<span class="visually-hidden"> {{ t('people.page', page=p.page, pages=p.pages) }}</span></p>
+  <ul class="pager__list">
+    {%- if p.page > 1 %}
+    <li><a class="pager__item" rel="prev" href="{{ page_url(p.page - 1) }}">{{ t('people.previous') }}</a></li>
+    {%- endif %}
+    {%- for number in p.numbers %}
+    {%- if number %}
+    <li><a class="pager__item" href="{{ page_url(number) }}"{% if number == p.page %} aria-current="page"{% endif %}><span class="visually-hidden">{{ t('people.page_number') }} </span>{{ number }}</a></li>
+    {%- else %}
+    <li class="pager__gap" aria-hidden="true">…</li>
+    {%- endif %}
+    {%- endfor %}
+    {%- if p.page < p.pages %}
+    <li><a class="pager__item" rel="next" href="{{ page_url(p.page + 1) }}">{{ t('people.next') }}</a></li>
+    {%- endif %}
+  </ul>
 </nav>
 {% endif %}
 {% elif p.counts.all %}

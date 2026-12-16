@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>{{ t('home.greeting', name=user.name) }}</h1>
+<div class="home-head">
+  <h1>{{ t('home.greeting', name=user.name) }}</h1>
+  {%- if may_create_apps(user) %}
+  <a class="btn btn--primary" href="/_portal/neue-app"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>{{ t('home.new_app') }}</a>
+  {%- endif %}
+</div>
 {% if reviews and reviews.waiting %}
 {%- set oldest = reviews.waiting[0] %}
 <a class="review-call" href="/_portal/reviews">

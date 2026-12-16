@@ -9,6 +9,7 @@ from typing import Callable, Mapping
 
 import httpx
 
+from .auth.avatars import AvatarStore
 from .auth.dev_users import DevUser, load_dev_users
 from .auth.grants import GrantStore
 from .auth.sessions import MemorySessionStore, SessionStore
@@ -26,7 +27,7 @@ from .registry.sources import RegistrySource
 from .service import AdminService, AppService, AuditService, DocService, DocWriteService, MonitorService, SessionService, \
     SessionWriteService
 from .gitlab import GitLabClient
-from .service import AppCreationService, CreationLog, PeopleService, ReviewService
+from .service import AppCreationService, CreationLog, PeopleService, ProfileService, ReviewService
 from .web.docs_page import DocsPage
 from .web.views import Views
 
@@ -54,6 +55,7 @@ class Portal:
     :ivar doc_service: Lesender Service der Dokumentation
     :ivar doc_write_service: Schreibender Service der Dokumentation
     :ivar people_service: Personen und ihre Rechte auf der Verwaltungsseite
+    :ivar profile_service: Profilbilder, gespeichert unter ``docs.dir/avatars``
     :ivar docs_page: Rendert die Docs-Seite
     :ivar prober: Prüft ``/healthz`` der Apps und setzt den Status, ``None`` ohne ``registry.probe``
     :ivar monitor_service: Betriebsstatus mit Verlauf und Datensicherung (HKA-85)
@@ -78,6 +80,7 @@ class Portal:
     doc_service: DocService
     doc_write_service: DocWriteService
     people_service: PeopleService
+    profile_service: ProfileService
     docs_page: DocsPage
     prober: Prober | None = None
     monitor_service: MonitorService | None = None
@@ -132,6 +135,8 @@ def build_portal(
     )
     review_service = ReviewService(cfg.app_creation, gitlab, registry, t) if gitlab is not None else None
     doc_service = DocService(docs)
+    # Neben people.json: der Ordner ist schon überall dauerhaft eingebunden.
+    profiles = ProfileService(AvatarStore(cfg.docs.dir / "avatars") if cfg.docs.dir is not None else None)
     doc_write_service = DocWriteService(docs, max_upload_bytes=cfg.docs.max_upload_bytes, audit=audit)
     creator_roles = cfg.app_creation.creator_roles if cfg.app_creation is not None else ("app-creator", "platform-admin")
     return Portal(
@@ -147,12 +152,14 @@ def build_portal(
         session_store=sessions,
         views=Views(TEMPLATES_DIR, apps=app_service, t=t, kit=kit, cfg=cfg,
                     may_create_apps=app_creation_service.may_create if app_creation_service else lambda _: False,
-                    reviews=review_service),
+                    reviews=review_service, profiles=profiles),
         dev_users=dev_users,
         doc_service=doc_service,
         doc_write_service=doc_write_service,
         people_service=PeopleService(admin_service, doc_service, doc_write_service, creator_roles=creator_roles,
-                                     edit_roles=cfg.docs.edit_roles, extra_roles=cfg.registry.extra_roles),
+                                     edit_roles=cfg.docs.edit_roles, extra_roles=cfg.registry.extra_roles,
+                                     profiles=profiles),
+        profile_service=profiles,
         docs_page=DocsPage(),
         prober=(
             Prober(registry, cfg.apps, app_transport,
