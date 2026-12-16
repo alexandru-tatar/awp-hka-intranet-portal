@@ -224,6 +224,7 @@ Sehen dürfen sie Rollen aus `app_creation.reviewer_roles` (Standard `platform-a
   Token des Dienstkontos). Antwortet GitLab nicht, versucht es das Portal alle 15 Minuten wieder.
 - Startseite und Menü lesen nur den letzten Stand und warten nie auf GitLab. Ein neuer Merge Request erscheint dort also am
   nächsten Morgen. Die Seite `/_portal/reviews` fragt beim Öffnen neu ab (Timeout 5 Sekunden) und aktualisiert damit auch den Zähler.
+  Der Knopf „Jetzt prüfen“ dort lädt die Seite neu und nennt das Ergebnis; ein Stand bis 5 Sekunden gilt noch als aktuell.
 - Entwürfe zählen nicht mit. Nach drei Tagen gilt ein Review als „Wartet lange“ (`OVERDUE_AFTER`).
 - Fällt GitLab aus, bleibt der letzte Stand sichtbar, die Seite nennt seinen Zeitpunkt.
 - Geprüft und zusammengeführt wird im GitLab. `main` zusammenführen dürfen dort nur Maintainer: Wer die Rolle im Portal bekommt,

@@ -30,6 +30,19 @@
 <h1>{{ t('reviews.title') }}</h1>
 <p class="lead">{{ t('reviews.intro') }}</p>
 
+<div class="reviews__bar">
+  <form method="get" action="/_portal/reviews">
+    <input type="hidden" name="geprueft" value="1">
+    <button type="submit" class="btn btn--small">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 4v7h-7"/></svg>{{ t('reviews.refresh') }}</button>
+  </form>
+  {%- if r.available %}
+  <p{% if checked %} role="status"{% endif %}>
+    {%- if checked %}<strong>{{ t('reviews.checked.none' if not r.waiting else 'reviews.checked.one' if r.waiting | length == 1 else 'reviews.checked.many', n=r.waiting | length) }}</strong> {% endif -%}
+    <span class="muted">{{ t('reviews.loaded', time=r.loaded) }}</span></p>
+  {%- endif %}
+</div>
+
 {% if not r.available %}
 <div class="notice notice--warn" role="status"><p>{{ t('reviews.stale', time=r.loaded) if r.loaded else t('reviews.unavailable') }}</p></div>
 {% endif %}
@@ -59,7 +72,6 @@
       {%- for item in r.drafts %}{{ row(item, draft=True) }}{% endfor %}
     </ul>
     {% endif %}
-    {% if r.available %}<p class="muted small">{{ t('reviews.loaded', time=r.loaded) }}</p>{% endif %}
   </div>
 
   <aside class="panel" aria-labelledby="reviews-how">

@@ -491,6 +491,10 @@ reviews.since.days: "for {n} days"
 reviews.empty.title: All reviewed
 reviews.empty.body: No app is waiting for a review at the moment. As soon as a merge request to main is created, it appears here.
 reviews.loaded: "As of {time}"
+reviews.refresh: Check now
+reviews.checked.none: Checked, nothing is waiting.
+reviews.checked.one: Checked, 1 app is waiting.
+reviews.checked.many: "Checked, {n} apps are waiting."
 reviews.stale: "GitLab is not responding at the moment. You are seeing the state from {time}. Reload the page later."
 reviews.unavailable: "GitLab is not responding at the moment. Reload the page later or contact {kontakt}."
 reviews.how.title: How a review works

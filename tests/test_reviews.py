@@ -94,6 +94,22 @@ def test_gitlab_down_from_the_start(env):
     assert "Das GitLab antwortet gerade nicht" in html and "Alles geprüft" not in html
 
 
+def test_refresh_button_finds_a_new_merge_request(setup):
+    client = login(setup.client, "admin")
+    html = client.get(PAGE).text
+    assert "Jetzt prüfen" in html and "Geprüft," not in html
+    setup.fake.merge_requests.append(mr("frisch", hours=0))
+    client.app.state.portal.review_service._tried -= 10       # der Stand ist 10 Sekunden alt
+    html = client.get(PAGE, params={"geprueft": "1"}).text
+    assert "Geprüft, 3 Apps warten." in html and "Erste Version frisch" in html
+
+
+def test_refresh_button_stays_when_gitlab_is_down(env):
+    client = login(Setup(env, FakeGitLab(fail={"merge_requests": 502})).client, "admin")
+    html = client.get(PAGE, params={"geprueft": "1"}).text
+    assert "Jetzt prüfen" in html and "Geprüft," not in html
+
+
 def test_gitlab_down_later_keeps_the_last_state(setup):
     service = setup.client.app.state.portal.review_service
     service.find_open(0)

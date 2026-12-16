@@ -493,6 +493,10 @@ reviews.since.days: "seit {n} Tagen"
 reviews.empty.title: Alles geprüft
 reviews.empty.body: Im Moment wartet keine App auf ein Review. Sobald ein Merge Request nach main entsteht, erscheint er hier.
 reviews.loaded: "Stand: {time}"
+reviews.refresh: Jetzt prüfen
+reviews.checked.none: Geprüft, es wartet nichts.
+reviews.checked.one: Geprüft, 1 App wartet.
+reviews.checked.many: "Geprüft, {n} Apps warten."
 reviews.stale: "Das GitLab antwortet gerade nicht. Sie sehen den Stand vom {time}. Laden Sie die Seite später neu."
 reviews.unavailable: "Das GitLab antwortet gerade nicht. Laden Sie die Seite später neu oder melden Sie sich bei {kontakt}."
 reviews.how.title: So läuft ein Review

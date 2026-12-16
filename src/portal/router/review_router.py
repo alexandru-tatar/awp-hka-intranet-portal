@@ -16,13 +16,15 @@ MAX_AGE: Final = 5
 
 
 @router.get("", response_class=HTMLResponse)
-def reviews(request: Request, portal: PortalDep, service: ReviewServiceDep, session: CurrentSession) -> Response:
+def reviews(request: Request, portal: PortalDep, service: ReviewServiceDep, session: CurrentSession,
+            geprueft: bool = False) -> Response:
     """Alle offenen Merge Requests nach ``main``, die ältesten zuerst.
 
     :param request: Injiziertes Request-Objekt
     :param portal: Injizierter Portal-Kontext
     :param service: Service der Reviews
     :param session: Angemeldete Session
+    :param geprueft: Aufruf über „Jetzt prüfen“; die Seite nennt dann das Ergebnis
     :return: Die Seite
     :rtype: Response
     :raises NotAllowedError: Falls keine Rolle aus ``reviewer_roles`` vorliegt (403)
@@ -31,4 +33,5 @@ def reviews(request: Request, portal: PortalDep, service: ReviewServiceDep, sess
     found = service.find_for(session, MAX_AGE)
     if found is None:
         raise NotAllowedError
-    return portal.views.page(request, "pages/reviews.html", title=portal.t("reviews.title"), session=session, r=found)
+    return portal.views.page(request, "pages/reviews.html", title=portal.t("reviews.title"), session=session, r=found,
+                             checked=geprueft)

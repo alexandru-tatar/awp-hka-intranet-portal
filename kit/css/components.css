@@ -1171,6 +1171,9 @@ dialog h2 { font-size: var(--fs-2); }
 .review-call:hover .review-call__meta,
 .review-call:hover .review-call__cta { color: var(--accent-ink); }
 
+.reviews__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-6); margin: var(--s-6) 0; }
+.reviews__bar form,
+.reviews__bar p { margin: 0; }
 .reviews { display: grid; gap: var(--s-12); align-items: start; margin-top: var(--s-8); }
 @media (min-width: 1280px) { .reviews { grid-template-columns: minmax(0, 1fr) 19rem; } }
 .reviews__heading { display: flex; align-items: center; gap: var(--s-3); margin: 0 0 var(--s-4); font-size: var(--fs-1); }
