@@ -15,6 +15,7 @@ import httpx
 
 from ..core.config import AppCreationConfig
 
+LIST_TIMEOUT: Final = 5  # Sekunden; auf die Liste der Merge Requests kann eine Seite warten
 DEVELOPER: Final = 30
 MAINTAINER: Final = 40
 NO_ONE: Final = 0
@@ -73,9 +74,10 @@ class GitLabClient:
             self._http.close()
 
     def _call(self, op: str, method: str, path: str, *, json: Any = None, params: dict | None = None,
-              expect: tuple[int, ...] = (200,)) -> httpx.Response:
+              expect: tuple[int, ...] = (200,), timeout: Any = httpx.USE_CLIENT_DEFAULT) -> httpx.Response:
         try:
-            response = self._http.request(method, path, headers={"PRIVATE-TOKEN": self._token}, json=json, params=params)
+            response = self._http.request(method, path, headers={"PRIVATE-TOKEN": self._token}, json=json, params=params,
+                                          timeout=timeout)
         except httpx.HTTPError:
             raise GitLabError(op) from None
         if response.status_code not in expect:
@@ -135,6 +137,23 @@ class GitLabClient:
             return base64.b64decode(data["content"]).decode("utf-8"), data["last_commit_id"]
         except (KeyError, ValueError, TypeError):
             raise GitLabError("file", response.status_code) from None
+
+    def open_merge_requests(self, group: str, target: str) -> list[dict]:
+        """Die offenen Merge Requests aller Projekte einer Gruppe, die ältesten zuerst, höchstens 100.
+
+        :param group: Gruppe der App-Projekte
+        :param target: Zielzweig
+        :return: Die Merge Requests, wie GitLab sie liefert
+        :rtype: list[dict]
+        :raises GitLabError: Bei Fehlern
+        """
+        response = self._call("merge_requests", "GET", f"/groups/{_enc(group)}/merge_requests", timeout=LIST_TIMEOUT, params={
+            "state": "opened", "scope": "all", "target_branch": target, "order_by": "created_at", "sort": "asc",
+            "per_page": 100})
+        data = self._json("merge_requests", response)
+        if not isinstance(data, list):
+            raise GitLabError("merge_requests", response.status_code)
+        return data
 
     # ── Schreiben ──────────────────────────────────────────────────────────────────────────────
 

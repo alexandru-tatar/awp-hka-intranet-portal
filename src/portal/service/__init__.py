@@ -11,6 +11,7 @@ from .doc_dto import DocChangeDTO, DocPageDTO, DocVersionDTO, MaintainerDTO, Per
 from .doc_service import DocService
 from .doc_write_service import DocWriteService
 from .monitor_service import MonitorDTO, MonitorService
+from .review_service import ReviewDTO, ReviewService, ReviewsDTO
 from .exceptions import (
     AdminReadOnlyError,
     AppCreationDisabledError,
@@ -43,6 +44,7 @@ __all__ = [
     "ConflictError", "DocsReadOnlyError", "PayloadTooLargeError", "UnsupportedMediaTypeError",
     "AppCreationService", "CreateAppRequest", "CreatedAppDTO", "CreationLog", "AppCreationDisabledError",
     "AppCreationFailedError", "InvalidAppRequestError", "NotAllowedError", "SlugTakenError",
+    "ReviewDTO", "ReviewService", "ReviewsDTO",
     "SessionDTO", "SessionService", "SessionWriteService",
     "ForbiddenError", "InvalidCsrfError", "LoginFailedError", "LoginRequiredError",
     "NotFoundError", "UnavailableError", "UnknownUserError",

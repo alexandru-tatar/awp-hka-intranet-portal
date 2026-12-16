@@ -11,6 +11,8 @@ nav.menu_button: Menu
 nav.empty: No app is available to you at the moment. If you expect one, contact {kontakt}.
 nav.unavailable: not available
 nav.platform: Platform
+nav.reviews: Reviews
+nav.reviews_open: open
 nav.status: Operating status
 nav.admin: Administration
 nav.audit: Change log
@@ -461,3 +463,41 @@ neue_app.done.vscode: Start Docker and click “Open in VS Code”. VS Code fetc
 neue_app.done.develop: VS Code opens the branch main. Click main at the bottom left and choose origin/develop before you change anything.
 neue_app.done.fallback: "The button does not work? Fetch the project in the terminal:"
 neue_app.done.next: The guide lists all steps under “Arbeitsplatz öffnen” (in German).
+
+# Open reviews (/_portal/reviews), notice on the home page
+home.reviews.one: app is waiting for your review
+home.reviews.many: apps are waiting for your review
+home.reviews.one_meta: "“{app}” by {name}, {since}"
+home.reviews.oldest: "Waiting longest: “{app}” by {name}, {since}"
+home.reviews.cta: View reviews
+reviews.eyebrow: Four-eyes principle
+reviews.title: Open reviews
+reviews.intro: These apps want to bring their changes to main. Check the changes in GitLab and merge them there. The longest wait is at the top.
+reviews.waiting: Waiting for review
+reviews.drafts: Drafts
+reviews.drafts_hint: Work is still in progress here. You do not need to do anything.
+reviews.by: "by {name}"
+reviews.reviewers: "Reviewer: {names}"
+reviews.no_reviewer: No reviewer assigned yet
+reviews.open: review in GitLab
+reviews.state.ready: Ready
+reviews.state.overdue: Long wait
+reviews.state.conflict: Conflict with main
+reviews.state.draft: Draft
+reviews.since.now: just now
+reviews.since.minutes: "for {n} min"
+reviews.since.hours: "for {n} h"
+reviews.since.days: "for {n} days"
+reviews.empty.title: All reviewed
+reviews.empty.body: No app is waiting for a review at the moment. As soon as a merge request to main is created, it appears here.
+reviews.loaded: "As of {time}"
+reviews.refresh: Check now
+reviews.checked.none: Checked, nothing is waiting.
+reviews.checked.one: Checked, 1 app is waiting.
+reviews.checked.many: "Checked, {n} apps are waiting."
+reviews.stale: "GitLab is not responding at the moment. You are seeing the state from {time}. Reload the page later."
+reviews.unavailable: "GitLab is not responding at the moment. Reload the page later or contact {kontakt}."
+reviews.how.title: How a review works
+reviews.how.read: Read the changes and the test evidence in the description.
+reviews.how.comment: Write questions and requests as comments. The app's author makes the changes.
+reviews.how.merge: If everything is fine, click “Merge” in GitLab. The changes are then on main.

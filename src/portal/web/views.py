@@ -13,7 +13,7 @@ from markupsafe import Markup
 from ..core.config import Config
 from ..core.i18n import Messages
 from ..core.kit import Kit
-from ..service import AppService, SessionDTO
+from ..service import AppService, ReviewService, SessionDTO
 from .menu import current_slug
 
 # Statuses mit eigenem Text in messages.de.yml; alle anderen fallen auf 4xx bzw. 5xx zurück.
@@ -37,7 +37,8 @@ def error_message_key(status: int) -> str:
 class Views:
     """Rendert Seiten im Rahmen des Portals."""
     def __init__(self, templates_dir: Path, *, apps: AppService, t: Messages, kit: Kit, cfg: Config,
-                 may_create_apps: Callable[[SessionDTO], bool] = lambda _: False):
+                 may_create_apps: Callable[[SessionDTO], bool] = lambda _: False,
+                 reviews: ReviewService | None = None):
         """Konstruktor mit Templates und globalen Werten.
 
         :param templates_dir: Ordner mit den Jinja2-Templates
@@ -46,6 +47,7 @@ class Views:
         :param kit: Asset-URLs des Design-Kits
         :param cfg: Konfiguration
         :param may_create_apps: Ob eine Person Apps anlegen darf (Link „Neue App“ im Kopf)
+        :param reviews: Offene Reviews für den Zähler im Menü, ``None`` ohne GitLab
         """
         self._templates = Jinja2Templates(directory=str(templates_dir))
         docs_all = "*" in cfg.docs.read_roles
@@ -55,6 +57,7 @@ class Views:
             can_read_docs=lambda user: bool(user and (docs_all or user.roles & docs_roles)))
         self._templates.env.filters["datum"] = _german_date
         self._apps = apps
+        self._reviews = reviews
         self._t = t
 
     def page(self, request: Request, template: str, *, title: str, session: SessionDTO | None,
@@ -123,6 +126,8 @@ class Views:
         html = self._templates.get_template("partials/nav.html").render(
             groups=groups, current_slug=current_slug(current), current_path=current or "",
             platform_admin="platform-admin" in roles,
+            # Nur der letzte Stand: Das Menü steht auf jeder Seite und wartet nie auf GitLab.
+            open_reviews=self._reviews.open_count() if self._reviews and self._reviews.may_review(roles) else None,
         )
         return Markup(html)
 

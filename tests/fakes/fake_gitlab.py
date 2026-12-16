@@ -37,6 +37,7 @@ class FakeGitLab:
     :ivar pending_polls: So oft meldet ein neuer Fork noch ``started``
     :ivar fork_status: Endzustand des Forks (``finished`` oder ``failed``)
     :ivar clone_urls: Ob ein neues Projekt eine Adresse zum Klonen nennt
+    :ivar merge_requests: Offene Merge Requests der Gruppe ``apps``, wie GitLab sie liefert
     :ivar calls: Alle Aufrufe als ``(Methode, Pfad)``
     :ivar writes: Nur die schreibenden Aufrufe als ``(Methode, Pfad, Nutzlast)``
     :ivar tokens: Die ``PRIVATE-TOKEN``-Header der Aufrufe
@@ -49,6 +50,7 @@ class FakeGitLab:
     pending_polls: int = 0
     fork_status: str = "finished"
     clone_urls: bool = True
+    merge_requests: list[dict] = field(default_factory=list)
     calls: list[tuple[str, str]] = field(default_factory=list)
     writes: list[tuple[str, str, object]] = field(default_factory=list)
     tokens: list[str] = field(default_factory=list)
@@ -106,6 +108,12 @@ class FakeGitLab:
             name = query.get("username", "")
             state = self.users.get(name)
             return self._respond(200, [{"id": 100 + len(name), "username": name, "state": state}] if state else [])
+
+        if raw == "/groups/apps/merge_requests" and method == "GET":
+            if "merge_requests" in self.fail:
+                return self._respond(self.fail["merge_requests"])
+            assert query["state"] == "opened" and query["scope"] == "all"
+            return self._respond(200, [mr for mr in self.merge_requests if mr["target_branch"] == query["target_branch"]])
 
         if (m := re.fullmatch(r"/projects/([^/]+)", raw)) and method == "GET":
             key = unquote(m[1])
