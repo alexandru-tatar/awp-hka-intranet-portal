@@ -754,7 +754,7 @@
       <a href="#t3"><span class="dot" aria-hidden="true"></span><span><b>Arbeitsplatz öffnen</b><small>VS Code im Dev Container</small><span class="where">Sie</span></span></a>
       <a href="#t4"><span class="dot" aria-hidden="true"></span><span><b>Steckbrief der App</b><small>Name, Kurzname, Rollen in <code>manifest.json</code></small><span class="where">Sie</span></span></a>
       <a href="#t5"><span class="dot" aria-hidden="true"></span><span><b>Mit der KI bauen</b><small>Beschreiben, Rückfragen beantworten, in Runden verbessern</small><span class="where">Sie + KI</span></span></a>
-      <a href="#t6"><span class="dot" aria-hidden="true"></span><span><b>Ausprobieren</b><small>Mit Testpersonen und Testplan</small><span class="where">Sie</span></span></a>
+      <a href="#t6"><span class="dot" aria-hidden="true"></span><span><b>Ausprobieren</b><small>Live im Portal, mit Testpersonen und Testplan</small><span class="where">Sie</span></span></a>
       <a href="#t7"><span class="dot" aria-hidden="true"></span><span><b>Automatisch prüfen</b><small><code>make check</code> und Prüfnachweis</small><span class="where">Sie</span></span></a>
       <a href="#t8"><span class="dot" aria-hidden="true"></span><span><b>Sichern</b><small>Änderungen ansehen und committen</small><span class="where">Sie</span></span></a>
       <a href="#t9"><span class="dot" aria-hidden="true"></span><span><b>Review</b><small>Eine zweite Person prüft</small><span class="where">Sie + Review</span></span></a>
@@ -879,6 +879,7 @@
     <li><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#c8301e;color:#fff;font-size:.8em;font-family:sans-serif">1</b> <b>In VS Code öffnen:</b> Damit geht es weiter. Ihr Rechner muss <a href="#voraussetzungen">eingerichtet</a> sein. Was Sie nach dem Klick tun, steht in der nächsten Etappe: <a href="#t3">Arbeitsplatz öffnen</a>.</li>
     <li><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#c8301e;color:#fff;font-size:.8em;font-family:sans-serif">2</b> <b>Projekt im GitLab öffnen:</b> Hier liegt Ihr Projekt. Speichern Sie die Adresse als Lesezeichen. Sie brauchen sie später für das <a href="#t9">Review</a>.</li>
   </ul>
+  <div class="callout c-info"><div class="ic"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></div><div><h5>Seite geschlossen? Kein Problem.</h5><p>Ihre App steht ab jetzt unter <b>Meine Apps</b> im Profilmenü oben rechts. Dort finden Sie alle Knöpfe wieder, den Stand Ihrer App und die Live-Ansicht. Mehr: <a href="#live-ansicht">Meine Apps und Live-Ansicht</a>.</p></div></div>
   <p>Wählen Sie hier dieselbe Sprache wie im Portal. Dann zeigt diese Anleitung die passenden Beispiele:</p>
   <div class="lg-pick" role="group" aria-label="Programmiersprache wählen"><div class="lg-opt" data-lang-opt="py"><button type="button" data-pick-lang="py"><span class="lg-ic"><svg class="i" aria-hidden="true"><use href="#i-lang-py"/></svg></span><b>Python <span class="lg-badge">Standard</span></b><small>FastAPI, Jinja2, pytest<span class="lg-state"></span></small></button></div><div class="lg-opt" data-lang-opt="js"><button type="button" data-pick-lang="js"><span class="lg-ic"><svg class="i" aria-hidden="true"><use href="#i-lang-js"/></svg></span><b>JavaScript</b><small>Node.js, Express, Jest<span class="lg-state"></span></small></button></div></div>
   <h2>Das hat das Portal für Sie erledigt</h2>
@@ -920,8 +921,9 @@
     <li>Unten links auf <code>main</code> klicken und <b>origin/develop</b> wählen. Auf <code>main</code> können Sie nicht sichern.</li>
     <li><b>Terminal → Neues Terminal</b> öffnen. Danach Claude Code öffnen und anmelden.</li>
   </ol>
+  <p>Ist der Dev Container fertig, startet VS Code Ihre App von selbst im Terminal <b>App starten (make dev)</b>. Fragt VS Code, ob Aufgaben beim Öffnen automatisch laufen dürfen, wählen Sie <b>Erlauben</b>. Ab jetzt sehen Sie Ihre App im Portal unter <a href="#live-ansicht">Meine Apps → Live</a>.</p>
   <div class="callout c-warn"><div class="ic"><svg class="i" aria-hidden="true"><use href="#i-warn"/></svg></div><div><h5>Wo liegen Ihre Dateien?</h5><p>Bei Weg 1 liegen die Dateien in einem Speicher von Docker auf Ihrem Rechner, einem „Volume“. Sie sehen sie nicht als normalen Ordner. Sichern Sie deshalb regelmäßig ins GitLab (<a href="#t8">Sichern</a>). Löschen Sie das Volume in Docker, sind nicht gesicherte Änderungen weg.</p></div></div>
-  <p>Später öffnen Sie das Projekt in VS Code über <b>Datei → Zuletzt verwendete öffnen</b>, nicht noch einmal über den Knopf.</p>
+  <p>Später öffnen Sie das Projekt in VS Code über <b>Datei → Zuletzt verwendete öffnen</b>, nicht noch einmal über den Knopf. Den Knopf finden Sie aber jederzeit wieder unter <b>Meine Apps</b> im Portal.</p>
   <h2>Weg 2: Projekt im Terminal holen</h2>
   <p>Nehmen Sie diesen Weg, wenn der Knopf nicht klappt oder die Seite im Portal schon geschlossen ist. Ersetzen Sie <code>ihr-kurzname</code> durch Ihren Kurznamen.</p>
   <div class="tabs os" data-sync="os"><div class="tabs-bar" role="tablist" aria-label="Betriebssystem"><button type="button" role="tab" data-t="win" class="on"><svg class="i i-os" aria-hidden="true"><use href="#i-os-win"/></svg>Windows</button><button type="button" role="tab" data-t="mac"><svg class="i i-os" aria-hidden="true"><use href="#i-os-mac"/></svg>macOS</button><button type="button" role="tab" data-t="linux"><svg class="i i-os" aria-hidden="true"><use href="#i-os-linux"/></svg>Linux (Ubuntu)</button></div><div class="tab-p on" data-t="win" role="tabpanel"><p><b>PowerShell</b> öffnen: Startmenü, „PowerShell“ eintippen, Enter.</p><div class="code"><button class="copy" data-copy="cd $HOME\Projects&#10;git clone -b develop ssh://git@iwi-hean-06.hs-karlsruhe.de:2222/apps/app-ihr-kurzname.git&#10;cd app-ihr-kurzname&#10;code .">Kopieren</button><span class="p">PS&gt; </span>cd $HOME\Projects<br><span class="p">PS&gt; </span>git clone -b develop ssh://git@iwi-hean-06.hs-karlsruhe.de:2222/apps/app-ihr-kurzname.git<br><span class="p">PS&gt; </span>cd app-ihr-kurzname<br><span class="p">PS&gt; </span>code . <span class="c"># öffnet VS Code</span></div></div><div class="tab-p" data-t="mac" role="tabpanel"><p><b>Terminal</b> öffnen: <kbd>⌘</kbd>+<kbd>Leertaste</kbd>, „Terminal“ eintippen, Enter.</p><div class="code"><button class="copy" data-copy="cd ~/Projects&#10;git clone -b develop ssh://git@iwi-hean-06.hs-karlsruhe.de:2222/apps/app-ihr-kurzname.git&#10;cd app-ihr-kurzname&#10;code .">Kopieren</button><span class="p">$ </span>cd ~/Projects<br><span class="p">$ </span>git clone -b develop ssh://git@iwi-hean-06.hs-karlsruhe.de:2222/apps/app-ihr-kurzname.git<br><span class="p">$ </span>cd app-ihr-kurzname<br><span class="p">$ </span>code . <span class="c"># öffnet VS Code</span></div></div><div class="tab-p" data-t="linux" role="tabpanel"><p><b>Terminal</b> öffnen: <kbd>Strg</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>.</p><div class="code"><button class="copy" data-copy="cd ~/Projects&#10;git clone -b develop ssh://git@iwi-hean-06.hs-karlsruhe.de:2222/apps/app-ihr-kurzname.git&#10;cd app-ihr-kurzname&#10;code .">Kopieren</button><span class="p">$ </span>cd ~/Projects<br><span class="p">$ </span>git clone -b develop ssh://git@iwi-hean-06.hs-karlsruhe.de:2222/apps/app-ihr-kurzname.git<br><span class="p">$ </span>cd app-ihr-kurzname<br><span class="p">$ </span>code . <span class="c"># öffnet VS Code</span></div></div></div>
@@ -1043,8 +1045,19 @@
 <article class="page" data-page="t6" data-title="Ausprobieren" data-group="Anleitung: Eigene App" data-tut="1" data-time="15">
   <h1>Ausprobieren</h1>
   <p class="lede">Sie starten die App auf Ihrem Rechner und bedienen sie wie später die Nutzenden – mit erfundenen Testpersonen.</p>
-  <h2>Starten</h2>
-  <p>Im Terminal von VS Code – also im Container. Dort ist der Befehl auf allen Systemen gleich.</p>
+  <h2>Am einfachsten: im Portal ansehen</h2>
+  <p>Ist Ihr Projekt in VS Code im Dev Container offen, läuft Ihre App schon. VS Code startet sie von selbst. Öffnen Sie im Portal oben rechts Ihr Profilmenü, dann <b>Meine Apps</b> und klicken Sie bei Ihrer App auf <b>Live</b>.</p>
+  <div class="mock" aria-hidden="true">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 14px;background:#1a1a1a;color:#fff;border-bottom:3px solid #d72305;font-size:12px">
+      <span>‹ <b>urlaubsantrag</b></span>
+      <span style="flex:1 1 12rem;padding:6px 10px;border:1px solid rgba(255,255,255,.25);font-family:var(--mono)"><span style="color:#5fc46c">●</span> <span style="color:#b8b8b8">localhost:8080/</span></span>
+      <span style="padding:3px 7px;background:#d72305">▭</span><span>▯ ▯ &nbsp;↻ ↗</span>
+    </div>
+    <div style="padding:14px;background:var(--bg-subtle)"><div style="padding:14px;background:var(--bg);box-shadow:0 6px 18px rgba(0,0,0,.12)"><b>Ihre App</b> <span style="color:var(--ink-muted)">– so, wie sie gerade auf Ihrem Rechner läuft</span></div></div>
+  </div>
+  <p>Jede Änderung, die Sie speichern, sehen Sie dort nach wenigen Sekunden. Sie können zwischen Computer, Tablet und Smartphone umschalten. Alles dazu: <a href="#live-ansicht">Meine Apps und Live-Ansicht</a>.</p>
+  <h2>Ohne Portal: im Browser</h2>
+  <p>Läuft Ihre App nicht von selbst, starten Sie sie im Terminal von VS Code – also im Container. Dort ist der Befehl auf allen Systemen gleich.</p>
   <div class="code"><button class="copy" data-copy="make dev">Kopieren</button><span class="p">$ </span>make dev <span class="c"># → http://localhost:8080</span></div>
   <ol class="do">
     <li>Terminal offen lassen und <code>http://localhost:8080</code> im Browser öffnen. Zeigt der Browser eine andere Anwendung, belegt ein anderes Programm den Port 8080. Das kann auch der Dev Container einer früheren App sein, der noch offen ist. Öffnen Sie dann in dessen VS-Code-Fenster die Befehlspalette und wählen Sie <b>Remote: Close Remote Connection</b>. Im Reiter <b>Ports</b> von VS Code steht, unter welcher Adresse die App erreichbar ist.</li>
@@ -1070,6 +1083,151 @@
     <li><label><input type="checkbox"><span>Alle Texte sind <b>verständlich</b> und auf Deutsch</span><span class="pill">Sie</span></label></li>
   </ul>
   <div class="callout c-warn"><div class="ic"><svg class="i" aria-hidden="true"><use href="#i-warn"/></svg></div><div><h5>Nur lokal</h5><p>Die Test-Anmeldung hat keinen echten Schutz. Geben Sie Port 8080 nicht frei und verwenden Sie nur Testdaten.</p></div></div>
+</article>
+
+<article class="page" data-page="live-ansicht" data-title="Meine Apps und Live-Ansicht" data-group="Anleitung: Eigene App" data-level="Einsteiger">
+  <h1>Meine Apps und Live-Ansicht</h1>
+  <p class="lede">Unter <b>Meine Apps</b> finden Sie jede App, die Sie im Portal angelegt haben. Von dort sehen Sie Ihre App mit einem Klick im Portal, so wie sie gerade auf Ihrem Rechner läuft. Noch bevor Sie etwas ins GitLab sichern.</p>
+  <div class="tldr"><h5>Kurz gesagt</h5><ul>
+    <li>Profilmenü oben rechts → <b>Meine Apps</b> → <b>Live</b>.</li>
+    <li>Sie sehen die App, solange VS Code mit dem Dev Container auf <b>diesem Rechner</b> offen ist.</li>
+    <li>Jede gespeicherte Änderung sehen Sie nach wenigen Sekunden. Sichern müssen Sie dafür nichts.</li>
+  </ul></div>
+
+  <h2>Wann Sie Ihre App sehen</h2>
+  <div class="tbl-wrap"><table><thead><tr><th>Ihre Lage</th><th>Das zeigt die Live-Ansicht</th></tr></thead><tbody>
+    <tr><td>VS Code ist offen, unten links steht <b>„Dev Container“</b></td><td><span style="color:var(--success);font-weight:700">●</span> Ihre App, so wie sie gerade ist</td></tr>
+    <tr><td>Sie haben eine Datei gespeichert</td><td>Die Änderung nach wenigen Sekunden. Sonst oben auf <b>Neu laden</b> klicken.</td></tr>
+    <tr><td>VS Code ist geschlossen oder Docker läuft nicht</td><td><span style="color:#b07a00;font-weight:700">●</span> „Wir warten auf Ihre App“. Starten Sie VS Code. Die App erscheint dann von selbst.</td></tr>
+    <tr><td>Sie sitzen an einem anderen Rechner</td><td>Nichts. Die Live-Ansicht zeigt nur, was auf dem Rechner läuft, an dem Sie gerade sitzen.</td></tr>
+    <tr><td>Kolleginnen und Kollegen öffnen Ihre App-Seite</td><td>Nichts von Ihrer App. Sie sehen höchstens ihre eigene, falls sie bei ihnen läuft.</td></tr>
+    <tr><td>Ihre App soll für alle sichtbar sein</td><td>Dafür ist die Live-Ansicht nicht da. Alle sehen die App erst nach <a href="#t9">Review</a> und <a href="#t10">Freigabe</a>, dann im Menü des Portals.</td></tr>
+  </tbody></table></div>
+
+  <h2>1. „Meine Apps“ öffnen</h2>
+  <p>Klicken Sie oben rechts auf Ihren Namen und dann auf <b>Meine Apps</b>. Den Knopf <b>Meine Apps</b> gibt es auch auf der Startseite neben <b>Neue App</b>.</p>
+  <div class="mock" aria-hidden="true">
+    <div class="app-top"><b style="color:var(--accent-text)">Hochschule Karlsruhe · Portal</b><span style="margin-left:auto;display:inline-flex;align-items:center;gap:8px"><span style="display:inline-grid;place-items:center;width:26px;height:26px;background:var(--accent);color:#fff;font-weight:700;font-size:11px">IN</span><b>Ihr Name</b> ▾</span></div>
+    <div class="app-body" style="display:flex;justify-content:flex-end">
+      <div style="min-width:15rem;border:1px solid var(--line-ui);border-top:4px solid var(--accent);background:var(--bg)">
+        <div style="padding:10px 14px;border-bottom:1px solid var(--line);color:var(--ink-muted);font-size:12px">Angemeldet als<br><b style="color:var(--ink)">Ihr Name</b></div>
+        <div style="padding:8px 14px">Mein Profil</div>
+        <div style="padding:8px 14px;background:var(--bg-subtle);border-left:4px solid var(--accent);font-weight:700"><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#c8301e;color:#fff;font-size:.8em;font-family:sans-serif">1</b> Meine Apps</div>
+        <div style="padding:8px 14px">Abmelden</div>
+      </div>
+    </div>
+  </div>
+  <p>Die Liste zeigt alle Apps, die Sie angelegt haben, die neueste oben. Neben jeder App steht ihr Stand: <b>In Entwicklung</b>, <b>Im Portal</b> oder <b>Anlegen abgebrochen</b>.</p>
+  <div class="mock" aria-hidden="true">
+    <div class="app-top"><b style="color:var(--accent-text)">Hochschule Karlsruhe · Portal</b><span class="usr">EN &nbsp; IHR NAME</span></div>
+    <div class="app-body">
+      <h6 style="margin:0 0 12px">Meine Apps</h6>
+      <div style="display:flex;gap:6px">
+        <div style="flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:12px 16px;border-left:4px solid var(--line-ui);background:var(--bg-subtle)">
+          <span style="flex:1 1 12rem"><b>urlaubsantrag</b><br><small style="color:var(--ink-muted)"><span style="font-family:var(--mono)">apps/app-urlaubsantrag</span> · Python · Angelegt am 17.12.2026</small></span>
+          <small style="color:var(--ink-muted)">■ In Entwicklung</small>
+          <b style="color:var(--accent-text);font-family:var(--mono)"><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#c8301e;color:#fff;font-size:.8em;font-family:sans-serif">2</b> Ansehen &gt;</b>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;padding:0 18px;background:#1a1a1a;color:#fff;font-family:var(--mono);font-weight:700"><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#c8301e;color:#fff;font-size:.8em;font-family:sans-serif">3</b> <span style="color:#5fc46c">●</span> Live</div>
+      </div>
+    </div>
+  </div>
+  <ul style="list-style:none;padding:0">
+    <li><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#c8301e;color:#fff;font-size:.8em;font-family:sans-serif">1</b> <b>Meine Apps</b> erscheint im Menü, sobald Sie eine App angelegt haben.</li>
+    <li><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#c8301e;color:#fff;font-size:.8em;font-family:sans-serif">2</b> <b>Ansehen</b> öffnet die Seite Ihrer App mit ihrem Stand (siehe unten).</li>
+    <li><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#c8301e;color:#fff;font-size:.8em;font-family:sans-serif">3</b> <b>Live</b> öffnet sofort die Live-Ansicht.</li>
+  </ul>
+
+  <h2>2. Die Seite Ihrer App</h2>
+  <p>Hier steht alles zu einer App an einem Ort. Sie kommen jederzeit wieder hierher, auch nachdem Sie die Seite „Ihre App ist angelegt“ geschlossen haben.</p>
+  <div class="mock" aria-hidden="true">
+    <div class="app-top"><b style="color:var(--accent-text)">Hochschule Karlsruhe · Portal</b><span class="usr">EN &nbsp; IHR NAME</span></div>
+    <div class="app-body">
+      <small style="color:var(--accent-text);font-family:var(--mono);font-weight:700;text-decoration:underline">ALLE MEINE APPS</small>
+      <h6 style="margin:4px 0 10px">urlaubsantrag</h6>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;background:#1a1a1a;color:#fff">
+        <span><b style="font-size:1.1em">Ihre App live ansehen</b><br><small style="color:#b8b8b8">Ein Klick öffnet Ihre App aus dem Dev Container im Portal.</small></span>
+        <span><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#fff;color:#c8301e;font-size:.8em;font-family:sans-serif">1</b> <span style="display:inline-block;padding:8px 16px;font-family:var(--mono);font-weight:700;background:var(--accent);color:#fff">▶ Live ansehen</span></span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin:14px 0">
+        <span style="display:inline-block;padding:6px 14px;font-family:var(--mono);font-weight:700;border:2px solid var(--accent);color:var(--accent-text)">In VS Code öffnen</span>
+        <span style="display:inline-block;padding:6px 14px;font-family:var(--mono);font-weight:700;border:2px solid var(--accent);color:var(--accent-text)">Projekt im GitLab</span>
+      </div>
+      <div style="font-weight:700;margin-bottom:6px"><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#c8301e;color:#fff;font-size:.8em;font-family:sans-serif">2</b> Stand</div>
+      <div style="display:grid;gap:6px">
+        <span><span style="display:inline-block;width:12px;height:12px;background:var(--success);vertical-align:-1px"></span> <b>Angelegt</b> <small style="color:var(--ink-muted)">erledigt</small></span>
+        <span><span style="display:inline-block;width:12px;height:12px;background:var(--accent);vertical-align:-1px"></span> <b>Entwickeln</b> <small style="color:var(--accent-text)">als Nächstes</small></span>
+        <span style="color:var(--ink-muted)"><span style="display:inline-block;width:12px;height:12px;border:2px solid var(--line-ui);vertical-align:-1px"></span> <b>Review</b> <small>offen</small></span>
+        <span style="color:var(--ink-muted)"><span style="display:inline-block;width:12px;height:12px;border:2px solid var(--line-ui);vertical-align:-1px"></span> <b>Im Portal</b> <small>offen</small></span>
+      </div>
+    </div>
+  </div>
+  <ul style="list-style:none;padding:0">
+    <li><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#c8301e;color:#fff;font-size:.8em;font-family:sans-serif">1</b> <b>Live ansehen</b> öffnet die Live-Ansicht.</li>
+    <li><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#c8301e;color:#fff;font-size:.8em;font-family:sans-serif">2</b> <b>Stand:</b> Grün ist erledigt, Rot ist der nächste Schritt. <b>Entwickeln</b> wird grün, sobald Sie zum ersten Mal auf <code>develop</code> gesichert haben. <b>Review</b> zeigt Ihren Merge Request. <b>Im Portal</b> wird grün, wenn die App für alle freigegeben ist.</li>
+  </ul>
+  <p>Weiter unten auf der Seite stehen eine kleine Vorschau und Ihre Merge Requests.</p>
+
+  <h2>3. Die Live-Ansicht</h2>
+  <p>Ihre App füllt den ganzen Bildschirm. Oben ist eine dunkle Leiste mit allem, was Sie zum Ausprobieren brauchen.</p>
+  <div class="mock" aria-hidden="true">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 14px;background:#1a1a1a;color:#fff;border-bottom:3px solid #d72305;font-size:12px">
+      <span><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#fff;color:#c8301e;font-size:.8em;font-family:sans-serif">1</b> ‹ <span style="color:#b8b8b8;font-family:var(--mono);font-size:10px">LIVE-ANSICHT</span> <b>urlaubsantrag</b></span>
+      <span style="flex:1 1 14rem;display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);font-family:var(--mono)"><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#fff;color:#c8301e;font-size:.8em;font-family:sans-serif">2</b> <span style="color:#5fc46c">●</span> <span style="color:#b8b8b8">localhost:8080/</span>antraege <span style="margin-left:auto">→</span></span>
+      <span style="display:inline-flex;align-items:center;gap:4px"><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#fff;color:#c8301e;font-size:.8em;font-family:sans-serif">3</b> <span style="padding:3px 7px;background:#d72305">▭</span><span style="padding:3px 7px">▯</span><span style="padding:3px 7px">▯</span></span>
+      <span><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#fff;color:#c8301e;font-size:.8em;font-family:sans-serif">4</b> ↻ &nbsp;↗</span>
+      <span><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#fff;color:#c8301e;font-size:.8em;font-family:sans-serif">5</b> <span style="padding:5px 10px;background:#d72305;font-family:var(--mono);font-weight:700">VS Code</span></span>
+    </div>
+    <div style="padding:18px;background-color:var(--bg-subtle);background-image:radial-gradient(rgba(127,127,127,.35) 1px,transparent 1px);background-size:16px 16px">
+      <div style="background:var(--bg);box-shadow:0 8px 24px rgba(0,0,0,.15)">
+        <div style="padding:4px;background:#fff4d6;color:#7a4b00;text-align:center;font-size:11px">Entwicklungsmodus – Testperson: Erika Musterfrau</div>
+        <div style="padding:10px 14px;border-bottom:1px solid var(--line)"><b style="color:var(--accent-text)">Hochschule Karlsruhe</b></div>
+        <div style="padding:16px 14px"><b style="font-size:1.2em">Urlaubsantrag</b><br><span style="color:var(--ink-muted)">Hier sehen Sie Ihre App.</span></div>
+      </div>
+    </div>
+  </div>
+  <ul style="list-style:none;padding:0">
+    <li><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#c8301e;color:#fff;font-size:.8em;font-family:sans-serif">1</b> <b>Zurück</b> zur Seite Ihrer App.</li>
+    <li><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#c8301e;color:#fff;font-size:.8em;font-family:sans-serif">2</b> <b>Adresse:</b> Der Punkt ist grün, wenn Ihre App läuft, und gelb, wenn nicht. Tippen Sie einen Teil der Adresse ein, etwa <code>antraege</code>, und drücken Sie Enter. Dann springt die Ansicht auf diese Seite Ihrer App.</li>
+    <li><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#c8301e;color:#fff;font-size:.8em;font-family:sans-serif">3</b> <b>Gerät:</b> Computer, Tablet oder Smartphone. So prüfen Sie, ob Ihre App auch auf kleinen Bildschirmen gut aussieht.</li>
+    <li><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#c8301e;color:#fff;font-size:.8em;font-family:sans-serif">4</b> <b>Neu laden</b> und <b>in neuem Tab öffnen</b>.</li>
+    <li><b style="display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#c8301e;color:#fff;font-size:.8em;font-family:sans-serif">5</b> <b>VS Code</b> öffnet Ihr Projekt, falls es noch nicht offen ist.</li>
+  </ul>
+  <p>In der Live-Ansicht melden Sie sich wie beim <a href="#t6">Ausprobieren</a> mit einer Testperson an. Sie können die App ganz normal bedienen: klicken, Formulare ausfüllen, absenden.</p>
+
+  <h2>Wenn Ihre App noch nicht läuft</h2>
+  <p>Dann zeigt die Live-Ansicht diese Karte. Sie müssen die Seite nicht neu laden: Sobald Ihre App startet, erscheint sie von selbst.</p>
+  <div class="mock" aria-hidden="true">
+    <div style="padding:20px;background-color:var(--bg-subtle);background-image:radial-gradient(rgba(127,127,127,.35) 1px,transparent 1px);background-size:16px 16px">
+      <div style="max-width:26rem;margin:0 auto;padding:22px;border-top:4px solid var(--accent);background:var(--bg);box-shadow:0 8px 24px rgba(0,0,0,.12)">
+        <span style="display:inline-grid;place-items:center;width:30px;height:30px;border:2px solid var(--accent);border-radius:50%"><span style="width:10px;height:10px;border-radius:50%;background:var(--accent)"></span></span>
+        <div style="margin-top:10px;color:var(--accent-text);font-family:var(--mono);font-size:11px;font-weight:700">LOCALHOST:8080</div>
+        <b style="font-size:1.2em">Wir warten auf Ihre App</b>
+        <div style="display:grid;gap:6px;margin-top:10px">
+          <span><b style="display:inline-grid;place-items:center;width:20px;height:20px;background:#1a1a1a;color:#fff;font-family:var(--mono);font-size:11px">1</b> Projekt in VS Code öffnen</span>
+          <span><b style="display:inline-grid;place-items:center;width:20px;height:20px;background:#1a1a1a;color:#fff;font-family:var(--mono);font-size:11px">2</b> make dev startet von selbst</span>
+          <span><b style="display:inline-grid;place-items:center;width:20px;height:20px;background:#1a1a1a;color:#fff;font-family:var(--mono);font-size:11px">3</b> Diese Seite verbindet sich von selbst</span>
+        </div>
+        <span style="display:inline-block;margin-top:14px;padding:6px 14px;font-family:var(--mono);font-weight:700;background:var(--accent);color:#fff">In VS Code öffnen</span>
+      </div>
+    </div>
+  </div>
+  <ol class="do">
+    <li>Docker starten.</li>
+    <li>Ihr Projekt in VS Code öffnen. Beim ersten Mal über <b>In VS Code öffnen</b>, später über <b>Datei → Zuletzt verwendete öffnen</b>.</li>
+    <li>Warten, bis unten links <b>„Dev Container“</b> steht. VS Code startet Ihre App jetzt von selbst im Terminal <b>App starten (make dev)</b>.</li>
+    <li>Fragt VS Code beim ersten Mal, ob Aufgaben beim Öffnen des Ordners automatisch laufen dürfen, wählen Sie <b>Erlauben</b>. Sonst geben Sie im Terminal <code>make dev</code> ein.</li>
+  </ol>
+
+  <h2>Häufige Fragen</h2>
+  <div class="tbl-wrap"><table><thead><tr><th>Frage</th><th>Antwort</th></tr></thead><tbody>
+    <tr><td>Der Browser fragt, ob die Seite auf Geräte im lokalen Netzwerk zugreifen darf.</td><td><b>Erlauben</b> wählen. Nur so sieht das Portal Ihre App auf Ihrem Rechner. Die App verlässt Ihren Rechner dabei nicht.</td></tr>
+    <tr><td>Der Punkt bleibt gelb, obwohl VS Code offen ist.</td><td>Steht unten links <b>„Dev Container“</b>? Läuft das Terminal <b>App starten (make dev)</b>? Belegt eine andere App den Port 8080, etwa ein zweiter Dev Container, schließen Sie dieses Fenster. Mehr: <a href="#t6">Ausprobieren</a>.</td></tr>
+    <tr><td>Ich lande immer wieder bei der Test-Anmeldung.</td><td>Oben auf <b>In neuem Tab öffnen</b> klicken. Dort klappt es immer. Ist Ihre App älter als die Live-Ansicht, bitten Sie das Plattform-Team, die Portal-Bibliothek zu aktualisieren (<code>make sdk-update</code>).</td></tr>
+    <tr><td>Meine App fehlt unter „Meine Apps“.</td><td>Dort stehen nur Apps, die Sie selbst im Portal angelegt haben. Hat jemand anderes die App angelegt, fragen Sie diese Person nach der Adresse oder das Plattform-Team.</td></tr>
+    <tr><td>Sehen andere meine App über die Live-Ansicht?</td><td>Nein. Die Live-Ansicht zeigt nur, was auf Ihrem eigenen Rechner läuft.</td></tr>
+  </tbody></table></div>
+  <div class="callout c-info"><div class="ic"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></div><div><h5>Sichern nicht vergessen</h5><p>Was Sie in der Live-Ansicht sehen, liegt nur auf Ihrem Rechner. Gefällt Ihnen der Stand, sichern Sie ihn ins GitLab: <a href="#t8">Sichern</a>.</p></div></div>
 </article>
 
 <article class="page" data-page="t7" data-title="Automatisch prüfen" data-group="Anleitung: Eigene App" data-tut="1" data-time="5">
