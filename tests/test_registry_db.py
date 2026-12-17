@@ -80,7 +80,7 @@ def test_schema_is_created_once_with_wal(tmp_path):
     path = tmp_path / "registry.db"
     connect(path).close()
     conn = connect(path)                                 # zweites Öffnen: nichts mehr zu tun
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 2
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 3
     assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     assert {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")} >= {
         "apps", "audit", "reservations"}
@@ -99,7 +99,7 @@ def test_existing_version_1_database_gets_the_reservations_table(tmp_path):
     old.execute("PRAGMA user_version = 1")
     old.close()
     conn = connect(path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
     assert conn.execute("SELECT owner_repo FROM apps WHERE slug = 'noten'").fetchone()[0] == "konto/app-noten"
     assert conn.execute("SELECT count(*) FROM reservations").fetchone()[0] == 0
     conn.close()

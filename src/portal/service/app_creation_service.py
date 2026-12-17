@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
 import time
 from dataclasses import dataclass
 from typing import Callable, Final, Mapping
@@ -20,6 +21,7 @@ from loguru import logger
 from ..core.config import AppCreationConfig
 from ..gitlab import GitLabClient, GitLabError
 from ..registry import RESERVED_SLUGS
+from ..registry.created_apps import CreatedApp, CreatedApps
 from ..registry.db import DbRegistrar
 from ..registry.registration import SLUG_RE, Registrar, RegistryError, Rejected
 from .creation_log import CreationLog
@@ -89,7 +91,7 @@ class AppCreationService:
 
     def __init__(self, cfg: AppCreationConfig, gitlab: GitLabClient, registrar: Registrar | DbRegistrar,
                  audit: CreationLog, *, grants: Mapping[str, frozenset[str]] | None = None,
-                 sleep: Callable[[float], None] = time.sleep) -> None:
+                 created_apps: CreatedApps | None = None, sleep: Callable[[float], None] = time.sleep) -> None:
         """Konstruktor.
 
         :param cfg: Einstellungen des Abschnitts ``app_creation``
@@ -97,6 +99,7 @@ class AppCreationService:
         :param registrar: Reserviert den Namen in der Registry
         :param audit: Protokoll der Anlagen
         :param grants: Zusätzliche Rollen je Subject, ``None`` ohne ``grants_file``
+        :param created_apps: Merkt sich je App, wer sie angelegt hat (Meine Apps), ``None`` ohne ``registry.db``
         :param sleep: Wartefunktion, für Tests
         """
         self._cfg = cfg
@@ -104,6 +107,7 @@ class AppCreationService:
         self._registrar = registrar
         self._audit = audit
         self._grants = grants if grants is not None else {}
+        self._created_apps = created_apps
         self._sleep = sleep
 
     def may_create(self, session: SessionDTO) -> bool:
@@ -196,7 +200,7 @@ class AppCreationService:
             raise AppCreationFailedError("protokollieren") from None
 
         # Teil B: anlegen.
-        created, url = False, ""
+        created, url, clone_url = False, "", ""
         try:
             step = "anlegen"
             project = self._gitlab.fork(template, self._cfg.namespace, name,
@@ -226,12 +230,17 @@ class AppCreationService:
         except (GitLabError, _StepError) as exc:
             if not created:
                 self._release(slug, owner_ref, reserved)
+            else:
+                self._remember(CreatedApp(slug=slug, repo=repo, creator=actor, gitlab_login=request.gitlab_login,
+                                          template=template, url=url, clone_url=clone_url, failed_step=step))
             self._audit_safely("app_creation_failed", actor, slug=slug, repo=repo, template=template, step=step)
             logger.warning("app_creation_failed slug={} step={} cause={}", slug, step, exc)
             raise AppCreationFailedError(step, repo=repo if created else None, url=url if created else None,
                                          created=created) from None
 
         self._audit_safely("app_created", actor, slug=slug, repo=repo, template=template)
+        self._remember(CreatedApp(slug=slug, repo=repo, creator=actor, gitlab_login=request.gitlab_login,
+                                  template=template, url=url, clone_url=clone_url))
         return CreatedAppDTO(slug=slug, repo=repo, url=url, template=template, clone_url=clone_url)
 
     # ── Hilfen ─────────────────────────────────────────────────────────────────────────────────
@@ -285,6 +294,15 @@ class AppCreationService:
             self._registrar.release(slug, owner)
         except (Rejected, RegistryError):
             logger.warning("reservation_release_failed slug={}", slug)
+
+    def _remember(self, app: CreatedApp) -> None:
+        """Die App für „Meine Apps“ merken. Scheitert das, ist die App trotzdem angelegt; es fehlt nur der Eintrag."""
+        if self._created_apps is None:
+            return
+        try:
+            self._created_apps.add(app)
+        except sqlite3.Error as exc:
+            logger.error("created_app_write_failed slug={} cause={}", app.slug, type(exc).__name__)
 
     def _audit_safely(self, action: str, actor: str, **details: str | None) -> None:
         try:

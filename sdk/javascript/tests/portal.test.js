@@ -225,6 +225,23 @@ test("Test-Anmeldung mit weiterer Rolle", async () => {
   assert.deepEqual(await (await fetch(`${dev.base}/noten`, { headers: cookie })).json(), { count: 0 });
 });
 
+test("Test-Anmeldung klappt auch in der Live-Vorschau des Portals (Meine Apps)", async () => {
+  const response = await fetch(`${dev.base}/__dev/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams([["sub", "student-test"], ["roles", "student"]]),
+    redirect: "manual",
+  });
+  const cookies = response.headers.getSetCookie();
+  const lax = cookies.find((c) => c.startsWith("portal_dev="));
+  const frame = cookies.find((c) => c.startsWith("portal_dev_frame="));
+  assert.ok(lax.includes("SameSite=Lax"));
+  for (const part of ["HttpOnly", "SameSite=None", "Secure", "Partitioned", "Path=/"]) assert.ok(frame.includes(part));
+  const page = await fetch(`${dev.base}/`, { headers: { Cookie: frame.split(";")[0] }, redirect: "manual" });
+  assert.equal(page.status, 200);
+  assert.ok((await page.text()).includes("Erika Musterfrau"));
+});
+
 test("Test-Anmeldung: gefälschtes Cookie wird abgelehnt", async () => {
   const response = await fetch(`${dev.base}/`, { headers: { Cookie: "portal_dev=e30.abc" }, redirect: "manual" });
   assert.equal(response.status, 303);

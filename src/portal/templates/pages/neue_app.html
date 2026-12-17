@@ -49,11 +49,17 @@
   {%- endif %}
   <li><span><a href="/_portal/docs#t3">{{ t('neue_app.done.next') }}</a></span></li>
 </ul>
+{%- if my_apps %}
+<p class="muted">{{ t('neue_app.done.my_app_hint') }}</p>
+{%- endif %}
 <div class="actions">
-  {%- if result.vscode_url %}
-  <a class="btn btn--primary" href="{{ result.vscode_url }}">{{ vscode_logo() }}{{ t('neue_app.done.open_vscode') }}</a>
+  {%- if my_apps %}
+  <a class="btn btn--primary" href="/_portal/meine-apps/{{ result.slug }}">{{ t('neue_app.done.my_app') }}</a>
   {%- endif %}
-  <a class="btn{% if not result.vscode_url %} btn--primary{% endif %}" href="{{ result.url }}" rel="noopener">{{ t('neue_app.done.open') }}</a>
+  {%- if result.vscode_url %}
+  <a class="btn{% if not my_apps %} btn--primary{% endif %}" href="{{ result.vscode_url }}">{{ vscode_logo() }}{{ t('neue_app.done.open_vscode') }}</a>
+  {%- endif %}
+  <a class="btn{% if not result.vscode_url and not my_apps %} btn--primary{% endif %}" href="{{ result.url }}" rel="noopener">{{ t('neue_app.done.open') }}</a>
 </div>
 {%- if result.clone_url %}
 <p class="muted small">{{ t('neue_app.done.fallback') }}<br><code>git clone -b develop {{ result.clone_url }}</code></p>

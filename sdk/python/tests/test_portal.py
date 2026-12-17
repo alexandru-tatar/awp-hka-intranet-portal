@@ -150,6 +150,21 @@ def test_dev_login(dev_client):
     assert dev_client.get("/nur-professor").status_code == 403
 
 
+def test_dev_login_klappt_auch_in_der_live_vorschau_des_portals(dev_client):
+    """Meine Apps: Im <iframe> des Portals schickt der Browser nur das Cookie mit SameSite=None mit."""
+    response = dev_client.post("/__dev/login", data={"sub": "student-test", "roles": "student"}, follow_redirects=False)
+    cookies = response.headers.get_list("set-cookie")
+    lax = next(c for c in cookies if c.startswith("portal_dev="))
+    frame = next(c for c in cookies if c.startswith("portal_dev_frame="))
+    assert "samesite=lax" in lax.lower()
+    assert all(part in frame for part in ("HttpOnly", "SameSite=None", "Secure", "Partitioned", "Path=/"))
+    assert lax.split(";")[0].split("=", 1)[1].strip('"') == frame.split(";")[0].split("=", 1)[1]
+    dev_client.cookies.clear()
+    dev_client.cookies.set("portal_dev_frame", frame.split(";")[0].split("=", 1)[1])
+    page = dev_client.get("/", follow_redirects=False)
+    assert page.status_code == 200 and "Erika Musterfrau" in page.text
+
+
 def test_dev_403_seite_im_rahmen_zeigt_den_entwicklungsmodus(dev_client):
     dev_client.post("/__dev/login", data={"sub": "student-test", "roles": "student"}, follow_redirects=False)
     response = dev_client.get("/nur-professor", headers={"Accept": "text/html"})

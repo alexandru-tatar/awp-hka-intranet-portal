@@ -2,8 +2,15 @@
 {% block content %}
 <div class="home-head">
   <h1>{{ t('home.greeting', name=user.name) }}</h1>
+  {%- if may_create_apps(user) or has_own_apps(user) %}
+  <div class="actions">
+  {%- if has_own_apps(user) %}
+  <a class="btn" href="/_portal/meine-apps"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>{{ t('home.my_apps') }}</a>
+  {%- endif %}
   {%- if may_create_apps(user) %}
   <a class="btn btn--primary" href="/_portal/neue-app"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>{{ t('home.new_app') }}</a>
+  {%- endif %}
+  </div>
   {%- endif %}
 </div>
 {% if reviews and reviews.waiting %}

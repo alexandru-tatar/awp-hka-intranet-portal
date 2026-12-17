@@ -82,8 +82,11 @@ class FakeGitLab:
             status = "started"
         else:
             status = self.fork_status
-        return {"id": project["id"], "path_with_namespace": project["path"], "web_url": f"{WEB}/{project['path']}",
+        view = {"id": project["id"], "path_with_namespace": project["path"], "web_url": f"{WEB}/{project['path']}",
                 "import_status": status, "topics": list(project["topics"])}
+        if self.clone_urls:
+            view |= {"ssh_url_to_repo": f"{SSH}/{project['path']}.git"}
+        return view
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         """Einen Aufruf beantworten wie GitLab.
@@ -142,6 +145,7 @@ class FakeGitLab:
                 "description": body["description"], "manifest": MANIFEST, "last_commit": "c1",
                 "branches": {"main"}, "topics": [], "members": {}, "polls": 0,
                 "protected": {"main": {"push": 40, "merge": 40}},   # Voreinstellung von GitLab
+                "heads": {}, "project_mrs": [],   # Meine Apps: Commits je Zweig (sonst last_commit), Merge Requests
             }
             view = {"id": pid, "web_url": f"{WEB}/{path}", "import_status": "scheduled"}
             if self.clone_urls:
@@ -156,6 +160,20 @@ class FakeGitLab:
             return self._respond(404)
         rest = m[2] or ""
 
+        if (b := re.fullmatch(r"/repository/branches/([^/]+)", rest)) and method == "GET":
+            if "branch" in self.fail:
+                return self._respond(self.fail["branch"])
+            name = unquote(b[1])
+            if name not in project["branches"]:
+                return self._respond(404, {"message": "404 Branch Not Found"})
+            commit = project["heads"].get(name) or {"id": project["last_commit"], "title": "Slug gesetzt",
+                                                    "author_name": "Portal", "committed_date": "2026-12-17T09:00:00Z"}
+            return self._respond(200, {"name": name, "commit": commit})
+        if rest == "/merge_requests" and method == "GET":
+            if "project_mrs" in self.fail:
+                return self._respond(self.fail["project_mrs"])
+            assert query["state"] == "all"
+            return self._respond(200, [mr for mr in project["project_mrs"] if mr["target_branch"] == query["target_branch"]])
         if rest == "/fork" and method == "DELETE":
             return self._respond(403, {"message": "403 Forbidden"})   # nur Owner; der Bot ist Maintainer
         if rest == "/repository/files/manifest.json":

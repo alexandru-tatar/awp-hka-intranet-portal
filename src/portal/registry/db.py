@@ -91,6 +91,27 @@ MIGRATIONS: Final[tuple[tuple[str, ...], ...]] = (
         )
         """,
     ),
+    (
+        # Meine Apps: wer welche App im Portal angelegt hat, damit die Person jederzeit zur Seite der App zurückfindet.
+        # Eine Zeile je Projekt im GitLab; ``failed_step`` ist gesetzt, falls das Anlegen nach dem Fork abbrach.
+        """
+        CREATE TABLE created_apps (
+          slug         TEXT PRIMARY KEY
+                         CHECK (length(slug) BETWEEN 3 AND 31
+                                AND slug GLOB '[a-z]*'
+                                AND NOT slug GLOB '*[^a-z0-9-]*'),
+          repo         TEXT NOT NULL,
+          creator      TEXT NOT NULL,
+          gitlab_login TEXT NOT NULL DEFAULT '',
+          template     TEXT NOT NULL DEFAULT '',
+          url          TEXT NOT NULL DEFAULT '',
+          clone_url    TEXT NOT NULL DEFAULT '',
+          created_at   TEXT NOT NULL,
+          failed_step  TEXT
+        )
+        """,
+        "CREATE INDEX created_apps_creator ON created_apps (creator, created_at)",
+    ),
 )
 SCHEMA_VERSION: Final = len(MIGRATIONS)
 ADMIN_ACTOR: Final = "admin"

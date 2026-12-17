@@ -281,4 +281,4 @@ In einer App holt `make sdk-update SDK_DIST=<Portal-Repository>/sdk/dist/<sprach
 
 Eine Version für beide Sprachen, in `python/platform_sdk/VERSION`, `javascript/platform_sdk/VERSION` und
 `javascript/package.json`. Jede Änderung unter `platform_sdk/` braucht eine neue Version und `make sdk-release`.
-Aktuell: `1.6.0-dev` (neu: ein HTTP-Client je Prozess statt je Aufruf, HKA-162; davor Raumzeit-Stundenpläne `portal.adapters.raumzeit`, HKA-121).
+Aktuell: `1.6.0-dev` (neu: Test-Anmeldung auch in der Live-Vorschau unter „Meine Apps“ im Portal, zweites Cookie `portal_dev_frame` mit `SameSite=None; Secure; Partitioned`; ein HTTP-Client je Prozess statt je Aufruf, HKA-162; davor Raumzeit-Stundenpläne `portal.adapters.raumzeit`, HKA-121).

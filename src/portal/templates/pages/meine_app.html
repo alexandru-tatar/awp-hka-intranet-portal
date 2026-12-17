@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{#- Seite einer App unter „Meine Apps“: Stand in vier Schritten, Links und Live-Vorschau von make dev (localhost:8080).
+    Die Vorschau lädt erst, wenn vorschau.js eine laufende App findet; ohne JavaScript bleibt der Link. -#}
+
+{% macro vscode_logo() -%}
+<svg class="btn__logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M23.15 2.587L18.21.21a1.494 1.494 0 0 0-1.705.29l-9.46 8.63-4.12-3.128a.999.999 0 0 0-1.276.057L.327 7.261A1 1 0 0 0 .326 8.74L3.899 12 .326 15.26a1 1 0 0 0 .001 1.479L1.65 17.94a.999.999 0 0 0 1.276.057l4.12-3.128 9.46 8.63a1.492 1.492 0 0 0 1.704.29l4.942-2.377A1.5 1.5 0 0 0 24 20.06V3.939a1.5 1.5 0 0 0-.85-1.352zm-5.146 14.861L10.826 12l7.178-5.448v10.896z"/></svg>
+{%- endmacro %}
+
+{% macro step_text(step) -%}
+{%- if step.key == 'created' -%}
+  {{ t('my_apps.step.created_failed', step=t('neue_app.step.' ~ step.detail) if ('neue_app.step.' ~ step.detail) in t else step.detail) if step.state == 'failed' else t('my_apps.step.created_text') }}
+{%- elif step.key == 'code' -%}
+  {{ t('my_apps.step.code_done', detail=step.detail) if step.detail else t('my_apps.step.code_text') }}
+{%- elif step.key == 'review' -%}
+  {{ t('my_apps.step.review_done') if step.state == 'done' else t('my_apps.step.review_open', detail=step.detail) if step.detail else t('my_apps.step.review_text') }}
+{%- else -%}
+  {{ t('my_apps.step.live_done') if step.state == 'done' else t('my_apps.step.live_status', status=t('status.' ~ step.detail)) if step.detail else t('my_apps.step.live_text') }}
+{%- endif -%}
+{%- endmacro %}
+
+{% block content %}
+<p class="page-eyebrow"><a href="/_portal/meine-apps">{{ t('my_apps.back') }}</a></p>
+<h1>{{ app.name }}</h1>
+<p class="repo-name">{{ app.repo }}</p>
+{%- if not app.own %}
+<div class="notice" role="note"><p>{{ t('my_apps.not_own') }}</p></div>
+{%- endif %}
+
+<div class="live-banner">
+  <div class="live-banner__text">
+    <span class="live-banner__title">{{ t('live.banner_title') }}</span>
+    <span class="live-banner__meta">{{ t('live.banner_meta') }}</span>
+  </div>
+  <a class="btn btn--primary" href="/_portal/meine-apps/{{ app.slug }}/live"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z"/></svg>{{ t('live.open') }}</a>
+</div>
+
+<div class="actions">
+  {%- if app.vscode_url %}
+  <a class="btn" href="{{ app.vscode_url }}">{{ vscode_logo() }}{{ t('my_apps.open_vscode') }}</a>
+  {%- endif %}
+  <a class="btn" href="{{ app.url }}" rel="noopener">{{ t('my_apps.open_gitlab') }}</a>
+  {%- if app.portal_path %}
+  <a class="btn" href="{{ app.portal_path }}">{{ t('my_apps.open_portal') }}</a>
+  {%- endif %}
+</div>
+{%- if app.clone_url %}
+<p class="muted small">{{ t('my_apps.clone') }} <code>git clone -b develop {{ app.clone_url }}</code></p>
+{%- endif %}
+
+<h2>{{ t('my_apps.state_title') }}</h2>
+{%- if not app.gitlab_ok %}
+<div class="notice notice--warn" role="status"><p>{{ t('my_apps.gitlab_unavailable') }}</p></div>
+{%- endif %}
+<ol class="app-steps">
+  {%- for step in app.steps %}
+  <li class="app-steps__step app-steps__step--{{ step.state }}">
+    <span class="app-steps__mark" aria-hidden="true"></span>
+    <span class="app-steps__body">
+      <span class="app-steps__title">{{ t('my_apps.step.' ~ step.key) }} <span class="app-steps__state">{{ t('my_apps.state.' ~ step.state) }}</span></span>
+      <span class="app-steps__text">{{ step_text(step) }}</span>
+      {%- if step.key == 'review' and step.state == 'current' and not step.detail and app.gitlab_ok %}
+      <a class="app-steps__link" href="{{ app.url }}/-/merge_requests/new?merge_request%5Bsource_branch%5D=develop&amp;merge_request%5Btarget_branch%5D=main" rel="noopener">{{ t('my_apps.new_mr') }}</a>
+      {%- endif %}
+    </span>
+  </li>
+  {%- endfor %}
+</ol>
+
+<section class="preview" aria-labelledby="preview-title" data-preview="{{ app.preview_url }}"
+         data-text-checking="{{ t('my_apps.preview.checking') }}" data-text-running="{{ t('my_apps.preview.running') }}"
+         data-text-stopped="{{ t('my_apps.preview.stopped') }}">
+  <div class="preview__head">
+    <div>
+      <h2 id="preview-title">{{ t('my_apps.preview.title') }}</h2>
+      <p class="preview__status" role="status" data-preview-status></p>
+    </div>
+    <div class="preview__tools">
+      <button type="button" class="btn btn--small preview__js" data-preview-reload>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 4v7h-7"/></svg>{{ t('my_apps.preview.reload') }}</button>
+      <a class="btn btn--small" href="/_portal/meine-apps/{{ app.slug }}/live">{{ t('live.fullscreen') }}</a>
+      <a class="btn btn--small" href="{{ app.preview_url }}" target="_blank" rel="noopener">{{ t('my_apps.preview.new_tab') }}</a>
+    </div>
+  </div>
+  <p class="muted">{{ t('my_apps.preview.intro') }}</p>
+  <div class="preview__stage">
+    <iframe class="preview__frame" title="{{ t('my_apps.preview.frame', app=app.name) }}"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"></iframe>
+    <div class="preview__how">
+      <p class="preview__how-title">{{ t('my_apps.preview.how_title') }}</p>
+      <ol>
+        <li>{{ t('my_apps.preview.how_1') }}{% if app.vscode_url %} <a href="{{ app.vscode_url }}">{{ t('my_apps.open_vscode') }}</a>{% endif %}</li>
+        <li>{{ t('my_apps.preview.how_2') }}</li>
+        <li>{{ t('my_apps.preview.how_3') }}</li>
+      </ol>
+      <p class="muted small">{{ t('my_apps.preview.browser_hint') }}</p>
+    </div>
+  </div>
+</section>
+
+<h2>{{ t('my_apps.mr_title') }}</h2>
+{%- if app.merge_requests %}
+<ul class="review-list">
+  {%- for mr in app.merge_requests %}
+  <li>
+    <a class="review-row" href="{{ mr.url or app.url }}" rel="noopener">
+      <span class="review-row__main">
+        <span class="review-row__title"><span class="mono">!{{ mr.number }}</span> {{ mr.title }}</span>
+        <span class="review-row__meta">{{ mr.updated_text }}</span>
+      </span>
+      <span class="review-row__state"><span class="badge badge--{{ 'healthy' if mr.state == 'merged' else 'failed' if mr.state == 'closed' else 'registering' }} small">{{ t('my_apps.mr.' ~ mr.state) if ('my_apps.mr.' ~ mr.state) in t else mr.state }}</span></span>
+    </a>
+  </li>
+  {%- endfor %}
+</ul>
+{%- else %}
+<p class="muted">{{ t('my_apps.mr_none') }}</p>
+{%- endif %}
+
+<script src="/_portal/meine-apps/vorschau.js" defer></script>
+{% endblock %}

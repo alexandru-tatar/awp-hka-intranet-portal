@@ -528,3 +528,86 @@ profile.error.title: Das Bild wurde nicht gespeichert
 profile.error.avatar_empty: Bitte wählen Sie zuerst ein Bild aus.
 profile.error.avatar_too_big: "Das Bild ist zu groß. Erlaubt sind höchstens {mb} MB und 50 Megapixel."
 profile.error.avatar_format: Diese Datei lässt sich nicht als Bild öffnen. Wählen Sie ein Bild als PNG, JPEG oder WebP.
+
+# Meine Apps (/_portal/meine-apps): im Portal angelegte Apps mit Stand und Live-Vorschau
+header.my_apps: Meine Apps
+home.my_apps: Meine Apps
+neue_app.done.my_app: Zur Seite Ihrer App
+neue_app.done.my_app_hint: "Diese Seite finden Sie jederzeit wieder unter „Meine Apps“ im Profilmenü oben rechts: mit dem Stand Ihrer App und der Live-Vorschau."
+my_apps.eyebrow: Selbstbedienung
+my_apps.title: Meine Apps
+my_apps.intro: Hier stehen alle Apps, die Sie im Portal angelegt haben. Öffnen Sie eine App, um ihren Stand zu sehen, sie in VS Code zu öffnen oder Ihre Änderungen live anzusehen, bevor Sie sie pushen.
+my_apps.empty_title: Sie haben noch keine App angelegt
+my_apps.empty: Legen Sie Ihre erste App an. Sie erscheint danach hier.
+my_apps.new: Neue App
+my_apps.created: "Angelegt am {date}"
+my_apps.open: Ansehen
+my_apps.stage.failed: Anlegen abgebrochen
+my_apps.stage.development: In Entwicklung
+my_apps.stage.live: Im Portal
+my_apps.back: Alle meine Apps
+my_apps.not_own: Diese App hat eine andere Person angelegt. Sie sehen sie, weil Sie die Plattform verwalten.
+my_apps.state_title: Stand
+my_apps.gitlab_unavailable: Das GitLab antwortet gerade nicht. Der Stand der Commits und Merge Requests fehlt deshalb; versuchen Sie es später noch einmal.
+my_apps.state.done: erledigt
+my_apps.state.current: als Nächstes
+my_apps.state.todo: offen
+my_apps.state.failed: abgebrochen
+my_apps.step.created: Angelegt
+my_apps.step.created_text: Das Projekt im GitLab ist da, mit den Zweigen main und develop.
+my_apps.step.created_failed: "Das Projekt wurde angelegt, aber beim Schritt „{step}“ ist etwas schiefgegangen. Melden Sie sich bei {kontakt}."
+my_apps.step.code: Entwickeln
+my_apps.step.code_text: Öffnen Sie das Projekt in VS Code, arbeiten Sie auf develop und sehen Sie sich Ihre Änderungen unten in der Live-Vorschau an. Gefällt Ihnen das Ergebnis, pushen Sie nach develop.
+my_apps.step.code_done: "Letzter Commit auf develop: {detail}"
+my_apps.step.review: Review
+my_apps.step.review_text: Stellen Sie im GitLab einen Merge Request von develop nach main. Das Team prüft ihn und führt ihn zusammen.
+my_apps.step.review_open: "Wartet auf Review: {detail}"
+my_apps.step.review_done: Ein Merge Request nach main ist zusammengeführt.
+my_apps.step.live: Im Portal
+my_apps.step.live_text: Nach dem Zusammenführen bringt das Team die App ins Portal. Dann erscheint sie im Menü.
+my_apps.step.live_status: "Die App ist im Portal registriert. Status: {status}"
+my_apps.step.live_done: Die App läuft im Portal.
+my_apps.open_vscode: In VS Code öffnen
+my_apps.open_gitlab: Projekt im GitLab
+my_apps.open_portal: App im Portal öffnen
+my_apps.new_mr: Merge Request stellen
+my_apps.clone: "Im Terminal holen:"
+my_apps.mr_title: Merge Requests nach main
+my_apps.mr_none: Noch kein Merge Request.
+my_apps.mr.opened: offen
+my_apps.mr.draft: Entwurf
+my_apps.mr.merged: zusammengeführt
+my_apps.mr.closed: geschlossen
+my_apps.preview.title: Live-Vorschau
+my_apps.preview.intro: "Hier sehen Sie Ihre App so, wie sie gerade im Dev Container auf Ihrem Rechner läuft (make dev, http://localhost:8080). Jede Änderung, die Sie in VS Code speichern, erscheint nach dem Neuladen. Nichts davon ist schon gepusht."
+my_apps.preview.checking: Prüfe, ob Ihre App lokal läuft …
+my_apps.preview.running: Ihre App läuft lokal.
+my_apps.preview.stopped: Ihre App läuft gerade nicht lokal.
+my_apps.preview.how_title: So starten Sie die Vorschau
+my_apps.preview.how_1: Öffnen Sie das Projekt in VS Code im Dev Container.
+my_apps.preview.how_2: "Der Dev Container startet make dev von selbst. Falls nicht: Terminal öffnen und make dev eingeben."
+my_apps.preview.how_3: Diese Seite erkennt die laufende App nach wenigen Sekunden und zeigt sie an.
+my_apps.preview.reload: Neu laden
+my_apps.preview.new_tab: In neuem Tab öffnen
+my_apps.preview.frame: "Live-Vorschau von {app}"
+my_apps.preview.browser_hint: Fragt Ihr Browser, ob die Seite auf Geräte im lokalen Netzwerk zugreifen darf, erlauben Sie es. Nur so sieht das Portal Ihre App auf localhost.
+live.title: "Live-Ansicht: {app}"
+live.eyebrow: Live-Ansicht
+live.back: Zurück zur Seite der App
+live.running: Ihre App läuft lokal und ist live verbunden.
+live.stopped: Ihre App läuft gerade nicht lokal.
+live.path_placeholder: Pfad, z. B. antraege
+live.go: Öffnen
+live.device: Gerätegröße
+live.device_desktop: Desktop
+live.device_tablet: Tablet
+live.device_phone: Smartphone
+live.vscode: VS Code
+live.wait_title: Wir warten auf Ihre App
+live.wait_lead: Sobald make dev in Ihrem Dev Container läuft, erscheint Ihre App hier von selbst. Jede gespeicherte Änderung sehen Sie sofort, noch vor dem Push.
+live.how_3: Diese Seite verbindet sich von selbst, Sie müssen nichts neu laden.
+live.banner_title: Ihre App live ansehen
+live.banner_meta: Ein Klick öffnet localhost:8080 aus Ihrem Dev Container im Portal, auf der ganzen Fläche, als Desktop, Tablet oder Smartphone.
+live.open: Live ansehen
+live.launch: Live
+live.fullscreen: Ganze Fläche

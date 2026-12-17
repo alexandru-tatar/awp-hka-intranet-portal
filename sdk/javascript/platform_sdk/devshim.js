@@ -9,6 +9,9 @@ const { language, texts } = require("./i18n");
 const { env } = require("./templates");
 
 const COOKIE = "portal_dev";
+// Zweites Cookie für die Live-Vorschau unter „Meine Apps“ im Portal: Dort läuft die App in einem <iframe> einer anderen
+// Website, und Cookies mit SameSite=Lax schickt der Browser dann nicht mit. Secure geht auch auf http://localhost.
+const FRAME_COOKIE = "portal_dev_frame";
 const KEY = crypto.randomBytes(32); // neu bei jedem Start: alte Test-Anmeldungen verfallen
 
 const TEST_PERSONS = [
@@ -29,7 +32,7 @@ function readCookie(req, name) {
 }
 
 function userFromCookie(req) {
-  const raw = readCookie(req, COOKIE);
+  const raw = readCookie(req, COOKIE) || readCookie(req, FRAME_COOKIE);
   const [payload, signature = ""] = raw.split(".");
   if (!payload) return null;
   const expected = Buffer.from(sign(payload));
@@ -60,11 +63,13 @@ function router(portal) {
       if (extra && !roles.includes(extra)) roles.push(extra);
     }
     const payload = Buffer.from(JSON.stringify({ sub: person.sub, name: person.name, roles })).toString("base64url");
-    res.append("Set-Cookie", `${COOKIE}=${payload}.${sign(payload)}; HttpOnly; SameSite=Lax; Path=/`);
+    const value = `${payload}.${sign(payload)}`;
+    res.append("Set-Cookie", `${COOKIE}=${value}; HttpOnly; SameSite=Lax; Path=/`);
+    res.append("Set-Cookie", `${FRAME_COOKIE}=${value}; HttpOnly; Path=/; SameSite=None; Secure; Partitioned`);
     res.redirect(303, portal.config.basePath || "/");
   });
 
   return r;
 }
 
-module.exports = { router, userFromCookie, TEST_PERSONS, COOKIE };
+module.exports = { router, userFromCookie, TEST_PERSONS, COOKIE, FRAME_COOKIE };
