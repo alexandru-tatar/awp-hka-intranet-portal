@@ -33,6 +33,7 @@ from .router import (
     health_router,
     language_router,
     monitor_router,
+    my_apps_router,
     nav_router,
     page_router,
     profile_router,
@@ -110,6 +111,7 @@ def create_app(
     app.include_router(docs_router)
     app.include_router(app_creation_router)
     app.include_router(review_router)
+    app.include_router(my_apps_router)
     app.include_router(profile_router)
     if cfg.auth_mode != "gateway":
         app.include_router(auth_router)

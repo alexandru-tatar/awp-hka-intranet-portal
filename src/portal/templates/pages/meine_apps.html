@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{#- Meine Apps: alle Apps, die die Person im Portal angelegt hat. Ein Klick öffnet die Seite der App. -#}
+{% block content %}
+<div class="home-head">
+  <div>
+    <p class="page-eyebrow">{{ t('my_apps.eyebrow') }}</p>
+    <h1>{{ t('my_apps.title') }}</h1>
+  </div>
+  {%- if may_create %}
+  <a class="btn btn--primary" href="/_portal/neue-app"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>{{ t('my_apps.new') }}</a>
+  {%- endif %}
+</div>
+<p class="lead">{{ t('my_apps.intro') }}</p>
+
+{% if apps %}
+<ul class="review-list my-apps">
+  {%- for app in apps %}
+  <li class="my-apps__item">
+    <a class="review-row{% if app.stage == 'failed' %} review-row--overdue{% endif %}" href="/_portal/meine-apps/{{ app.slug }}">
+      <span class="review-row__main">
+        <span class="review-row__app">{{ app.name }}</span>
+        <span class="review-row__meta"><span class="mono">{{ app.repo }}</span> · {{ t('neue_app.form.' ~ app.language) }} ·
+          <time datetime="{{ app.created_iso }}">{{ t('my_apps.created', date=app.created_text) }}</time></span>
+      </span>
+      <span class="review-row__state">
+        {%- if app.stage == 'failed' %}
+        <span class="badge badge--failed small">{{ t('my_apps.stage.failed') }}</span>
+        {%- elif app.stage == 'live' %}
+        <span class="badge badge--{{ app.status }} small">{{ t('my_apps.stage.live') }} · {{ t('status.' ~ app.status) }}</span>
+        {%- else %}
+        <span class="badge badge--registering small">{{ t('my_apps.stage.development') }}</span>
+        {%- endif %}
+      </span>
+      <span class="review-row__cta cta">{{ t('my_apps.open') }}</span>
+    </a>
+    {%- if app.stage != 'failed' %}
+    <a class="live-launch" href="/_portal/meine-apps/{{ app.slug }}/live"><span class="live-launch__dot" aria-hidden="true"></span>{{ t('live.launch') }}<span class="visually-hidden"> {{ app.name }}</span></a>
+    {%- endif %}
+  </li>
+  {%- endfor %}
+</ul>
+{% else %}
+<div class="reviews__empty">
+  <div>
+    <p class="reviews__empty-title">{{ t('my_apps.empty_title') }}</p>
+    <p>{{ t('my_apps.empty') }}</p>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

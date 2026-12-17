@@ -1,0 +1,83 @@
+<!doctype html>
+{#- Live-Ansicht einer App unter „Meine Apps“: ganze Fläche für make dev aus dem Dev Container (http://localhost:8080).
+    Eigene Seite ohne Menü und Fußzeile. vorschau.js prüft, ob die App läuft, lädt sie in den Rahmen und schaltet
+    Gerätegröße und Pfad um. Ohne JavaScript bleibt der Link „In neuem Tab öffnen“. -#}
+<html lang="{{ t.lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ t('live.title', app=app.name) }} – {{ t('app.title') }}</title>
+  <link rel="stylesheet" href="{{ kit.css_url }}">
+</head>
+<body class="live">
+<div class="live-app" data-preview="{{ app.preview_url }}" data-device="desktop"
+     data-text-checking="{{ t('my_apps.preview.checking') }}" data-text-running="{{ t('live.running') }}"
+     data-text-stopped="{{ t('live.stopped') }}">
+  <header class="live-bar">
+    <div class="live-bar__left">
+      <a class="live-bar__back" href="/_portal/meine-apps/{{ app.slug }}" title="{{ t('live.back') }}">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg><span class="visually-hidden">{{ t('live.back') }}</span></a>
+      <div class="live-bar__app">
+        <span class="live-bar__eyebrow">{{ t('live.eyebrow') }}</span>
+        <span class="live-bar__name">{{ app.name }}</span>
+      </div>
+    </div>
+
+    <form class="live-address" data-preview-nav>
+      <span class="live-address__dot" aria-hidden="true"></span>
+      <label class="live-address__origin" for="live-path">localhost:8080/</label>
+      <input class="live-address__path" id="live-path" name="pfad" type="text" autocomplete="off" spellcheck="false"
+             autocapitalize="none" placeholder="{{ t('live.path_placeholder') }}" aria-describedby="live-status">
+      <button class="live-icon" type="submit" title="{{ t('live.go') }}">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="visually-hidden">{{ t('live.go') }}</span></button>
+    </form>
+
+    <div class="live-bar__tools">
+      <div class="live-devices" role="group" aria-label="{{ t('live.device') }}">
+        {%- for device, path in [('desktop', 'M3 4h18v12H3zM8 20h8M12 16v4'), ('tablet', 'M6 2h12v20H6zM11 18h2'), ('phone', 'M8 2h8v20H8zM11 18h2')] %}
+        <button type="button" class="live-icon live-devices__btn" data-device-set="{{ device }}" aria-pressed="{{ 'true' if device == 'desktop' else 'false' }}" title="{{ t('live.device_' ~ device) }}">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="{{ path }}"/></svg><span class="visually-hidden">{{ t('live.device_' ~ device) }}</span></button>
+        {%- endfor %}
+      </div>
+      <span class="live-bar__sep" aria-hidden="true"></span>
+      <button type="button" class="live-icon" data-preview-reload title="{{ t('my_apps.preview.reload') }}">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 4v7h-7"/></svg><span class="visually-hidden">{{ t('my_apps.preview.reload') }}</span></button>
+      <a class="live-icon" href="{{ app.preview_url }}" target="_blank" rel="noopener" data-preview-tab title="{{ t('my_apps.preview.new_tab') }}">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg><span class="visually-hidden">{{ t('my_apps.preview.new_tab') }}</span></a>
+      {%- if app.vscode_url %}
+      <a class="live-bar__vscode" href="{{ app.vscode_url }}">
+        <svg class="btn__logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M23.15 2.587L18.21.21a1.494 1.494 0 0 0-1.705.29l-9.46 8.63-4.12-3.128a.999.999 0 0 0-1.276.057L.327 7.261A1 1 0 0 0 .326 8.74L3.899 12 .326 15.26a1 1 0 0 0 .001 1.479L1.65 17.94a.999.999 0 0 0 1.276.057l4.12-3.128 9.46 8.63a1.492 1.492 0 0 0 1.704.29l4.942-2.377A1.5 1.5 0 0 0 24 20.06V3.939a1.5 1.5 0 0 0-.85-1.352zm-5.146 14.861L10.826 12l7.178-5.448v10.896z"/></svg>{{ t('live.vscode') }}</a>
+      {%- endif %}
+    </div>
+  </header>
+
+  <main class="live-stage" id="main">
+    <p class="live-stage__status" id="live-status" role="status" data-preview-status>{{ t('my_apps.preview.checking') }}</p>
+    <div class="live-device">
+      <iframe class="live-device__frame" title="{{ t('my_apps.preview.frame', app=app.name) }}"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads allow-modals"></iframe>
+    </div>
+
+    <section class="live-wait" aria-labelledby="live-wait-title">
+      <div class="live-wait__signal" aria-hidden="true"><span></span><span></span><span></span></div>
+      <p class="live-wait__eyebrow">localhost:8080</p>
+      <h1 class="live-wait__title" id="live-wait-title">{{ t('live.wait_title') }}</h1>
+      <p class="live-wait__lead">{{ t('live.wait_lead') }}</p>
+      <ol class="live-wait__steps">
+        <li><span class="live-wait__num">1</span><span>{{ t('my_apps.preview.how_1') }}</span></li>
+        <li><span class="live-wait__num">2</span><span>{{ t('my_apps.preview.how_2') }}</span></li>
+        <li><span class="live-wait__num">3</span><span>{{ t('live.how_3') }}</span></li>
+      </ol>
+      <div class="actions live-wait__actions">
+        {%- if app.vscode_url %}
+        <a class="btn btn--primary" href="{{ app.vscode_url }}"><svg class="btn__logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M23.15 2.587L18.21.21a1.494 1.494 0 0 0-1.705.29l-9.46 8.63-4.12-3.128a.999.999 0 0 0-1.276.057L.327 7.261A1 1 0 0 0 .326 8.74L3.899 12 .326 15.26a1 1 0 0 0 .001 1.479L1.65 17.94a.999.999 0 0 0 1.276.057l4.12-3.128 9.46 8.63a1.492 1.492 0 0 0 1.704.29l4.942-2.377A1.5 1.5 0 0 0 24 20.06V3.939a1.5 1.5 0 0 0-.85-1.352zm-5.146 14.861L10.826 12l7.178-5.448v10.896z"/></svg>{{ t('my_apps.open_vscode') }}</a>
+        {%- endif %}
+        <a class="btn" href="{{ app.preview_url }}" target="_blank" rel="noopener">{{ t('my_apps.preview.new_tab') }}</a>
+      </div>
+      <p class="live-wait__hint">{{ t('my_apps.preview.browser_hint') }}</p>
+    </section>
+  </main>
+</div>
+<script src="/_portal/meine-apps/vorschau.js" defer></script>
+</body>
+</html>

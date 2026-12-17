@@ -20,6 +20,7 @@ from ..service import (
     InvalidCsrfError,
     LoginRequiredError,
     MonitorService,
+    MyAppsService,
     NotFoundError,
     ProfileService,
     ReviewService,
@@ -192,6 +193,19 @@ def get_review_service(portal: PortalDep) -> ReviewService:
     return portal.review_service
 
 
+def get_my_apps_service(portal: PortalDep) -> MyAppsService:
+    """Service „Meine Apps“.
+
+    :param portal: Portal-Kontext
+    :return: Der Service
+    :rtype: MyAppsService
+    :raises AppCreationDisabledError: Falls ``app_creation`` oder ``registry.db`` fehlt (404)
+    """
+    if portal.my_apps_service is None:
+        raise AppCreationDisabledError
+    return portal.my_apps_service
+
+
 def check_csrf(session: SessionDTO, token: str) -> None:
     """CSRF-Token eines Formulars prüfen (zeitkonstanter Vergleich).
 
@@ -278,6 +292,7 @@ DocWriteServiceDep = Annotated[DocWriteService, Depends(get_doc_write_service)]
 AppCreationServiceDep = Annotated[AppCreationService, Depends(get_app_creation_service)]
 ProfileServiceDep = Annotated[ProfileService, Depends(get_profile_service)]
 ReviewServiceDep = Annotated[ReviewService, Depends(get_review_service)]
+MyAppsServiceDep = Annotated[MyAppsService, Depends(get_my_apps_service)]
 SessionWriteServiceDep = Annotated[SessionWriteService, Depends(get_session_write_service)]
 OptionalSession = Annotated[SessionDTO | None, Depends(optional_session)]
 CurrentSession = Annotated[SessionDTO, Depends(require_session)]

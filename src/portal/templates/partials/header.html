@@ -22,6 +22,9 @@
         <p class="user-menu__who"><strong>{{ user.name }}</strong>{{ account_tag(user.sub) }}</p>
         <ul class="user-menu__list">
           <li><a href="/_portal/profil"{% if request.url.path == '/_portal/profil' %} aria-current="page"{% endif %}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>{{ t('header.profile') }}</a></li>
+          {%- if has_own_apps(user) %}
+          <li><a href="/_portal/meine-apps"{% if request.url.path.startswith('/_portal/meine-apps') %} aria-current="page"{% endif %}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>{{ t('header.my_apps') }}</a></li>
+          {%- endif %}
           <li><button type="button" data-dialog-open="logout-dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg>{{ t('header.logout') }}</button>
             <noscript><a href="/logout">{{ t('header.logout') }}</a></noscript></li>
         </ul>

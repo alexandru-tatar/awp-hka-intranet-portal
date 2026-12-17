@@ -21,13 +21,14 @@ from loguru import logger
 
 from .registry import AuditLog, ManifestDirectorySource, ManifestValidator, Prober, ProbeHistory, Registry, \
     StatusWriter
+from .registry.created_apps import CreatedApps
 from .registry.db import DbRegistrar, SqliteSource
 from .registry.registration import Registrar
 from .registry.sources import RegistrySource
 from .service import AdminService, AppService, AuditService, DocService, DocWriteService, MonitorService, SessionService, \
     SessionWriteService
 from .gitlab import GitLabClient
-from .service import AppCreationService, CreationLog, PeopleService, ProfileService, ReviewService
+from .service import AppCreationService, CreationLog, MyAppsService, PeopleService, ProfileService, ReviewService
 from .web.docs_page import DocsPage
 from .web.views import Views
 
@@ -63,6 +64,7 @@ class Portal:
     :ivar audit: Änderungsprotokoll der Verwaltungsseite (HKA-141), ``None`` ohne ``registry.audit_db``
     :ivar app_creation_service: Legt neue Apps im GitLab an (HKA-177), ``None`` ohne Abschnitt ``app_creation``
     :ivar review_service: Offene Reviews der App-Projekte, ``None`` ohne Abschnitt ``app_creation``
+    :ivar my_apps_service: Meine Apps mit Stand und Live-Vorschau, ``None`` ohne ``app_creation`` oder ``registry.db``
     :ivar gitlab: Client der GitLab-API, gehört dem Kontext und wird beim Beenden geschlossen
     """
     cfg: Config
@@ -88,6 +90,7 @@ class Portal:
     audit: AuditLog | None = None
     app_creation_service: AppCreationService | None = None
     review_service: ReviewService | None = None
+    my_apps_service: MyAppsService | None = None
     gitlab: GitLabClient | None = None
 
 
@@ -128,11 +131,14 @@ def build_portal(
     docs = DocStore(cfg.docs.dir)
     history = _build_history(cfg)
     gitlab = GitLabClient(cfg.app_creation, gitlab_http_client) if cfg.app_creation is not None else None
+    created_apps = _build_created_apps(cfg) if gitlab is not None else None
     app_creation_service = (
         AppCreationService(cfg.app_creation, gitlab, registrar, CreationLog(cfg.app_creation.audit_file),
-                           grants=grants, sleep=sleep)
+                           grants=grants, created_apps=created_apps, sleep=sleep)
         if gitlab is not None and registrar is not None else None
     )
+    my_apps_service = (MyAppsService(cfg.app_creation, created_apps, gitlab, registry)
+                       if created_apps is not None and app_creation_service is not None else None)
     review_service = ReviewService(cfg.app_creation, gitlab, registry, t) if gitlab is not None else None
     doc_service = DocService(docs)
     # Neben people.json: der Ordner ist schon überall dauerhaft eingebunden.
@@ -152,7 +158,8 @@ def build_portal(
         session_store=sessions,
         views=Views(TEMPLATES_DIR, apps=app_service, t=t, kit=kit, cfg=cfg,
                     may_create_apps=app_creation_service.may_create if app_creation_service else lambda _: False,
-                    reviews=review_service, profiles=profiles),
+                    reviews=review_service, profiles=profiles,
+                    has_own_apps=my_apps_service.has_apps if my_apps_service else lambda _: False),
         dev_users=dev_users,
         doc_service=doc_service,
         doc_write_service=doc_write_service,
@@ -174,8 +181,29 @@ def build_portal(
         audit=audit,
         app_creation_service=app_creation_service,
         review_service=review_service,
+        my_apps_service=my_apps_service,
         gitlab=gitlab,
     )
+
+
+def _build_created_apps(cfg: Config) -> CreatedApps | None:
+    """Tabelle „Meine Apps“ in ``registry.db`` öffnen und ältere Anlagen aus dem Protokoll übernehmen.
+
+    Klappt das nicht, läuft das Portal ohne „Meine Apps“; das Anlegen selbst bleibt möglich.
+
+    :param cfg: Konfiguration
+    :return: Die Tabelle oder ``None`` ohne ``registry.db``
+    :rtype: CreatedApps | None
+    """
+    if cfg.registry.db is None or cfg.app_creation is None:
+        return None
+    try:
+        store = CreatedApps(cfg.registry.db)
+        store.import_log(cfg.app_creation.audit_file)
+    except Exception as exc:  # sqlite3.Error, OSError: das Portal muss trotzdem starten
+        logger.warning("created_apps_unavailable path={} reason={}", cfg.registry.db, exc)
+        return None
+    return store
 
 
 def _build_history(cfg: Config) -> ProbeHistory | None:

@@ -101,7 +101,7 @@ def submit(request: Request, portal: PortalDep, service: AppCreationServiceDep, 
         return _page(request, portal, session, status_code=502, values=values, errors=[("neue-app-form", text)])
     response = portal.views.page(
         request, "pages/neue_app.html", title=t("neue_app.done.title"), session=session, status_code=200,
-        values=values, errors=[], result=created,
+        values=values, errors=[], result=created, my_apps=portal.my_apps_service is not None,
     )
     response.headers.update(NO_STORE)
     return response

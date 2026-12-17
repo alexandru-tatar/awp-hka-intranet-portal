@@ -155,6 +155,41 @@ class GitLabClient:
             raise GitLabError("merge_requests", response.status_code)
         return data
 
+    def branch_commit(self, project_id: int, branch: str) -> dict | None:
+        """Der letzte Commit eines Zweigs.
+
+        :param project_id: Nummer des Projekts
+        :param branch: Zweig
+        :return: Der Commit, wie GitLab ihn liefert (``id``, ``title``, ``author_name``, ``committed_date``), oder
+            ``None``, falls es den Zweig nicht gibt
+        :rtype: dict | None
+        :raises GitLabError: Bei anderen Fehlern
+        """
+        response = self._call("branch", "GET", f"/projects/{project_id}/repository/branches/{_enc(branch)}",
+                              expect=(200, 404), timeout=LIST_TIMEOUT)
+        if response.status_code == 404:
+            return None
+        data = self._json("branch", response)
+        commit = data.get("commit") if isinstance(data, dict) else None
+        return commit if isinstance(commit, dict) else None
+
+    def project_merge_requests(self, project_id: int, target: str) -> list[dict]:
+        """Die letzten Merge Requests eines Projekts in einen Zweig, offene und erledigte, die neuesten zuerst.
+
+        :param project_id: Nummer des Projekts
+        :param target: Zielzweig
+        :return: Höchstens 20 Merge Requests, wie GitLab sie liefert
+        :rtype: list[dict]
+        :raises GitLabError: Bei Fehlern
+        """
+        response = self._call("merge_requests", "GET", f"/projects/{project_id}/merge_requests", timeout=LIST_TIMEOUT,
+                              params={"state": "all", "target_branch": target, "order_by": "updated_at",
+                                      "sort": "desc", "per_page": 20})
+        data = self._json("merge_requests", response)
+        if not isinstance(data, list):
+            raise GitLabError("merge_requests", response.status_code)
+        return [item for item in data if isinstance(item, dict)]
+
     # ── Schreiben ──────────────────────────────────────────────────────────────────────────────
 
     def fork(self, template: str, namespace: str, name: str, *, description: str, visibility: str) -> dict:
